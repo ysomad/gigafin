@@ -110,6 +110,9 @@ td.nowrap {
   .to-top {
     bottom: calc(4.5rem + var(--space-2) + env(safe-area-inset-bottom));
   }
+  .desktop-only {
+    display: none;
+  }
   .fab {
     position: fixed;
     right: var(--space-4);

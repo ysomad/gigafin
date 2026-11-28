@@ -60,7 +60,8 @@
 - [x] linter: sloglint, line is 120
 - [x] refactor helpers (move short helpers into domain if needed)
 - [x] better settings ui/ux for mobile
-- [ ] offline pwa
+- [ ] fix double modal operations scroll and interaction
+- [x] offline pwa
 - [ ] remove useless slop comments
 - [ ] refactor tests
 - [ ] first release
