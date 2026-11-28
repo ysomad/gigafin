@@ -153,7 +153,7 @@ document.addEventListener('change', e => {
   if (!row) field.querySelector('input').disabled = field.hidden;
 });
 
-// Privacy mode blurs amounts, see web/static/js/privacy.js, which turns it on before the
+// Privacy mode blurs amounts, see web/js/privacy.js, which turns it on before the
 // page is drawn. The toggle is in the nav, swapped with every boosted page, so its
 // pressed state is set anew after each swap.
 function syncPrivacy() {
@@ -171,4 +171,43 @@ document.addEventListener('click', e => {
     localStorage.setItem('privacy', on ? '1' : '0');
   } catch {}
   syncPrivacy();
+});
+
+// The service worker, see web/static/service-worker.js, shows the pages saved while the
+// server is out of reach. It is registered with the version of this bundle, so a new one
+// replaces it.
+if ('serviceWorker' in navigator) {
+  const v = new URL(document.currentScript.src).searchParams.get('v');
+  navigator.serviceWorker.register('/service-worker.js?v=' + v).catch(() => {});
+}
+// A saved page it shows is marked, loaded in full on <html>, swapped in by htmx in a
+// header, and a request it can't send fails, so tell the user the data isn't live, in
+// one toast, kept while it says the same.
+function offlineToast(msg, variant) {
+  const { offline, unsaved, unsent } = document.body.dataset;
+  for (const m of document.querySelectorAll('.toast-message')) {
+    if (m.textContent === msg) return;
+    if ([offline, unsaved, unsent].includes(m.textContent)) m.closest('.toast').remove();
+  }
+  ot.toast(msg, '', { variant });
+}
+document.addEventListener('DOMContentLoaded', () => {
+  if (document.documentElement.hasAttribute('data-offline')) offlineToast(document.body.dataset.offline, 'warning');
+});
+document.addEventListener('htmx:after:request', e => {
+  if (e.detail.ctx.response.headers.get('X-Offline')) offlineToast(document.body.dataset.offline, 'warning');
+});
+document.addEventListener('htmx:error', e => {
+  const ctx = e.detail.ctx;
+  // the sync of banks a saved page starts fails offline unasked
+  if (!ctx || ctx.sourceElement.id === 'bank-sync') return;
+  offlineToast(ctx.request.method === 'GET' ? document.body.dataset.unsaved : document.body.dataset.unsent, 'danger');
+});
+
+// The Back button of the page shown offline for a page not saved, see kit.Offline, opens
+// analytics when there is no page to go back to.
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-back]')) return;
+  if (history.length > 1) history.back();
+  else location.assign('/');
 });

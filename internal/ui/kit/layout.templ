@@ -42,18 +42,24 @@ templ Layout(v Page, toTop bool, toasts templ.Component) {
 			<meta name="htmx-config" content='{"defaultSwap":"innerHTML"}'/>
 			<title>{ v.Title }</title>
 			// ?v= makes browsers load the files anew once they change, see web.Version
-			// not deferred: it hides amounts before they are drawn
-			<script src={ "/static/js/privacy.js?v=" + web.Version }></script>
+			// not deferred: privacy.js of it hides amounts before they are drawn
+			<script src={ "/static/dist/app.min.js?v=" + web.Version }></script>
 			<link rel="stylesheet" href={ "/static/dist/app.min.css?v=" + web.Version }/>
 			<script src={ "/static/lib/htmx.min.js?v=" + web.Version } defer></script>
 			<script src={ "/static/lib/hx-history-cache.min.js?v=" + web.Version } defer></script>
 			<script src={ "/static/lib/uplot.min.js?v=" + web.Version } defer></script>
 			<script src={ "/static/lib/oat.min.js?v=" + web.Version } defer></script>
-			<script src={ "/static/dist/app.min.js?v=" + web.Version } defer></script>
 		</head>
 		// boosted links and forms swap only main and the nav, keeping the body, its header
-		// and listeners; the page scrolls to the top as it did when the body was swapped
-		<body id="top" hx-boost:inherited='{"swap":"outerSync show:top showTarget:body","target":"#main","select":"#main","selectOOB":"#topnav"}'>
+		// and listeners; the page scrolls to the top as it did when the body was swapped.
+		// data-offline, data-unsaved and data-unsent are the toasts of app.js shown offline.
+		<body
+			id="top"
+			hx-boost:inherited='{"swap":"outerSync show:top showTarget:body","target":"#main","select":"#main","selectOOB":"#topnav"}'
+			data-offline={ T(ctx, "Offline, showing saved data") }
+			data-unsaved={ T(ctx, "Offline, data is not available") }
+			data-unsent={ T(ctx, "Offline, changes are not saved") }
+		>
 			<header id="topnav" data-topnav>
 				<nav class="container hstack justify-between">
 					<a href="/" class="unstyled brand"><strong>GIGAFIN</strong></a>
@@ -148,6 +154,15 @@ templ Toasts(v Page, oob bool, extra templ.Component) {
 // Toast is the message msg of variant.
 templ Toast(variant, msg string) {
 	<output class="toast" data-variant={ variant }><p>{ msg }</p></output>
+}
+
+// Offline is the page the service worker, see web/static/service-worker.js, shows for a
+// page it did not save while the server is out of reach. Back is handled by app.js.
+templ Offline(v Page, _ struct{}) {
+	@Layout(v, false, nil) {
+		<h1>{ T(ctx, "No network") }</h1>
+		<button type="button" data-back>{ T(ctx, "Back") }</button>
+	}
 }
 
 // NotFound is the page of a missing resource.

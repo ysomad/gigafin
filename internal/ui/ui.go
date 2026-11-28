@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"log/slog"
@@ -90,6 +91,44 @@ func (u *UI) Register(mux *http.ServeMux) error {
 		}
 
 		fileServer.ServeHTTP(w, r)
+	}))
+
+	// the service worker controls the pages under its own path, so it is served at the
+	// root, and checked for a new version on every load. It saves the static files as it
+	// installs, their paths put before it.
+	var assets []string
+	err = fs.WalkDir(static, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || path == "service-worker.js" {
+			return err
+		}
+		assets = append(assets, "/static/"+path)
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("static files: %w", err)
+	}
+	assetsJSON, err := json.Marshal(assets)
+	if err != nil {
+		return fmt.Errorf("marshal static files: %w", err)
+	}
+	worker, err := fs.ReadFile(static, "service-worker.js")
+	if err != nil {
+		return fmt.Errorf("read service worker: %w", err)
+	}
+	worker = append([]byte("const assets = "+string(assetsJSON)+";\n"), worker...)
+	mux.HandleFunc("GET /service-worker.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		if _, err := w.Write(worker); err != nil {
+			u.app.Log.DebugContext(r.Context(), "write response", slog.Any("error", err))
+		}
+	})
+
+	// the page the service worker shows for a page it did not save, in the language of
+	// the user, so it is saved with the pages
+	mux.Handle("GET /offline", u.app.Authed(func(w http.ResponseWriter, r *http.Request, user domain.User) error {
+		return kit.Render(u.app, w, r, http.StatusOK, kit.Offline, kit.Page{User: &user, Title: "No network"},
+			struct{}{}, kit.Failure{})
 	}))
 
 	auth.New(u.app).Register(mux)
