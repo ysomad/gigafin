@@ -186,7 +186,7 @@ func (h *Handler) renderAccount(
 	f := domain.Filter{AccountID: a.ID}
 	// a page reloaded in place keeps the rows it had loaded
 	n, _ := strconv.Atoi(r.Header.Get(kit.RowsHeader)) //nolint:errcheck // 0 when not reloaded
-	ops, next, err := h.app.Svc.Operations.List(ctx, user.ID, f, pagination.NewParams(pagination.Cursor{}, max(20, n)))
+	ops, next, err := h.app.Svc.Operations.List(ctx, user.ID, f, pagination.NewParams(domain.OpCursor{}, max(20, n)))
 	if err != nil {
 		return err
 	}

@@ -101,7 +101,7 @@ WHERE
         WHERE t.user_id = sqlc.arg(user_id) AND instr(sqlc.narg(tags), ',' || t.name || ',') > 0
     )
     OR sqlc.narg(tags) IS NULL)
-    -- seeks past the cursor in the order below, see pagination.Cursor
+    -- seeks past the cursor in the order below, see domain.OpCursor
     AND (
         cast(sqlc.narg(after_id) AS INTEGER) IS NULL
         OR (

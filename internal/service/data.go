@@ -14,7 +14,6 @@ import (
 	"github.com/ysomad/gigafin/internal/domain"
 	"github.com/ysomad/gigafin/internal/errors"
 	"github.com/ysomad/gigafin/internal/importer"
-	"github.com/ysomad/gigafin/internal/pagination"
 	"github.com/ysomad/gigafin/internal/repository"
 )
 
@@ -84,7 +83,7 @@ func (s *Data) Export(ctx context.Context, userID int64, f domain.Filter, w io.W
 
 	var (
 		ops    []domain.Operation
-		cursor pagination.Cursor
+		cursor domain.OpCursor
 	)
 
 	for {
@@ -96,7 +95,7 @@ func (s *Data) Export(ctx context.Context, userID int64, f domain.Filter, w io.W
 		if len(page) < pageSize {
 			break
 		}
-		if cursor, err = opCursor(filter.Sort, page[len(page)-1]); err != nil {
+		if cursor, err = page[len(page)-1].Cursor(filter.Sort); err != nil {
 			return err
 		}
 	}

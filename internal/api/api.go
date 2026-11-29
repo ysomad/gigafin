@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/go-faster/jx"
@@ -277,9 +276,9 @@ func (h *Handler) ListOperations(ctx context.Context, req *ogen.OperationQuery) 
 		return nil, err
 	}
 	f.Sort = domain.OpSort(req.Sort.Or(""))
-	var after pagination.Cursor
+	var after domain.OpCursor
 	if c, ok := req.PageCursor.Get(); ok {
-		if after, err = pagination.ParseCursor(c); err != nil {
+		if after, err = domain.ParseOpCursor(c); err != nil {
 			return nil, fmt.Errorf("page_cursor: malformed: %w", errors.ErrInvalid)
 		}
 	}
@@ -443,14 +442,12 @@ func (h *Handler) ListRules(ctx context.Context, params ogen.ListRulesParams) (*
 	if !ok {
 		return nil, errors.ErrUnauthorized
 	}
-	// a rule cursor is the id of the last rule of a page
-	var after pagination.Cursor
+	var after domain.RuleCursor
 	if c, ok := params.PageCursor.Get(); ok {
-		id, err := strconv.ParseInt(c, 10, 64)
-		if err != nil {
+		var err error
+		if after, err = domain.ParseRuleCursor(c); err != nil {
 			return nil, fmt.Errorf("page_cursor: malformed: %w", errors.ErrInvalid)
 		}
-		after.ID = id
 	}
 	rules, next, err := h.svc.Rules.Page(ctx, key.UserID, pagination.NewParams(after, params.PageSize.Or(0)))
 	if err != nil {
@@ -461,7 +458,7 @@ func (h *Handler) ListRules(ctx context.Context, params ogen.ListRulesParams) (*
 		out.Items[i] = toRule(r)
 	}
 	if !next.IsZero() {
-		out.NextPageCursor = ogen.NewOptString(strconv.FormatInt(next.ID, 10))
+		out.NextPageCursor = ogen.NewOptString(next.String())
 	}
 	return out, nil
 }

@@ -503,3 +503,17 @@ func TestRuleFilterCountAndValidate(t *testing.T) {
 	require.ErrorIs(t, domain.RuleFilter{Field: "color"}.Validate(), errors.ErrInvalid)
 	require.ErrorIs(t, domain.RuleFilter{Action: "delete"}.Validate(), errors.ErrInvalid)
 }
+
+func TestRuleCursorRoundTrip(t *testing.T) {
+	t.Parallel()
+	c := domain.Rule{ID: 42}.Cursor()
+	assert.Equal(t, "42", c.String())
+	got, err := domain.ParseRuleCursor(c.String())
+	require.NoError(t, err)
+	assert.Equal(t, c, got)
+
+	for _, s := range []string{"", "x", "4.2"} {
+		_, err := domain.ParseRuleCursor(s)
+		require.ErrorIs(t, err, errors.ErrInvalid, s)
+	}
+}

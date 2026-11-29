@@ -13,7 +13,6 @@ import (
 	"github.com/ysomad/gigafin/internal/errors"
 	"github.com/ysomad/gigafin/internal/gen/sqlc"
 	"github.com/ysomad/gigafin/internal/money"
-	"github.com/ysomad/gigafin/internal/pagination"
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
@@ -292,7 +291,7 @@ func (r *Operations) ByPayees(ctx context.Context, userID int64, payees []string
 // List returns up to limit operations matching f in the order of f.Sort, starting
 // past the cursor unless it is zero.
 func (r *Operations) List(
-	ctx context.Context, userID int64, f domain.Filter, cursor pagination.Cursor, limit int,
+	ctx context.Context, userID int64, f domain.Filter, cursor domain.OpCursor, limit int,
 ) ([]domain.Operation, error) {
 	fp, err := filterParams(userID, f)
 	if err != nil {

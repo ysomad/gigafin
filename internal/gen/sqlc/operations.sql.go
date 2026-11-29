@@ -223,7 +223,7 @@ WHERE
         WHERE t.user_id = ?1 AND instr(?14, ',' || t.name || ',') > 0
     )
     OR ?14 IS NULL)
-    -- seeks past the cursor in the order below, see pagination.Cursor
+    -- seeks past the cursor in the order below, see domain.OpCursor
     AND (
         cast(?15 AS INTEGER) IS NULL
         OR (

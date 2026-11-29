@@ -96,15 +96,15 @@ func (s *Rules) List(ctx context.Context, userID int64, f domain.RuleFilter) ([]
 }
 
 // Page returns a page of the user's rules, oldest first, and the cursor of the next
-// page. Rules are ordered by id alone, so the cursors carry only an id.
-func (s *Rules) Page(ctx context.Context, userID int64, p pagination.Params) ([]domain.Rule, pagination.Cursor, error) {
+// page.
+func (s *Rules) Page(
+	ctx context.Context, userID int64, p pagination.Params[domain.RuleCursor],
+) ([]domain.Rule, domain.RuleCursor, error) {
 	rules, err := s.store.Read().Rules.ListAfter(ctx, userID, p.After.ID, p.PageSize+1)
 	if err != nil {
-		return nil, pagination.Cursor{}, err
+		return nil, domain.RuleCursor{}, err
 	}
-	rules, next := pagination.Cut(rules, p.PageSize, func(r domain.Rule) pagination.Cursor {
-		return pagination.Cursor{ID: r.ID}
-	})
+	rules, next := pagination.Cut(rules, p.PageSize, domain.Rule.Cursor)
 	return rules, next, nil
 }
 
@@ -367,7 +367,7 @@ func allOperations(ctx context.Context, r repository.Repos, userID int64, f doma
 	const page = 500
 	var (
 		all    []domain.Operation
-		cursor pagination.Cursor
+		cursor domain.OpCursor
 	)
 	for {
 		ops, err := r.Operations.List(ctx, userID, f, cursor, page)
@@ -378,7 +378,7 @@ func allOperations(ctx context.Context, r repository.Repos, userID int64, f doma
 		if len(ops) < page {
 			return all, nil
 		}
-		if cursor, err = opCursor(f.Sort, ops[len(ops)-1]); err != nil {
+		if cursor, err = ops[len(ops)-1].Cursor(f.Sort); err != nil {
 			return nil, err
 		}
 	}

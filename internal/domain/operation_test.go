@@ -1,9 +1,11 @@
 package domain_test
 
 import (
+	"encoding/base64"
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -326,4 +328,30 @@ func TestOperationSourceDelta(t *testing.T) {
 	assert.Equal(t, "-10", domain.Operation{Type: domain.OpTransfer, Amount: ten}.SourceDelta().String())
 	assert.Equal(t, "10", domain.Operation{Type: domain.OpIncome, Amount: ten}.SourceDelta().String())
 	assert.Equal(t, "-10", domain.Operation{Type: domain.OpAdjustment, Amount: ten.Neg()}.SourceDelta().String())
+}
+
+func TestOpCursorRoundTrip(t *testing.T) {
+	t.Parallel()
+	date := time.Date(2026, 10, 6, 0, 0, 0, 0, time.UTC)
+	for _, c := range []domain.OpCursor{
+		{Date: date, Time: "18:05", Group: 40, ID: 42},
+		{Date: date, Group: 42, ID: 42},
+		{Amount: 123456, Date: date, Group: 42, ID: 42},
+	} {
+		got, err := domain.ParseOpCursor(c.String())
+		require.NoError(t, err)
+		assert.Equal(t, c, got)
+	}
+	assert.Equal(t, "MjAyNi0xMC0wNl8xODowNV80MF80Ml8w",
+		domain.OpCursor{Date: date, Time: "18:05", Group: 40, ID: 42}.String())
+
+	for _, s := range []string{
+		"", "2026-10-06", "2026-10-06_42", "2026-10-06__42_42", "bad__42_42_0", "2026-10-06__x_42_0",
+		"2026-10-06__42_x_0", "2026-10-06__42_42_x",
+	} {
+		_, err := domain.ParseOpCursor(base64.RawURLEncoding.EncodeToString([]byte(s)))
+		require.ErrorIs(t, err, errors.ErrInvalid, s)
+	}
+	_, err := domain.ParseOpCursor("2026-10-06_18:05_40_42")
+	require.ErrorIs(t, err, errors.ErrInvalid, "plain text")
 }

@@ -13,7 +13,6 @@ import (
 	"github.com/ysomad/gigafin/internal/domain"
 	"github.com/ysomad/gigafin/internal/errors"
 	"github.com/ysomad/gigafin/internal/money"
-	"github.com/ysomad/gigafin/internal/pagination"
 	"github.com/ysomad/gigafin/internal/repository"
 	"github.com/ysomad/gigafin/internal/secretbox"
 	"github.com/ysomad/gigafin/internal/timex"
@@ -363,7 +362,7 @@ func linkStart(
 		return time.Time{}, domain.NewError(errors.ErrInvalid, "bank account: is in %s, the account is in %s",
 			currency, a.Currency)
 	}
-	ops, err := r.Operations.List(ctx, userID, domain.Filter{AccountID: a.ID}, pagination.Cursor{}, 1)
+	ops, err := r.Operations.List(ctx, userID, domain.Filter{AccountID: a.ID}, domain.OpCursor{}, 1)
 	if err != nil || len(ops) == 0 {
 		return _syncAll, err
 	}

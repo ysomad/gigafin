@@ -2,6 +2,7 @@ package domain
 
 import (
 	"cmp"
+	"fmt"
 	"regexp"
 	"slices"
 	"strconv"
@@ -163,6 +164,37 @@ type Rule struct {
 	CreatedAt  time.Time
 	// UpdatedAt is zero until the rule is first changed.
 	UpdatedAt time.Time
+}
+
+// RuleCursor points at the last rule of a page. Rules are ordered by id alone, so it
+// carries only an id.
+type RuleCursor struct {
+	ID int64
+}
+
+// IsZero reports whether the cursor is unset. Ids start at 1, so a zero id never points
+// at a rule.
+func (c RuleCursor) IsZero() bool {
+	return c.ID == 0
+}
+
+// String encodes the cursor for URLs as the id.
+func (c RuleCursor) String() string {
+	return strconv.FormatInt(c.ID, 10)
+}
+
+// ParseRuleCursor decodes a cursor produced by RuleCursor.String.
+func ParseRuleCursor(s string) (RuleCursor, error) {
+	id, err := strconv.ParseInt(s, 10, 64)
+	if err != nil {
+		return RuleCursor{}, fmt.Errorf("cursor: malformed: %w", errors.ErrInvalid)
+	}
+	return RuleCursor{ID: id}, nil
+}
+
+// Cursor returns the position of r in a list of rules.
+func (r Rule) Cursor() RuleCursor {
+	return RuleCursor{ID: r.ID}
 }
 
 // RuleInput creates or replaces a rule.

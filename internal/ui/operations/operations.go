@@ -52,9 +52,9 @@ func (h *Handler) operations(w http.ResponseWriter, r *http.Request, user domain
 	if err != nil {
 		return err
 	}
-	var after pagination.Cursor
+	var after domain.OpCursor
 	if c := q.Get("cursor"); c != "" {
-		if after, err = pagination.ParseCursor(c); err != nil {
+		if after, err = domain.ParseOpCursor(c); err != nil {
 			return domain.NewError(errors.ErrInvalid, "invalid page link")
 		}
 	}

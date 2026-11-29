@@ -10,7 +10,6 @@ import (
 	"github.com/ysomad/gigafin/internal/domain"
 	"github.com/ysomad/gigafin/internal/errors"
 	"github.com/ysomad/gigafin/internal/money"
-	"github.com/ysomad/gigafin/internal/pagination"
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
@@ -48,7 +47,7 @@ func GroupByDay(ops []domain.Operation) []DayGroup {
 // WholeLastDay sets the flows of the last of days, a page of the operations of f, to
 // those of the whole day when the next page from next may go on with it.
 func (a *App) WholeLastDay(
-	ctx context.Context, userID int64, f domain.Filter, days []DayGroup, next pagination.Cursor,
+	ctx context.Context, userID int64, f domain.Filter, days []DayGroup, next domain.OpCursor,
 ) error {
 	if len(days) == 0 || next.IsZero() || days[len(days)-1].Date.IsZero() {
 		return nil

@@ -2,7 +2,10 @@ package domain
 
 import (
 	"cmp"
+	"encoding/base64"
+	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -493,6 +496,76 @@ func (s OpSort) ByAmount() bool { return s == SortLargestFirst || s == SortSmall
 
 // IsAscending reports whether s lists the least first.
 func (s OpSort) IsAscending() bool { return s == SortOldestFirst || s == SortSmallestFirst }
+
+// opCursorSep separates the fields of an encoded OpCursor.
+const opCursorSep = "_"
+
+// OpCursor points at the last operation of a page, ordered by amount, date, time (empty
+// as the least), group and id, all descending or all ascending. Amount is the absolute
+// amount in minor units in an order by amount, zero in any other. Group keeps the parts
+// of a split together: the origin id of a part, the id of any other operation.
+type OpCursor struct {
+	Amount int64
+	Date   time.Time
+	Time   string
+	Group  int64
+	ID     int64
+}
+
+// IsZero reports whether the cursor is unset. Ids start at 1, so a zero id never points
+// at an operation.
+func (c OpCursor) IsZero() bool {
+	return c.ID == 0
+}
+
+// String encodes the cursor for URLs, opaque so clients pass it back as it is and its
+// format can change.
+func (c OpCursor) String() string {
+	return base64.RawURLEncoding.EncodeToString([]byte(timex.FormatDate(c.Date) + opCursorSep + c.Time +
+		opCursorSep + strconv.FormatInt(c.Group, 10) + opCursorSep + strconv.FormatInt(c.ID, 10) +
+		opCursorSep + strconv.FormatInt(c.Amount, 10)))
+}
+
+// ParseOpCursor decodes a cursor produced by OpCursor.String.
+func ParseOpCursor(s string) (OpCursor, error) {
+	b, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil {
+		return OpCursor{}, fmt.Errorf("cursor: malformed: %w", errors.ErrInvalid)
+	}
+	parts := strings.Split(string(b), opCursorSep)
+	if len(parts) != 5 {
+		return OpCursor{}, fmt.Errorf("cursor: malformed: %w", errors.ErrInvalid)
+	}
+	d, err := timex.ParseDate(parts[0])
+	if err != nil {
+		return OpCursor{}, fmt.Errorf("cursor: malformed: %w", errors.ErrInvalid)
+	}
+	group, err := strconv.ParseInt(parts[2], 10, 64)
+	if err != nil {
+		return OpCursor{}, fmt.Errorf("cursor: malformed: %w", errors.ErrInvalid)
+	}
+	id, err := strconv.ParseInt(parts[3], 10, 64)
+	if err != nil {
+		return OpCursor{}, fmt.Errorf("cursor: malformed: %w", errors.ErrInvalid)
+	}
+	amount, err := strconv.ParseInt(parts[4], 10, 64)
+	if err != nil {
+		return OpCursor{}, fmt.Errorf("cursor: malformed: %w", errors.ErrInvalid)
+	}
+	return OpCursor{Amount: amount, Date: d, Time: parts[1], Group: group, ID: id}, nil
+}
+
+// Cursor returns the position of op in a list in the order of sort.
+func (op Operation) Cursor(sort OpSort) (OpCursor, error) {
+	c := OpCursor{Date: op.Date, Time: op.Time, Group: cmp.Or(op.OriginID, op.ID), ID: op.ID}
+	if sort.ByAmount() {
+		var err error
+		if c.Amount, err = op.Amount.Abs().ToMinor(op.Currency); err != nil {
+			return OpCursor{}, fmt.Errorf("cursor amount: %w", err)
+		}
+	}
+	return c, nil
+}
 
 // Filter selects operations. Zero fields match everything.
 type Filter struct {
