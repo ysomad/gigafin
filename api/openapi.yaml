@@ -272,6 +272,7 @@ paths:
           $ref: "#/components/responses/Error"
     post:
       operationId: createRule
+      x-destructive: true
       tags: [Rules]
       summary: Create a rule
       requestBody:

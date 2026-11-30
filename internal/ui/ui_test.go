@@ -462,7 +462,7 @@ func TestPagesAndFlows(t *testing.T) {
 	assert.Contains(t, body, "gf_")
 	assert.Contains(t, body, "be shown again")
 	assert.Contains(t, body, "this device", "current session listed")
-	assert.Contains(t, body, `API key · read</small></td><td><div class="nowrap">never</div>`, "never used")
+	assert.Contains(t, body, `API key, read</small></td><td><div class="nowrap">never</div>`, "never used")
 	assert.Contains(t, body, `Expires <span class="nowrap">never</span>`, "never expires")
 }
 

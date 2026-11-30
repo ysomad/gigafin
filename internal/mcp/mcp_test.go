@@ -119,7 +119,7 @@ func TestMCP(t *testing.T) {
 			assert.False(t, tool.Annotations.IdempotentHint)
 		}
 		if tool.Name == "gigafin_create_rule" {
-			assert.False(t, *tool.Annotations.DestructiveHint)
+			assert.True(t, *tool.Annotations.DestructiveHint)
 		}
 		if tool.Name == "gigafin_list_accounts" {
 			out, err := json.Marshal(tool.OutputSchema)

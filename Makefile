@@ -27,8 +27,9 @@ run: build
 dev:
 	$(DOTENV) DB_PATH=$(DB) HTTP_ADDR=$(ADDR) HTTP_STATIC_CACHE_TTL=0 $(TOOL) air | hl -P --config=.hl.yaml
 
+# vet runs in lint (golangci-lint govet)
 test:
-	go test -race ./...
+	go test -race -vet=off ./...
 
 lint: vuln locales sql
 	golangci-lint run ./...
