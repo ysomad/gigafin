@@ -8,6 +8,16 @@ import (
 
 // Handler handles operations described by OpenAPI v3 specification.
 type Handler interface {
+	// AdjustAccountBalance implements adjustAccountBalance operation.
+	//
+	// Records an operation for the difference so that the balance at the end of date becomes balance;
+	// operations after date still change it. Without category_id it is an adjustment, left out of
+	// analytics. With category_id it is an expense of that category when the balance goes down and an
+	// income when it goes up, which count in analytics. Nothing is recorded when the balance already
+	// matches.
+	//
+	// POST /accounts/{id}/balance
+	AdjustAccountBalance(ctx context.Context, req *BalanceAdjustmentInput, params AdjustAccountBalanceParams) (*BalanceAdjustment, error)
 	// ApplyRule implements applyRule operation.
 	//
 	// Parts of splits are left alone.
@@ -75,6 +85,14 @@ type Handler interface {
 	//
 	// GET /rules/settings
 	GetRuleSettings(ctx context.Context) (*RuleSettings, error)
+	// InspectBank implements inspectBank operation.
+	//
+	// Reads the bank now: all its accounts and the operations of the period as the bank sends them, each
+	// operation with why sync leaves it out. Imports nothing and does not count as a sync. The period is
+	// 31 days at most.
+	//
+	// GET /banks/{bank}/inspect
+	InspectBank(ctx context.Context, params InspectBankParams) (*BankInspection, error)
 	// LearnRules implements learnRules operation.
 	//
 	// Each payee whose category is the same in 3 of its 5 latest expenses and income gets a learned rule
@@ -89,12 +107,24 @@ type Handler interface {
 	//
 	// GET /accounts
 	ListAccounts(ctx context.Context) (*AccountList, error)
+	// ListBankAccounts implements listBankAccounts operation.
+	//
+	// Accounts at the enabled banks as of the last sign-in or sync, and the accounts they sync with.
+	//
+	// GET /banks/accounts
+	ListBankAccounts(ctx context.Context) (*BankAccountList, error)
 	// ListCategories implements listCategories operation.
 	//
 	// List categories.
 	//
 	// GET /categories
 	ListCategories(ctx context.Context) (*CategoryList, error)
+	// ListImports implements listImports operation.
+	//
+	// Recent imports, newest first. A bank sync is an import named after the bank and the time it ran.
+	//
+	// GET /imports
+	ListImports(ctx context.Context) (*ImportList, error)
 	// ListOperations implements listOperations operation.
 	//
 	// List operations.

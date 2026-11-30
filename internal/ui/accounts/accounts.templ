@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/ysomad/gigafin/internal/domain"
 	"github.com/ysomad/gigafin/internal/money"
@@ -120,7 +121,7 @@ templ accountPage(v kit.Page, d accountData) {
 			</div>
 		}
 		<article class="card mb-4 form-compact">
-			<h3>{ kit.T(ctx, "Set balance") }</h3>
+			<h3>{ kit.T(ctx, "Adjust balance") }</h3>
 			<form id="form-balance" method="post" action={ base + "/balance" } class="row">
 				@kit.FormError(v.Errors.Form("balance"), "col-12")
 				{{ e := v.Errors.Get("balance") }}
@@ -131,7 +132,13 @@ templ accountPage(v kit.Page, d accountData) {
 				@kit.Field("col-3", kit.T(ctx, "As of"), e, "date-error", nil) {
 					<input type="date" name="date" value={ d.Balance.Date } { kit.Invalid(e, "date-error")... }/>
 				}
-				@kit.SubmitColumn("col-3", "", kit.T(ctx, "Set"))
+				{{ e = v.Errors.Get("category") }}
+				@kit.Field("col-3", kit.T(ctx, "Category"), e, "category-error", nil) {
+					{{ options := append([]kit.SelectOption{{Value: "0", Label: kit.T(ctx, "No category"), Empty: true}}, kit.CategoryOptions(ctx, d.Categories, []int64{d.Balance.CategoryID}, false)...) }}
+					@kit.Select("category", options, strconv.FormatInt(d.Balance.CategoryID, 10), kit.Invalid(e, "category-error"))
+					<small class="text-light">{ kit.T(ctx, "Without a category it is an adjustment, not counted in income or expenses") }</small>
+				}
+				@kit.SubmitColumn("col-3", "", kit.T(ctx, "Adjust"))
 			</form>
 		</article>
 		<article class="card mb-4 form-compact">

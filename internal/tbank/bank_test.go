@@ -119,6 +119,65 @@ func TestFetchRecords(t *testing.T) {
 	assert.Equal(t, "аванс", r.Note, "the payment comment when there is no message")
 }
 
+func TestInspect(t *testing.T) {
+	t.Parallel()
+
+	ops := `[
+		{"id": "1", "account": "1001", "type": "Debit", "status": "OK", "description": "Самокат", "mccString": "5411",
+		 "operationId": {"source": "PrimeTrxn"}, "operationTime": {"milliseconds": 1793836800123},
+		 "debitingTime": {"milliseconds": 1793836900000}, "accountAmount": {"value": 10.5, "currency": {"name": "RUB"}},
+		 "spendingCategory": {"name": "Супермаркеты"}},
+		{"id": "2", "account": "1001", "type": "Debit", "status": "FAILED", "operationTime": {"milliseconds": 0},
+		 "accountAmount": {"value": 1}},
+		{"id": "3", "account": "1001", "type": "Credit", "status": "OK", "operationTime": {"milliseconds": 0},
+		 "accountAmount": {"value": 0}},
+		{"id": "4", "account": "1001", "type": "Debit", "status": "OK", "operationId": {"source": "PrimeAuth"},
+		 "operationTime": {"milliseconds": 0}, "accountAmount": {"value": 1}},
+		{"id": "5", "account": "1006", "type": "Debit", "status": "OK", "operationTime": {"milliseconds": 0},
+		 "accountAmount": {"value": 1}},
+		{"id": "6", "account": "9999", "type": "Credit", "status": "OK", "operationTime": {"milliseconds": 0},
+		 "accountAmount": {"value": 46750}, "description": "Погашение"}
+	]`
+	c := newClient(t, func(w http.ResponseWriter, r *http.Request) {
+		payload := ops
+		if r.URL.Path == "/v1/accounts_light" {
+			payload = _accountsJSON
+		}
+		write(t, w, `{"resultCode": "OK", "payload": `+payload+`}`)
+	})
+	res, err := c.Inspect(t.Context(), encode(t, session{DeviceID: "DEVICE"}), time.Now(), time.Now(), time.UTC)
+	require.NoError(t, err)
+
+	require.Len(t, res.Accounts, 6, "untracked accounts too")
+	loan := res.Accounts[3]
+	assert.Equal(t, "CashLoan", loan.Type)
+	assert.Equal(t, domain.AccountLoan, loan.Kind)
+	assert.True(t, loan.Tracked)
+	assert.Equal(t, "-50000.5", loan.Balance.String())
+	assert.Equal(t, "-50000.5", loan.Fields["debtAmount"])
+	assert.False(t, res.Accounts[4].Tracked, "the installment plan has no currency")
+	assert.False(t, res.Accounts[5].Tracked, "hidden")
+	assert.Equal(t, "true", res.Accounts[5].Fields["hidden"])
+
+	drops := make(map[string]domain.BankDrop, len(res.Operations))
+	for _, op := range res.Operations {
+		drops[op.ExternalID] = op.Drop
+	}
+	assert.Equal(t, map[string]domain.BankDrop{
+		"1": "", "2": domain.BankDropStatus, "3": domain.BankDropZero, "4": domain.BankDropPending,
+		"5": domain.BankDropUntrackedAccount, "6": domain.BankDropUnknownAccount,
+	}, drops)
+	op := res.Operations[0]
+	assert.Equal(t, "1001", op.AccountExternalID)
+	assert.Equal(t, "-10.5", op.Amount.String())
+	assert.Equal(t, "RUB", op.Currency)
+	assert.Equal(t, time.UnixMilli(1793836800123).UTC(), op.Time, "milliseconds kept")
+	assert.Equal(t, "Debit", op.Fields["type"])
+	assert.Equal(t, "PrimeTrxn", op.Fields["source"])
+	assert.Equal(t, time.UnixMilli(1793836900000).UTC().Format(time.RFC3339), op.Fields["debitingTime"])
+	assert.Equal(t, "46750", res.Operations[5].Amount.String())
+}
+
 func TestFetchMatchesExport(t *testing.T) {
 	t.Parallel()
 

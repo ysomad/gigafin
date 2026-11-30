@@ -57,7 +57,7 @@ func (s *Accounts) CreateWithBalance(
 		if a, err = r.Accounts.Create(ctx, userID, a, now); err != nil {
 			return err
 		}
-		adj, ok, err := a.BalanceAdjustment(balance, date)
+		adj, ok, err := a.BalanceAdjustment(balance, date, 0)
 		if err != nil || !ok {
 			return err
 		}
@@ -130,11 +130,12 @@ func (s *Accounts) Delete(ctx context.Context, userID, id int64) error {
 	return nil
 }
 
-// SetBalance records an adjustment so that the account balance at the end of date
-// becomes target; operations after date still change it. It returns the zero
-// Operation when the balance already matches.
+// SetBalance records an operation so that the account balance at the end of date
+// becomes target; operations after date still change it. With categoryID zero it is an
+// adjustment, else an expense or income of categoryID, see domain.Account.
+// BalanceAdjustment. It returns the zero Operation when the balance already matches.
 func (s *Accounts) SetBalance(
-	ctx context.Context, userID, id int64, target money.Amount, date time.Time,
+	ctx context.Context, userID, id int64, target money.Amount, date time.Time, categoryID int64,
 ) (domain.Operation, error) {
 	var op domain.Operation
 	err := s.store.InTx(ctx, func(r repository.Repos) error {
@@ -145,12 +146,17 @@ func (s *Accounts) SetBalance(
 		if a.Balance, err = r.Accounts.BalanceAt(ctx, a, date); err != nil {
 			return err
 		}
-		in, ok, err := a.BalanceAdjustment(target, date)
+		in, ok, err := a.BalanceAdjustment(target, date, categoryID)
 		if err != nil || !ok {
 			return err
 		}
-		// an adjustment refers to its account only
+		// an adjustment refers to its account only, an expense or income to its category too
 		refs := &opRefs{accounts: map[int64]domain.Account{a.ID: a}}
+		if categoryID != 0 {
+			if refs.cats, err = r.Categories.Map(ctx, userID); err != nil {
+				return err
+			}
+		}
 		op, err = createOperation(ctx, r, refs, userID, in, domain.ImportRef{}, s.clock.Now())
 		return err
 	})

@@ -65,6 +65,70 @@ type BankData struct {
 	Records map[string][]Record
 }
 
+// BankInspection is what a bank sends for a period before sync leaves anything out,
+// to see why an operation did or did not import.
+type BankInspection struct {
+	Accounts   []BankRawAccount
+	Operations []BankRawOperation
+}
+
+// BankRawAccount is an account as the bank sends it.
+type BankRawAccount struct {
+	ExternalID string
+	Name       string
+	// Type is the kind of the account as the bank names it.
+	Type     string
+	Currency string
+	// Kind is the kind sync gives the account.
+	Kind AccountKind
+	// Tracked reports whether the account can sync; operations of others never import.
+	Tracked bool
+	// Balance is the balance as sync counts it, before holds.
+	Balance money.Amount
+	// Fields are other fields of the account, by the bank's names.
+	Fields map[string]string
+}
+
+// BankRawOperation is an operation as the bank sends it.
+type BankRawOperation struct {
+	ExternalID string
+	// AccountExternalID is the account the bank gives the operation, which may be none
+	// of its accounts.
+	AccountExternalID string
+	Time              time.Time
+	// Amount is signed in Currency: negative is money out.
+	Amount      money.Amount
+	Currency    string
+	Status      string
+	Description string
+	MCC         string
+	Category    string
+	// Drop is why sync leaves the operation out, empty when it imports.
+	Drop BankDrop
+	// Fields are other fields of the operation, by the bank's names.
+	Fields map[string]string
+}
+
+// BankDrop is why sync leaves out an operation a bank sends.
+type BankDrop string
+
+const (
+	// BankDropUnknownAccount is an operation of an account the bank does not list.
+	BankDropUnknownAccount BankDrop = "unknown_account"
+	// BankDropUntrackedAccount is an operation of an account that cannot sync, such as
+	// a hidden one.
+	BankDropUntrackedAccount BankDrop = "untracked_account"
+	// BankDropStatus is an operation the bank did not complete.
+	BankDropStatus BankDrop = "status"
+	// BankDropZero is an operation of zero amount.
+	BankDropZero BankDrop = "zero"
+	// BankDropPending is a hold not yet debited, which may still change.
+	BankDropPending BankDrop = "pending"
+)
+
+// MaxBankInspection is the longest period a bank inspection reads.
+const MaxBankInspection = 31 * 24 * time.Hour
+
 // BankStatus is the state of a connection to a bank.
 type BankStatus string
 

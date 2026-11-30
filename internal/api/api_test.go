@@ -196,6 +196,24 @@ func TestAPI(t *testing.T) {
 	require.Equal(t, http.StatusOK, status)
 	assert.Equal(t, "-12.50", got["balance"])
 
+	balancePath := "/accounts/" + num(t, acc["id"]) + "/balance"
+	status, body = c.do(http.MethodPost, balancePath, readKey, `{"balance":"-20","date":"2026-10-31"}`)
+	assert.Equal(t, http.StatusForbidden, status, body)
+	status, adj := c.do(http.MethodPost, balancePath, writeKey,
+		`{"balance":"-20","date":"2026-10-31","category_id":`+num(t, groceries["id"])+`}`)
+	require.Equal(t, http.StatusOK, status, adj)
+	assert.Equal(t, map[string]any{"balance": "-20.00"}, pick(t, adj["account"], "balance"))
+	assert.Equal(t, map[string]any{"type": "expense", "amount": "7.50"}, pick(t, adj["operation"], "type", "amount"))
+	status, adj = c.do(http.MethodPost, balancePath, writeKey, `{"balance":"-20","date":"2026-10-31"}`)
+	require.Equal(t, http.StatusOK, status, adj)
+	assert.NotContains(t, adj, "operation", "the balance already matched")
+	status, body = c.do(http.MethodPost, balancePath, writeKey,
+		`{"balance":"-10","date":"2026-10-31","category_id":`+num(t, groceries["id"])+`}`)
+	assert.Equal(t, http.StatusBadRequest, status, body)
+	status, adj = c.do(http.MethodPost, balancePath, writeKey, `{"balance":"-12.50","date":"2026-10-31"}`)
+	require.Equal(t, http.StatusOK, status, adj)
+	assert.Equal(t, map[string]any{"type": "adjustment"}, pick(t, adj["operation"], "type"))
+
 	status, _ = c.do(http.MethodPut, "/plans", writeKey,
 		`{"category_id":`+num(t, food["id"])+`,"month":"2026-10","currency":"RUB","amount":"500"}`)
 	assert.Equal(t, http.StatusNoContent, status)
@@ -205,6 +223,20 @@ func TestAPI(t *testing.T) {
 	status, body = c.do(http.MethodGet, "/plans?month=bad", readKey, "")
 	assert.Equal(t, http.StatusBadRequest, status)
 	assert.Equal(t, `month: string: no regex match: ^\d{4}-\d{2}$`, body["message"], "no ogen prefix")
+
+	status, body = c.do(http.MethodGet, "/imports", readKey, "")
+	require.Equal(t, http.StatusOK, status, body)
+	assert.Equal(t, []any{}, body["items"])
+	status, body = c.do(http.MethodGet, "/banks/accounts", readKey, "")
+	require.Equal(t, http.StatusOK, status, body)
+	assert.Equal(t, []any{}, body["items"], "no bank is enabled")
+	status, body = c.do(http.MethodGet,
+		"/banks/tbank/inspect?from=2026-10-01T00:00:00Z&to=2026-10-02T00:00:00Z", readKey, "")
+	assert.Equal(t, http.StatusConflict, status, body)
+	assert.Equal(t, "T-Bank: sync is disabled: conflict", body["message"])
+	status, body = c.do(http.MethodGet, "/banks/nope/inspect?from=2026-10-01T00:00:00Z&to=2026-10-02T00:00:00Z",
+		readKey, "")
+	assert.Equal(t, http.StatusBadRequest, status, body)
 
 	status, _ = c.do(http.MethodDelete, "/operations/"+num(t, op["id"]), writeKey, "")
 	assert.Equal(t, http.StatusNoContent, status)
@@ -324,4 +356,16 @@ func TestAPIRules(t *testing.T) {
 	assert.Equal(t, http.StatusNoContent, status)
 	status, body = c.do(http.MethodGet, "/rules/"+id, key, "")
 	assert.Equal(t, http.StatusNotFound, status, body)
+}
+
+// pick returns the fields keys of the JSON object v.
+func pick(t *testing.T, v any, keys ...string) map[string]any {
+	t.Helper()
+	m, ok := v.(map[string]any)
+	require.True(t, ok, "not an object: %v", v)
+	out := make(map[string]any, len(keys))
+	for _, k := range keys {
+		out[k] = m[k]
+	}
+	return out
 }

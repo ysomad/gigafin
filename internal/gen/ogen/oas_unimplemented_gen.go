@@ -13,6 +13,19 @@ type UnimplementedHandler struct{}
 
 var _ Handler = UnimplementedHandler{}
 
+// AdjustAccountBalance implements adjustAccountBalance operation.
+//
+// Records an operation for the difference so that the balance at the end of date becomes balance;
+// operations after date still change it. Without category_id it is an adjustment, left out of
+// analytics. With category_id it is an expense of that category when the balance goes down and an
+// income when it goes up, which count in analytics. Nothing is recorded when the balance already
+// matches.
+//
+// POST /accounts/{id}/balance
+func (UnimplementedHandler) AdjustAccountBalance(ctx context.Context, req *BalanceAdjustmentInput, params AdjustAccountBalanceParams) (r *BalanceAdjustment, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ApplyRule implements applyRule operation.
 //
 // Parts of splits are left alone.
@@ -113,6 +126,17 @@ func (UnimplementedHandler) GetRuleSettings(ctx context.Context) (r *RuleSetting
 	return r, ht.ErrNotImplemented
 }
 
+// InspectBank implements inspectBank operation.
+//
+// Reads the bank now: all its accounts and the operations of the period as the bank sends them, each
+// operation with why sync leaves it out. Imports nothing and does not count as a sync. The period is
+// 31 days at most.
+//
+// GET /banks/{bank}/inspect
+func (UnimplementedHandler) InspectBank(ctx context.Context, params InspectBankParams) (r *BankInspection, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // LearnRules implements learnRules operation.
 //
 // Each payee whose category is the same in 3 of its 5 latest expenses and income gets a learned rule
@@ -133,12 +157,30 @@ func (UnimplementedHandler) ListAccounts(ctx context.Context) (r *AccountList, _
 	return r, ht.ErrNotImplemented
 }
 
+// ListBankAccounts implements listBankAccounts operation.
+//
+// Accounts at the enabled banks as of the last sign-in or sync, and the accounts they sync with.
+//
+// GET /banks/accounts
+func (UnimplementedHandler) ListBankAccounts(ctx context.Context) (r *BankAccountList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // ListCategories implements listCategories operation.
 //
 // List categories.
 //
 // GET /categories
 func (UnimplementedHandler) ListCategories(ctx context.Context) (r *CategoryList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// ListImports implements listImports operation.
+//
+// Recent imports, newest first. A bank sync is an import named after the bank and the time it ran.
+//
+// GET /imports
+func (UnimplementedHandler) ListImports(ctx context.Context) (r *ImportList, _ error) {
 	return r, ht.ErrNotImplemented
 }
 

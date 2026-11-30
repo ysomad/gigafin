@@ -32,10 +32,11 @@ type accountForm struct {
 	Balance     string `form:"balance"`
 }
 
-// balanceForm is decoded from the set balance form of an account.
+// balanceForm is decoded from the adjust balance form of an account.
 type balanceForm struct {
-	Target string `form:"balance"`
-	Date   string `form:"date"`
+	Target     string `form:"balance"`
+	Date       string `form:"date"`
+	CategoryID int64  `form:"category"` // 0 is an adjustment, left out of analytics
 }
 
 // accountData is the account page: the account and the values of its forms.
@@ -49,5 +50,7 @@ type accountData struct {
 	Days     []kit.DayGroup
 	CatNames map[int64]string
 	AccByID  map[int64]domain.Account
-	MoreURL  string
+	// Categories are the category tree the adjust balance form picks from.
+	Categories []domain.Category
+	MoreURL    string
 }

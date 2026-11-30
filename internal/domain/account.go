@@ -138,9 +138,13 @@ func (a Account) Edit(in AccountInput) (Account, error) {
 }
 
 // BalanceAdjustment returns the operation that moves the account balance to target as
-// of date, so a.Balance must be the balance at the end of date. ok is false when the
+// of date, so a.Balance must be the balance at the end of date. With categoryID zero it
+// is an adjustment, left out of analytics; else an expense of categoryID when the
+// balance goes down and an income when it goes up, which count. ok is false when the
 // balance already matches.
-func (a Account) BalanceAdjustment(target money.Amount, date time.Time) (OperationInput, bool, error) {
+func (a Account) BalanceAdjustment(
+	target money.Amount, date time.Time, categoryID int64,
+) (OperationInput, bool, error) {
 	if _, err := target.ToMinor(a.Currency); err != nil {
 		return OperationInput{}, false, NewError(errors.ErrInvalid, "balance: not a valid amount in %s", a.Currency)
 	}
@@ -148,12 +152,19 @@ func (a Account) BalanceAdjustment(target money.Amount, date time.Time) (Operati
 	if delta.IsZero() {
 		return OperationInput{}, false, nil
 	}
-	return OperationInput{
+	in := OperationInput{
 		Type:      OpAdjustment,
 		AccountID: a.ID,
 		Amount:    delta,
 		Date:      date,
-	}, true, nil
+	}
+	if categoryID != 0 {
+		in.Type, in.CategoryID = OpIncome, categoryID
+		if delta.IsNegative() {
+			in.Type, in.Amount = OpExpense, delta.Neg()
+		}
+	}
+	return in, true, nil
 }
 
 // CheckDelete fails with errors.ErrConflict when the account has ops operations.

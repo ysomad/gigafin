@@ -180,7 +180,12 @@ func (h *Handler) renderAccount(
 		}
 	}
 	if fail.Form != "balance" {
-		d.Balance = balanceForm{Target: a.Balance.Fixed(a.Currency), Date: timex.FormatDate(h.app.Svc.Today(user))}
+		// a balance that differs from the bank's is adjusted to the bank's
+		target := a.Balance
+		if d.Linked.IsMismatched(a) {
+			target = d.Linked.Balance
+		}
+		d.Balance = balanceForm{Target: target.Fixed(a.Currency), Date: timex.FormatDate(h.app.Svc.Today(user))}
 	}
 	// the first page of the operations; the operations list serves the next ones
 	f := domain.Filter{AccountID: a.ID}
@@ -199,6 +204,7 @@ func (h *Handler) renderAccount(
 		return err
 	}
 	d.Days, d.CatNames, d.AccByID = kit.GroupByDay(ops), domain.CategoryShortNames(tree), domain.AccountsByID(accounts)
+	d.Categories = tree
 	if err := h.app.WholeLastDay(ctx, user.ID, f, d.Days, next); err != nil {
 		return err
 	}
@@ -270,7 +276,7 @@ func (h *Handler) setBalance(w http.ResponseWriter, r *http.Request, user domain
 		return h.renderAccount(w, r, user, id, http.StatusUnprocessableEntity, accountData{Balance: f},
 			kit.Failure{Err: errs, Form: "balance"})
 	}
-	_, err = h.app.Svc.Accounts.SetBalance(r.Context(), user.ID, id, target, date)
+	_, err = h.app.Svc.Accounts.SetBalance(r.Context(), user.ID, id, target, date, f.CategoryID)
 	if kit.IsUserError(err) {
 		return h.renderAccount(w, r, user, id, http.StatusUnprocessableEntity, accountData{Balance: f},
 			kit.Failure{Err: err, Form: "balance"})

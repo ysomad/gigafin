@@ -19,6 +19,10 @@ tags:
   - name: Rules
     description: >-
       Rules that categorize operations. They run on import and fill empty fields of new operations; changing the category of a payee's operations by hand teaches rules when is_learning is on.
+  - name: Imports
+    description: Imports of files and bank syncs that created operations
+  - name: Banks
+    description: Accounts at banks that sync operations, and what a bank sends to sync
 security:
   - bearerAuth: []
 paths:
@@ -69,6 +73,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Account"
+        default:
+          $ref: "#/components/responses/Error"
+  /accounts/{id}/balance:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    post:
+      operationId: adjustAccountBalance
+      tags: [Accounts]
+      summary: Adjust the balance of an account
+      description: >
+        Records an operation for the difference so that the balance at the end of date becomes balance; operations after date still change it. Without category_id it is an adjustment, left out of analytics. With category_id it is an expense of that category when the balance goes down and an income when it goes up, which count in analytics. Nothing is recorded when the balance already matches.
+
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BalanceAdjustmentInput"
+      responses:
+        "200":
+          description: The account after the adjustment and the operation recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BalanceAdjustment"
         default:
           $ref: "#/components/responses/Error"
   /categories:
@@ -423,6 +452,66 @@ paths:
           description: Saved
         default:
           $ref: "#/components/responses/Error"
+  /imports:
+    get:
+      operationId: listImports
+      tags: [Imports]
+      summary: List imports
+      description: Recent imports, newest first. A bank sync is an import named after the bank and the time it ran.
+      responses:
+        "200":
+          description: Imports
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ImportList"
+        default:
+          $ref: "#/components/responses/Error"
+  /banks/accounts:
+    get:
+      operationId: listBankAccounts
+      tags: [Banks]
+      summary: List bank accounts
+      description: Accounts at the enabled banks as of the last sign-in or sync, and the accounts they sync with.
+      responses:
+        "200":
+          description: Bank accounts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankAccountList"
+        default:
+          $ref: "#/components/responses/Error"
+  /banks/{bank}/inspect:
+    get:
+      operationId: inspectBank
+      tags: [Banks]
+      summary: Inspect what a bank sends
+      description: >-
+        Reads the bank now: all its accounts and the operations of the period as the bank sends them, each operation
+        with why sync leaves it out. Imports nothing and does not count as a sync. The period is 31 days at most.
+      parameters:
+        - name: bank
+          in: path
+          required: true
+          schema: {$ref: "#/components/schemas/Bank"}
+        - name: from
+          in: query
+          required: true
+          schema: {type: string, format: date-time}
+        - name: to
+          in: query
+          required: true
+          schema: {type: string, format: date-time}
+      responses:
+        "200":
+          description: What the bank sends
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BankInspection"
+        default:
+          $ref: "#/components/responses/Error"
 components:
   securitySchemes:
     bearerAuth:
@@ -561,6 +650,26 @@ components:
         items:
           type: array
           items: {$ref: "#/components/schemas/Operation"}
+    BalanceAdjustmentInput:
+      type: object
+      required: [balance, date]
+      properties:
+        balance:
+          allOf: [{$ref: "#/components/schemas/Amount"}]
+          description: Balance at the end of date, signed as Account.balance.
+        date: {type: string, format: date}
+        category_id:
+          type: integer
+          format: int64
+          description: Expense category when the balance goes down, income category when it goes up; unset for an adjustment.
+    BalanceAdjustment:
+      type: object
+      required: [account]
+      properties:
+        account: {$ref: "#/components/schemas/Account"}
+        operation:
+          allOf: [{$ref: "#/components/schemas/Operation"}]
+          description: Unset when the balance already matched.
     OperationInput:
       type: object
       required: [type, account_id, amount, date]
@@ -806,3 +915,129 @@ components:
         learned:
           type: integer
           description: Number of rules created or changed.
+    Import:
+      type: object
+      required: [id, source, filename, status, rows_total, rows_new, rows_dup, rows_skip, created_at]
+      properties:
+        id: {type: integer, format: int64}
+        source: {type: string, enum: [gigafin, tbank, zenmoney]}
+        filename: {type: string}
+        status: {type: string, enum: [staged, committed, undone]}
+        rows_total: {type: integer, format: int64}
+        rows_new: {type: integer, format: int64}
+        rows_dup: {type: integer, format: int64}
+        rows_skip: {type: integer, format: int64}
+        created_at: {type: string, format: date-time}
+    ImportList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/Import"}
+    Bank:
+      type: string
+      enum: [tbank]
+    BankAccount:
+      type: object
+      required: [id, bank, external_id, name, currency, kind, balance]
+      properties:
+        id: {type: integer, format: int64}
+        bank: {$ref: "#/components/schemas/Bank"}
+        external_id:
+          type: string
+          description: Id of the account at the bank.
+        name: {type: string}
+        currency: {$ref: "#/components/schemas/Currency"}
+        kind: {$ref: "#/components/schemas/AccountKind"}
+        balance:
+          $ref: "#/components/schemas/Amount"
+          description: Balance the bank shows less holds not yet debited, to compare with the linked account.
+        credit_limit: {$ref: "#/components/schemas/Amount"}
+        account_id:
+          type: integer
+          format: int64
+          description: Account the bank account syncs with; absent when not linked.
+        synced_from:
+          type: string
+          format: date-time
+          description: Where the sync of the linked account starts.
+        synced_until:
+          type: string
+          format: date-time
+          description: End of the last synced period; absent before the first sync.
+        transfers_to:
+          type: integer
+          format: int64
+          description: Account transfers with this bank account go to when it is not linked.
+    BankAccountList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {$ref: "#/components/schemas/BankAccount"}
+    BankDrop:
+      type: string
+      description: >-
+        Why sync leaves an operation out: unknown_account is an account the bank does not list, untracked_account
+        one that cannot sync such as a hidden one, status not completed, zero a zero amount, pending a hold not yet
+        debited.
+      enum: [unknown_account, untracked_account, status, zero, pending]
+    BankRawAccount:
+      type: object
+      required: [external_id, name, type, currency, kind, tracked, balance, fields]
+      properties:
+        external_id: {type: string}
+        name: {type: string}
+        type:
+          type: string
+          description: Kind of the account as the bank names it.
+        currency:
+          type: string
+          description: As the bank sends it, may be empty.
+        kind: {$ref: "#/components/schemas/AccountKind"}
+        tracked:
+          type: boolean
+          description: Whether the account can sync; operations of others never import.
+        balance:
+          $ref: "#/components/schemas/Amount"
+          description: Balance as sync counts it, before holds.
+        fields:
+          type: object
+          description: Other fields of the account, by the bank's names.
+          additionalProperties: {type: string}
+    BankRawOperation:
+      type: object
+      required: [external_id, account_external_id, time, amount, currency, status, description, fields]
+      properties:
+        external_id: {type: string}
+        account_external_id:
+          type: string
+          description: Account the bank gives the operation, which may be none of its accounts.
+        time: {type: string, format: date-time}
+        amount:
+          $ref: "#/components/schemas/Amount"
+          description: Signed, negative is money out.
+        currency:
+          type: string
+          description: As the bank sends it, may be empty.
+        status: {type: string}
+        description: {type: string}
+        mcc: {type: string}
+        category: {type: string}
+        drop: {$ref: "#/components/schemas/BankDrop"}
+        fields:
+          type: object
+          description: Other fields of the operation, by the bank's names.
+          additionalProperties: {type: string}
+    BankInspection:
+      type: object
+      required: [accounts, operations]
+      properties:
+        accounts:
+          type: array
+          items: {$ref: "#/components/schemas/BankRawAccount"}
+        operations:
+          type: array
+          items: {$ref: "#/components/schemas/BankRawOperation"}

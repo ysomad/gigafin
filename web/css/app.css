@@ -422,6 +422,11 @@ menu.buttons > li {
   margin-block-end: 0;
 }
 
+/* The operation types of a new operation fit one line of a phone. */
+dialog menu.buttons .button.small {
+  padding-inline: var(--space-2);
+}
+
 /* A caption in a dropdown menu, such as the last bank sync, lines up with its items. */
 menu[popover] > small {
   display: block;
@@ -448,6 +453,16 @@ menu[popover] > small {
         margin-block-start: calc((1lh - 12px) / 2);
       }
     }
+  }
+}
+
+/* The link of a list row, to an account or operation, covers the whole row. */
+li.card.compact {
+  position: relative;
+  > a:first-child::after {
+    content: "";
+    position: absolute;
+    inset: 0;
   }
 }
 

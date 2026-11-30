@@ -92,6 +92,28 @@ func (f *fakeBank) Fetch(_ context.Context, _ []byte, from, to time.Time, _ *tim
 	return data, nil
 }
 
+func (f *fakeBank) Inspect(
+	ctx context.Context, sess []byte, from, to time.Time, loc *time.Location,
+) (domain.BankInspection, error) {
+	data, err := f.Fetch(ctx, sess, from, to, loc)
+	if err != nil {
+		return domain.BankInspection{}, err
+	}
+	var res domain.BankInspection
+	for _, a := range data.Accounts {
+		res.Accounts = append(res.Accounts, domain.BankRawAccount{
+			ExternalID: a.ExternalID, Name: a.Name, Currency: a.Currency, Kind: a.Kind, Tracked: true, Balance: a.Balance,
+		})
+		for _, r := range data.Records[a.ExternalID] {
+			res.Operations = append(res.Operations, domain.BankRawOperation{
+				ExternalID: r.ExternalID, AccountExternalID: a.ExternalID, Time: r.Time, Amount: r.Amount,
+				Currency: r.Currency, Status: "OK", Description: r.Payee,
+			})
+		}
+	}
+	return res, nil
+}
+
 // add adds an operation of the account id at the bank.
 func (f *fakeBank) add(id, amount string, at time.Time) {
 	f.mu.Lock()
@@ -520,7 +542,7 @@ func TestBanksSyncNotBeforeLink(t *testing.T) {
 	ctx := t.Context()
 	// the account has operations up to Nov 10, within the overlap of a sync on Nov 15
 	nov10 := time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
-	_, err := f.svc.Accounts.SetBalance(ctx, f.userID, f.black.ID, dec("800"), nov10)
+	_, err := f.svc.Accounts.SetBalance(ctx, f.userID, f.black.ID, dec("800"), nov10, 0)
 	require.NoError(t, err)
 	// in gigafin already, entered by hand, so its hash is not the bank's
 	f.bank.add("1001", "-200", nov10.Add(-24*time.Hour))
@@ -543,7 +565,7 @@ func TestBanksLinkStart(t *testing.T) {
 	oct1 := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
 	at := oct1.Add(10 * time.Hour)
 	// imported before, by a CSV export: the balance on Oct 1 is set
-	_, err := f.svc.Accounts.SetBalance(ctx, f.userID, f.black.ID, dec("700"), oct1)
+	_, err := f.svc.Accounts.SetBalance(ctx, f.userID, f.black.ID, dec("700"), oct1, 0)
 	require.NoError(t, err)
 	f.bank.add("1001", "-300", at)
 	f.bank.add("1002", "300", at.Add(20*time.Second))
@@ -566,4 +588,36 @@ func TestBanksLinkStart(t *testing.T) {
 	assert.Equal(t, "Savings", a.Name, "created from the bank account")
 	assert.Equal(t, domain.AccountSavings, a.Kind)
 	assert.Equal(t, "20000", a.Balance.String())
+}
+
+func TestBanksInspect(t *testing.T) {
+	t.Parallel()
+	f := newBankFixture(t)
+	ctx := t.Context()
+	_, err := f.link(t, f.black.ID, "1001")
+	require.NoError(t, err)
+	before := f.bankAccount(t, "1001")
+	n := len(f.ops(t, f.black.ID))
+	at := f.clock.Now().Add(time.Hour)
+	f.bank.add("1001", "-250", at)
+
+	from, to := at.Add(-time.Hour), at.Add(time.Hour)
+	res, err := f.svc.Banks.Inspect(ctx, f.userID, domain.BankTBank, from, to)
+	require.NoError(t, err)
+	assert.Len(t, res.Accounts, 4)
+	require.Len(t, res.Operations, 1)
+	assert.Equal(t, "-250", res.Operations[0].Amount.String())
+	assert.Len(t, f.ops(t, f.black.ID), n, "nothing imported")
+	assert.Equal(t, before.SyncedUntil, f.bankAccount(t, "1001").SyncedUntil, "not a sync")
+
+	_, err = f.svc.Banks.Inspect(ctx, f.userID, domain.BankTBank, to, from)
+	require.ErrorIs(t, err, errors.ErrInvalid, "from after to")
+	_, err = f.svc.Banks.Inspect(ctx, f.userID, domain.BankTBank, from, from.Add(domain.MaxBankInspection+time.Hour))
+	require.ErrorIs(t, err, errors.ErrInvalid, "too long")
+
+	f.bank.mu.Lock()
+	f.bank.expired = true
+	f.bank.mu.Unlock()
+	_, err = f.svc.Banks.Inspect(ctx, f.userID, domain.BankTBank, from, to)
+	require.ErrorIs(t, err, errors.ErrConflict, "the user signs in again")
 }

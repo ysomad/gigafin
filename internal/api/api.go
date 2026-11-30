@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"time"
 
@@ -36,15 +37,19 @@ var (
 // _readOps need only the read scope; every other operation needs write, so a new
 // endpoint is not writable with a read key by accident.
 var _readOps = map[ogen.OperationName]bool{
-	ogen.ListAccountsOperation:    true,
-	ogen.GetAccountOperation:      true,
-	ogen.ListCategoriesOperation:  true,
-	ogen.ListOperationsOperation:  true,
-	ogen.GetOperationOperation:    true,
-	ogen.ListPlansOperation:       true,
-	ogen.ListRulesOperation:       true,
-	ogen.GetRuleOperation:         true,
-	ogen.GetRuleSettingsOperation: true,
+	ogen.ListAccountsOperation:     true,
+	ogen.GetAccountOperation:       true,
+	ogen.ListCategoriesOperation:   true,
+	ogen.ListOperationsOperation:   true,
+	ogen.GetOperationOperation:     true,
+	ogen.ListPlansOperation:        true,
+	ogen.ListRulesOperation:        true,
+	ogen.GetRuleOperation:          true,
+	ogen.GetRuleSettingsOperation:  true,
+	ogen.ListImportsOperation:      true,
+	ogen.ListBankAccountsOperation: true,
+	// reads the bank and stores its refreshed session, but imports nothing
+	ogen.InspectBankOperation: true,
 }
 
 // keyCtx is the context key of the authenticated domain.APIKey.
@@ -229,6 +234,34 @@ func (h *Handler) GetAccount(ctx context.Context, params ogen.GetAccountParams) 
 	}
 	out := toAccount(a)
 	return &out, nil
+}
+
+// AdjustAccountBalance implements ogen.Handler.
+func (h *Handler) AdjustAccountBalance(
+	ctx context.Context, req *ogen.BalanceAdjustmentInput, params ogen.AdjustAccountBalanceParams,
+) (*ogen.BalanceAdjustment, error) {
+	// every operation requires a key, so a missing one is a wiring bug; fail closed
+	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
+	if !ok {
+		return nil, errors.ErrUnauthorized
+	}
+	target, err := money.Parse(string(req.Balance))
+	if err != nil {
+		return nil, fmt.Errorf("balance: invalid decimal: %w", errors.ErrInvalid)
+	}
+	op, err := h.svc.Accounts.SetBalance(ctx, key.UserID, params.ID, target, req.Date, req.CategoryID.Or(0))
+	if err != nil {
+		return nil, err
+	}
+	a, err := h.svc.Accounts.Get(ctx, key.UserID, params.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := &ogen.BalanceAdjustment{Account: toAccount(a)}
+	if op.ID != 0 {
+		out.Operation = ogen.NewOptOperation(toOperation(op))
+	}
+	return out, nil
 }
 
 // ListCategories implements ogen.Handler.
@@ -593,6 +626,126 @@ func (h *Handler) SetRuleSettings(ctx context.Context, req *ogen.RuleSettings) e
 	}
 	s.AutoCategoryRules = req.IsLearning
 	return h.svc.Settings.Set(ctx, key.UserID, s)
+}
+
+// ListImports implements ogen.Handler.
+func (h *Handler) ListImports(ctx context.Context) (*ogen.ImportList, error) {
+	// every operation requires a key, so a missing one is a wiring bug; fail closed
+	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
+	if !ok {
+		return nil, errors.ErrUnauthorized
+	}
+	imports, err := h.svc.Imports.List(ctx, key.UserID)
+	if err != nil {
+		return nil, err
+	}
+	out := &ogen.ImportList{Items: make([]ogen.Import, len(imports))}
+	for i, im := range imports {
+		out.Items[i] = ogen.Import{
+			ID:        im.ID,
+			Source:    ogen.ImportSource(im.Source),
+			Filename:  im.Filename,
+			Status:    ogen.ImportStatus(im.Status),
+			RowsTotal: im.RowsTotal,
+			RowsNew:   im.RowsNew,
+			RowsDup:   im.RowsDup,
+			RowsSkip:  im.RowsSkip,
+			CreatedAt: im.CreatedAt.UTC(),
+		}
+	}
+	return out, nil
+}
+
+// ListBankAccounts implements ogen.Handler.
+func (h *Handler) ListBankAccounts(ctx context.Context) (*ogen.BankAccountList, error) {
+	// every operation requires a key, so a missing one is a wiring bug; fail closed
+	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
+	if !ok {
+		return nil, errors.ErrUnauthorized
+	}
+	accounts, err := h.svc.Banks.Accounts(ctx, key.UserID)
+	if err != nil {
+		return nil, err
+	}
+	out := &ogen.BankAccountList{Items: make([]ogen.BankAccount, len(accounts))}
+	for i, t := range accounts {
+		a := ogen.BankAccount{
+			ID:         t.ID,
+			Bank:       ogen.Bank(t.Bank),
+			ExternalID: t.ExternalID,
+			Name:       t.Name,
+			Currency:   ogen.Currency(t.Currency),
+			Kind:       ogen.AccountKind(t.Kind),
+			Balance:    ogen.Amount(t.Balance.String()),
+		}
+		if !t.CreditLimit.IsZero() {
+			a.CreditLimit = ogen.NewOptAmount(ogen.Amount(t.CreditLimit.String()))
+		}
+		if t.IsLinked() {
+			a.AccountID = ogen.NewOptInt64(t.AccountID)
+			a.SyncedFrom = ogen.NewOptDateTime(t.SyncedFrom.UTC())
+		}
+		if !t.SyncedUntil.IsZero() {
+			a.SyncedUntil = ogen.NewOptDateTime(t.SyncedUntil.UTC())
+		}
+		if t.TransfersTo != 0 {
+			a.TransfersTo = ogen.NewOptInt64(t.TransfersTo)
+		}
+		out.Items[i] = a
+	}
+	return out, nil
+}
+
+// InspectBank implements ogen.Handler.
+func (h *Handler) InspectBank(ctx context.Context, params ogen.InspectBankParams) (*ogen.BankInspection, error) {
+	// every operation requires a key, so a missing one is a wiring bug; fail closed
+	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
+	if !ok {
+		return nil, errors.ErrUnauthorized
+	}
+	res, err := h.svc.Banks.Inspect(ctx, key.UserID, domain.Bank(params.Bank), params.From, params.To)
+	if err != nil {
+		return nil, err
+	}
+	out := &ogen.BankInspection{
+		Accounts:   make([]ogen.BankRawAccount, len(res.Accounts)),
+		Operations: make([]ogen.BankRawOperation, len(res.Operations)),
+	}
+	for i, a := range res.Accounts {
+		out.Accounts[i] = ogen.BankRawAccount{
+			ExternalID: a.ExternalID,
+			Name:       a.Name,
+			Type:       a.Type,
+			Currency:   a.Currency,
+			Kind:       ogen.AccountKind(a.Kind),
+			Tracked:    a.Tracked,
+			Balance:    ogen.Amount(a.Balance.String()),
+			Fields:     ogen.BankRawAccountFields(maps.Clone(a.Fields)),
+		}
+	}
+	for i, op := range res.Operations {
+		o := ogen.BankRawOperation{
+			ExternalID:        op.ExternalID,
+			AccountExternalID: op.AccountExternalID,
+			Time:              op.Time.UTC(),
+			Amount:            ogen.Amount(op.Amount.String()),
+			Currency:          op.Currency,
+			Status:            op.Status,
+			Description:       op.Description,
+			Fields:            ogen.BankRawOperationFields(maps.Clone(op.Fields)),
+		}
+		if op.MCC != "" {
+			o.MCC = ogen.NewOptString(op.MCC)
+		}
+		if op.Category != "" {
+			o.Category = ogen.NewOptString(op.Category)
+		}
+		if op.Drop != "" {
+			o.Drop = ogen.NewOptBankDrop(ogen.BankDrop(op.Drop))
+		}
+		out.Operations[i] = o
+	}
+	return out, nil
 }
 
 func classify(err error) (int, ogen.ErrorCode, string) {

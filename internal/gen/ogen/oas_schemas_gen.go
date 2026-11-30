@@ -226,6 +226,607 @@ func (s *AccountList) SetItems(val []Account) {
 
 type Amount string
 
+// Ref: #/components/schemas/BalanceAdjustment
+type BalanceAdjustment struct {
+	Account Account `json:"account"`
+	// Unset when the balance already matched.
+	Operation OptOperation `json:"operation"`
+}
+
+// GetAccount returns the value of Account.
+func (s *BalanceAdjustment) GetAccount() Account {
+	return s.Account
+}
+
+// GetOperation returns the value of Operation.
+func (s *BalanceAdjustment) GetOperation() OptOperation {
+	return s.Operation
+}
+
+// SetAccount sets the value of Account.
+func (s *BalanceAdjustment) SetAccount(val Account) {
+	s.Account = val
+}
+
+// SetOperation sets the value of Operation.
+func (s *BalanceAdjustment) SetOperation(val OptOperation) {
+	s.Operation = val
+}
+
+// Ref: #/components/schemas/BalanceAdjustmentInput
+type BalanceAdjustmentInput struct {
+	// Balance at the end of date, signed as Account.balance.
+	Balance Amount    `json:"balance"`
+	Date    time.Time `json:"date"`
+	// Expense category when the balance goes down, income category when it goes up; unset for an
+	// adjustment.
+	CategoryID OptInt64 `json:"category_id"`
+}
+
+// GetBalance returns the value of Balance.
+func (s *BalanceAdjustmentInput) GetBalance() Amount {
+	return s.Balance
+}
+
+// GetDate returns the value of Date.
+func (s *BalanceAdjustmentInput) GetDate() time.Time {
+	return s.Date
+}
+
+// GetCategoryID returns the value of CategoryID.
+func (s *BalanceAdjustmentInput) GetCategoryID() OptInt64 {
+	return s.CategoryID
+}
+
+// SetBalance sets the value of Balance.
+func (s *BalanceAdjustmentInput) SetBalance(val Amount) {
+	s.Balance = val
+}
+
+// SetDate sets the value of Date.
+func (s *BalanceAdjustmentInput) SetDate(val time.Time) {
+	s.Date = val
+}
+
+// SetCategoryID sets the value of CategoryID.
+func (s *BalanceAdjustmentInput) SetCategoryID(val OptInt64) {
+	s.CategoryID = val
+}
+
+// Ref: #/components/schemas/Bank
+type Bank string
+
+const (
+	BankTbank Bank = "tbank"
+)
+
+// AllValues returns all Bank values.
+func (Bank) AllValues() []Bank {
+	return []Bank{
+		BankTbank,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s Bank) MarshalText() ([]byte, error) {
+	switch s {
+	case BankTbank:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *Bank) UnmarshalText(data []byte) error {
+	switch Bank(data) {
+	case BankTbank:
+		*s = BankTbank
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/BankAccount
+type BankAccount struct {
+	ID   int64 `json:"id"`
+	Bank Bank  `json:"bank"`
+	// Id of the account at the bank.
+	ExternalID string      `json:"external_id"`
+	Name       string      `json:"name"`
+	Currency   Currency    `json:"currency"`
+	Kind       AccountKind `json:"kind"`
+	// Balance the bank shows less holds not yet debited, to compare with the linked account.
+	Balance     Amount    `json:"balance"`
+	CreditLimit OptAmount `json:"credit_limit"`
+	// Account the bank account syncs with; absent when not linked.
+	AccountID OptInt64 `json:"account_id"`
+	// Where the sync of the linked account starts.
+	SyncedFrom OptDateTime `json:"synced_from"`
+	// End of the last synced period; absent before the first sync.
+	SyncedUntil OptDateTime `json:"synced_until"`
+	// Account transfers with this bank account go to when it is not linked.
+	TransfersTo OptInt64 `json:"transfers_to"`
+}
+
+// GetID returns the value of ID.
+func (s *BankAccount) GetID() int64 {
+	return s.ID
+}
+
+// GetBank returns the value of Bank.
+func (s *BankAccount) GetBank() Bank {
+	return s.Bank
+}
+
+// GetExternalID returns the value of ExternalID.
+func (s *BankAccount) GetExternalID() string {
+	return s.ExternalID
+}
+
+// GetName returns the value of Name.
+func (s *BankAccount) GetName() string {
+	return s.Name
+}
+
+// GetCurrency returns the value of Currency.
+func (s *BankAccount) GetCurrency() Currency {
+	return s.Currency
+}
+
+// GetKind returns the value of Kind.
+func (s *BankAccount) GetKind() AccountKind {
+	return s.Kind
+}
+
+// GetBalance returns the value of Balance.
+func (s *BankAccount) GetBalance() Amount {
+	return s.Balance
+}
+
+// GetCreditLimit returns the value of CreditLimit.
+func (s *BankAccount) GetCreditLimit() OptAmount {
+	return s.CreditLimit
+}
+
+// GetAccountID returns the value of AccountID.
+func (s *BankAccount) GetAccountID() OptInt64 {
+	return s.AccountID
+}
+
+// GetSyncedFrom returns the value of SyncedFrom.
+func (s *BankAccount) GetSyncedFrom() OptDateTime {
+	return s.SyncedFrom
+}
+
+// GetSyncedUntil returns the value of SyncedUntil.
+func (s *BankAccount) GetSyncedUntil() OptDateTime {
+	return s.SyncedUntil
+}
+
+// GetTransfersTo returns the value of TransfersTo.
+func (s *BankAccount) GetTransfersTo() OptInt64 {
+	return s.TransfersTo
+}
+
+// SetID sets the value of ID.
+func (s *BankAccount) SetID(val int64) {
+	s.ID = val
+}
+
+// SetBank sets the value of Bank.
+func (s *BankAccount) SetBank(val Bank) {
+	s.Bank = val
+}
+
+// SetExternalID sets the value of ExternalID.
+func (s *BankAccount) SetExternalID(val string) {
+	s.ExternalID = val
+}
+
+// SetName sets the value of Name.
+func (s *BankAccount) SetName(val string) {
+	s.Name = val
+}
+
+// SetCurrency sets the value of Currency.
+func (s *BankAccount) SetCurrency(val Currency) {
+	s.Currency = val
+}
+
+// SetKind sets the value of Kind.
+func (s *BankAccount) SetKind(val AccountKind) {
+	s.Kind = val
+}
+
+// SetBalance sets the value of Balance.
+func (s *BankAccount) SetBalance(val Amount) {
+	s.Balance = val
+}
+
+// SetCreditLimit sets the value of CreditLimit.
+func (s *BankAccount) SetCreditLimit(val OptAmount) {
+	s.CreditLimit = val
+}
+
+// SetAccountID sets the value of AccountID.
+func (s *BankAccount) SetAccountID(val OptInt64) {
+	s.AccountID = val
+}
+
+// SetSyncedFrom sets the value of SyncedFrom.
+func (s *BankAccount) SetSyncedFrom(val OptDateTime) {
+	s.SyncedFrom = val
+}
+
+// SetSyncedUntil sets the value of SyncedUntil.
+func (s *BankAccount) SetSyncedUntil(val OptDateTime) {
+	s.SyncedUntil = val
+}
+
+// SetTransfersTo sets the value of TransfersTo.
+func (s *BankAccount) SetTransfersTo(val OptInt64) {
+	s.TransfersTo = val
+}
+
+// Ref: #/components/schemas/BankAccountList
+type BankAccountList struct {
+	Items []BankAccount `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *BankAccountList) GetItems() []BankAccount {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *BankAccountList) SetItems(val []BankAccount) {
+	s.Items = val
+}
+
+// Why sync leaves an operation out: unknown_account is an account the bank does not list,
+// untracked_account one that cannot sync such as a hidden one, status not completed, zero a zero
+// amount, pending a hold not yet debited.
+// Ref: #/components/schemas/BankDrop
+type BankDrop string
+
+const (
+	BankDropUnknownAccount   BankDrop = "unknown_account"
+	BankDropUntrackedAccount BankDrop = "untracked_account"
+	BankDropStatus           BankDrop = "status"
+	BankDropZero             BankDrop = "zero"
+	BankDropPending          BankDrop = "pending"
+)
+
+// AllValues returns all BankDrop values.
+func (BankDrop) AllValues() []BankDrop {
+	return []BankDrop{
+		BankDropUnknownAccount,
+		BankDropUntrackedAccount,
+		BankDropStatus,
+		BankDropZero,
+		BankDropPending,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s BankDrop) MarshalText() ([]byte, error) {
+	switch s {
+	case BankDropUnknownAccount:
+		return []byte(s), nil
+	case BankDropUntrackedAccount:
+		return []byte(s), nil
+	case BankDropStatus:
+		return []byte(s), nil
+	case BankDropZero:
+		return []byte(s), nil
+	case BankDropPending:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *BankDrop) UnmarshalText(data []byte) error {
+	switch BankDrop(data) {
+	case BankDropUnknownAccount:
+		*s = BankDropUnknownAccount
+		return nil
+	case BankDropUntrackedAccount:
+		*s = BankDropUntrackedAccount
+		return nil
+	case BankDropStatus:
+		*s = BankDropStatus
+		return nil
+	case BankDropZero:
+		*s = BankDropZero
+		return nil
+	case BankDropPending:
+		*s = BankDropPending
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/BankInspection
+type BankInspection struct {
+	Accounts   []BankRawAccount   `json:"accounts"`
+	Operations []BankRawOperation `json:"operations"`
+}
+
+// GetAccounts returns the value of Accounts.
+func (s *BankInspection) GetAccounts() []BankRawAccount {
+	return s.Accounts
+}
+
+// GetOperations returns the value of Operations.
+func (s *BankInspection) GetOperations() []BankRawOperation {
+	return s.Operations
+}
+
+// SetAccounts sets the value of Accounts.
+func (s *BankInspection) SetAccounts(val []BankRawAccount) {
+	s.Accounts = val
+}
+
+// SetOperations sets the value of Operations.
+func (s *BankInspection) SetOperations(val []BankRawOperation) {
+	s.Operations = val
+}
+
+// Ref: #/components/schemas/BankRawAccount
+type BankRawAccount struct {
+	ExternalID string `json:"external_id"`
+	Name       string `json:"name"`
+	// Kind of the account as the bank names it.
+	Type string `json:"type"`
+	// As the bank sends it, may be empty.
+	Currency string      `json:"currency"`
+	Kind     AccountKind `json:"kind"`
+	// Whether the account can sync; operations of others never import.
+	Tracked bool `json:"tracked"`
+	// Balance as sync counts it, before holds.
+	Balance Amount `json:"balance"`
+	// Other fields of the account, by the bank's names.
+	Fields BankRawAccountFields `json:"fields"`
+}
+
+// GetExternalID returns the value of ExternalID.
+func (s *BankRawAccount) GetExternalID() string {
+	return s.ExternalID
+}
+
+// GetName returns the value of Name.
+func (s *BankRawAccount) GetName() string {
+	return s.Name
+}
+
+// GetType returns the value of Type.
+func (s *BankRawAccount) GetType() string {
+	return s.Type
+}
+
+// GetCurrency returns the value of Currency.
+func (s *BankRawAccount) GetCurrency() string {
+	return s.Currency
+}
+
+// GetKind returns the value of Kind.
+func (s *BankRawAccount) GetKind() AccountKind {
+	return s.Kind
+}
+
+// GetTracked returns the value of Tracked.
+func (s *BankRawAccount) GetTracked() bool {
+	return s.Tracked
+}
+
+// GetBalance returns the value of Balance.
+func (s *BankRawAccount) GetBalance() Amount {
+	return s.Balance
+}
+
+// GetFields returns the value of Fields.
+func (s *BankRawAccount) GetFields() BankRawAccountFields {
+	return s.Fields
+}
+
+// SetExternalID sets the value of ExternalID.
+func (s *BankRawAccount) SetExternalID(val string) {
+	s.ExternalID = val
+}
+
+// SetName sets the value of Name.
+func (s *BankRawAccount) SetName(val string) {
+	s.Name = val
+}
+
+// SetType sets the value of Type.
+func (s *BankRawAccount) SetType(val string) {
+	s.Type = val
+}
+
+// SetCurrency sets the value of Currency.
+func (s *BankRawAccount) SetCurrency(val string) {
+	s.Currency = val
+}
+
+// SetKind sets the value of Kind.
+func (s *BankRawAccount) SetKind(val AccountKind) {
+	s.Kind = val
+}
+
+// SetTracked sets the value of Tracked.
+func (s *BankRawAccount) SetTracked(val bool) {
+	s.Tracked = val
+}
+
+// SetBalance sets the value of Balance.
+func (s *BankRawAccount) SetBalance(val Amount) {
+	s.Balance = val
+}
+
+// SetFields sets the value of Fields.
+func (s *BankRawAccount) SetFields(val BankRawAccountFields) {
+	s.Fields = val
+}
+
+// Other fields of the account, by the bank's names.
+type BankRawAccountFields map[string]string
+
+func (s *BankRawAccountFields) init() BankRawAccountFields {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
+// Ref: #/components/schemas/BankRawOperation
+type BankRawOperation struct {
+	ExternalID string `json:"external_id"`
+	// Account the bank gives the operation, which may be none of its accounts.
+	AccountExternalID string    `json:"account_external_id"`
+	Time              time.Time `json:"time"`
+	// Signed, negative is money out.
+	Amount Amount `json:"amount"`
+	// As the bank sends it, may be empty.
+	Currency    string      `json:"currency"`
+	Status      string      `json:"status"`
+	Description string      `json:"description"`
+	MCC         OptString   `json:"mcc"`
+	Category    OptString   `json:"category"`
+	Drop        OptBankDrop `json:"drop"`
+	// Other fields of the operation, by the bank's names.
+	Fields BankRawOperationFields `json:"fields"`
+}
+
+// GetExternalID returns the value of ExternalID.
+func (s *BankRawOperation) GetExternalID() string {
+	return s.ExternalID
+}
+
+// GetAccountExternalID returns the value of AccountExternalID.
+func (s *BankRawOperation) GetAccountExternalID() string {
+	return s.AccountExternalID
+}
+
+// GetTime returns the value of Time.
+func (s *BankRawOperation) GetTime() time.Time {
+	return s.Time
+}
+
+// GetAmount returns the value of Amount.
+func (s *BankRawOperation) GetAmount() Amount {
+	return s.Amount
+}
+
+// GetCurrency returns the value of Currency.
+func (s *BankRawOperation) GetCurrency() string {
+	return s.Currency
+}
+
+// GetStatus returns the value of Status.
+func (s *BankRawOperation) GetStatus() string {
+	return s.Status
+}
+
+// GetDescription returns the value of Description.
+func (s *BankRawOperation) GetDescription() string {
+	return s.Description
+}
+
+// GetMCC returns the value of MCC.
+func (s *BankRawOperation) GetMCC() OptString {
+	return s.MCC
+}
+
+// GetCategory returns the value of Category.
+func (s *BankRawOperation) GetCategory() OptString {
+	return s.Category
+}
+
+// GetDrop returns the value of Drop.
+func (s *BankRawOperation) GetDrop() OptBankDrop {
+	return s.Drop
+}
+
+// GetFields returns the value of Fields.
+func (s *BankRawOperation) GetFields() BankRawOperationFields {
+	return s.Fields
+}
+
+// SetExternalID sets the value of ExternalID.
+func (s *BankRawOperation) SetExternalID(val string) {
+	s.ExternalID = val
+}
+
+// SetAccountExternalID sets the value of AccountExternalID.
+func (s *BankRawOperation) SetAccountExternalID(val string) {
+	s.AccountExternalID = val
+}
+
+// SetTime sets the value of Time.
+func (s *BankRawOperation) SetTime(val time.Time) {
+	s.Time = val
+}
+
+// SetAmount sets the value of Amount.
+func (s *BankRawOperation) SetAmount(val Amount) {
+	s.Amount = val
+}
+
+// SetCurrency sets the value of Currency.
+func (s *BankRawOperation) SetCurrency(val string) {
+	s.Currency = val
+}
+
+// SetStatus sets the value of Status.
+func (s *BankRawOperation) SetStatus(val string) {
+	s.Status = val
+}
+
+// SetDescription sets the value of Description.
+func (s *BankRawOperation) SetDescription(val string) {
+	s.Description = val
+}
+
+// SetMCC sets the value of MCC.
+func (s *BankRawOperation) SetMCC(val OptString) {
+	s.MCC = val
+}
+
+// SetCategory sets the value of Category.
+func (s *BankRawOperation) SetCategory(val OptString) {
+	s.Category = val
+}
+
+// SetDrop sets the value of Drop.
+func (s *BankRawOperation) SetDrop(val OptBankDrop) {
+	s.Drop = val
+}
+
+// SetFields sets the value of Fields.
+func (s *BankRawOperation) SetFields(val BankRawOperationFields) {
+	s.Fields = val
+}
+
+// Other fields of the operation, by the bank's names.
+type BankRawOperationFields map[string]string
+
+func (s *BankRawOperationFields) init() BankRawOperationFields {
+	m := *s
+	if m == nil {
+		m = map[string]string{}
+		*s = m
+	}
+	return m
+}
+
 type BearerAuth struct {
 	Token string
 	Roles []string
@@ -542,6 +1143,220 @@ func (s *ErrorStatusCode) SetStatusCode(val int) {
 // SetResponse sets the value of Response.
 func (s *ErrorStatusCode) SetResponse(val Error) {
 	s.Response = val
+}
+
+// Ref: #/components/schemas/Import
+type Import struct {
+	ID        int64        `json:"id"`
+	Source    ImportSource `json:"source"`
+	Filename  string       `json:"filename"`
+	Status    ImportStatus `json:"status"`
+	RowsTotal int64        `json:"rows_total"`
+	RowsNew   int64        `json:"rows_new"`
+	RowsDup   int64        `json:"rows_dup"`
+	RowsSkip  int64        `json:"rows_skip"`
+	CreatedAt time.Time    `json:"created_at"`
+}
+
+// GetID returns the value of ID.
+func (s *Import) GetID() int64 {
+	return s.ID
+}
+
+// GetSource returns the value of Source.
+func (s *Import) GetSource() ImportSource {
+	return s.Source
+}
+
+// GetFilename returns the value of Filename.
+func (s *Import) GetFilename() string {
+	return s.Filename
+}
+
+// GetStatus returns the value of Status.
+func (s *Import) GetStatus() ImportStatus {
+	return s.Status
+}
+
+// GetRowsTotal returns the value of RowsTotal.
+func (s *Import) GetRowsTotal() int64 {
+	return s.RowsTotal
+}
+
+// GetRowsNew returns the value of RowsNew.
+func (s *Import) GetRowsNew() int64 {
+	return s.RowsNew
+}
+
+// GetRowsDup returns the value of RowsDup.
+func (s *Import) GetRowsDup() int64 {
+	return s.RowsDup
+}
+
+// GetRowsSkip returns the value of RowsSkip.
+func (s *Import) GetRowsSkip() int64 {
+	return s.RowsSkip
+}
+
+// GetCreatedAt returns the value of CreatedAt.
+func (s *Import) GetCreatedAt() time.Time {
+	return s.CreatedAt
+}
+
+// SetID sets the value of ID.
+func (s *Import) SetID(val int64) {
+	s.ID = val
+}
+
+// SetSource sets the value of Source.
+func (s *Import) SetSource(val ImportSource) {
+	s.Source = val
+}
+
+// SetFilename sets the value of Filename.
+func (s *Import) SetFilename(val string) {
+	s.Filename = val
+}
+
+// SetStatus sets the value of Status.
+func (s *Import) SetStatus(val ImportStatus) {
+	s.Status = val
+}
+
+// SetRowsTotal sets the value of RowsTotal.
+func (s *Import) SetRowsTotal(val int64) {
+	s.RowsTotal = val
+}
+
+// SetRowsNew sets the value of RowsNew.
+func (s *Import) SetRowsNew(val int64) {
+	s.RowsNew = val
+}
+
+// SetRowsDup sets the value of RowsDup.
+func (s *Import) SetRowsDup(val int64) {
+	s.RowsDup = val
+}
+
+// SetRowsSkip sets the value of RowsSkip.
+func (s *Import) SetRowsSkip(val int64) {
+	s.RowsSkip = val
+}
+
+// SetCreatedAt sets the value of CreatedAt.
+func (s *Import) SetCreatedAt(val time.Time) {
+	s.CreatedAt = val
+}
+
+// Ref: #/components/schemas/ImportList
+type ImportList struct {
+	Items []Import `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *ImportList) GetItems() []Import {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *ImportList) SetItems(val []Import) {
+	s.Items = val
+}
+
+type ImportSource string
+
+const (
+	ImportSourceGigafin  ImportSource = "gigafin"
+	ImportSourceTbank    ImportSource = "tbank"
+	ImportSourceZenmoney ImportSource = "zenmoney"
+)
+
+// AllValues returns all ImportSource values.
+func (ImportSource) AllValues() []ImportSource {
+	return []ImportSource{
+		ImportSourceGigafin,
+		ImportSourceTbank,
+		ImportSourceZenmoney,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ImportSource) MarshalText() ([]byte, error) {
+	switch s {
+	case ImportSourceGigafin:
+		return []byte(s), nil
+	case ImportSourceTbank:
+		return []byte(s), nil
+	case ImportSourceZenmoney:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ImportSource) UnmarshalText(data []byte) error {
+	switch ImportSource(data) {
+	case ImportSourceGigafin:
+		*s = ImportSourceGigafin
+		return nil
+	case ImportSourceTbank:
+		*s = ImportSourceTbank
+		return nil
+	case ImportSourceZenmoney:
+		*s = ImportSourceZenmoney
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type ImportStatus string
+
+const (
+	ImportStatusStaged    ImportStatus = "staged"
+	ImportStatusCommitted ImportStatus = "committed"
+	ImportStatusUndone    ImportStatus = "undone"
+)
+
+// AllValues returns all ImportStatus values.
+func (ImportStatus) AllValues() []ImportStatus {
+	return []ImportStatus{
+		ImportStatusStaged,
+		ImportStatusCommitted,
+		ImportStatusUndone,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s ImportStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case ImportStatusStaged:
+		return []byte(s), nil
+	case ImportStatusCommitted:
+		return []byte(s), nil
+	case ImportStatusUndone:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *ImportStatus) UnmarshalText(data []byte) error {
+	switch ImportStatus(data) {
+	case ImportStatusStaged:
+		*s = ImportStatusStaged
+		return nil
+	case ImportStatusCommitted:
+		*s = ImportStatusCommitted
+		return nil
+	case ImportStatusUndone:
+		*s = ImportStatusUndone
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Ref: #/components/schemas/Operation
@@ -1276,6 +2091,52 @@ func (o OptAmount) Or(d Amount) Amount {
 	return d
 }
 
+// NewOptBankDrop returns new OptBankDrop with value set to v.
+func NewOptBankDrop(v BankDrop) OptBankDrop {
+	return OptBankDrop{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptBankDrop is optional BankDrop.
+type OptBankDrop struct {
+	Value BankDrop
+	Set   bool
+}
+
+// IsSet returns true if OptBankDrop was set.
+func (o OptBankDrop) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptBankDrop) Reset() {
+	var v BankDrop
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptBankDrop) SetTo(v BankDrop) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptBankDrop) Get() (v BankDrop, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptBankDrop) Or(d BankDrop) BankDrop {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptBool returns new OptBool with value set to v.
 func NewOptBool(v bool) OptBool {
 	return OptBool{
@@ -1546,6 +2407,52 @@ func (o OptInt64) Get() (v int64, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptInt64) Or(d int64) int64 {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptOperation returns new OptOperation with value set to v.
+func NewOptOperation(v Operation) OptOperation {
+	return OptOperation{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptOperation is optional Operation.
+type OptOperation struct {
+	Value Operation
+	Set   bool
+}
+
+// IsSet returns true if OptOperation was set.
+func (o OptOperation) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptOperation) Reset() {
+	var v Operation
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptOperation) SetTo(v Operation) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptOperation) Get() (v Operation, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptOperation) Or(d Operation) Operation {
 	if v, ok := o.Get(); ok {
 		return v
 	}

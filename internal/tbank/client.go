@@ -129,6 +129,20 @@ func (a account) isTracked() bool {
 	return !a.Hidden && strings.TrimSpace(a.Name) != "" && money.ValidCurrency(strings.ToUpper(a.Currency.Name))
 }
 
+// kind returns the kind of gigafin account the account syncs as.
+func (a account) kind() domain.AccountKind {
+	switch a.AccountType {
+	case _accountSaving:
+		return domain.AccountSavings
+	case _accountCredit:
+		return domain.AccountCredit
+	case _accountCashLoan:
+		return domain.AccountLoan
+	default:
+		return domain.AccountDebit
+	}
+}
+
 // balance returns the signed balance of the account as gigafin counts it: what is on
 // a current or savings account, own money minus the limit on a credit card, and the
 // negative debt of a loan.
@@ -192,6 +206,26 @@ func (o operation) at() time.Time {
 // isPending reports whether the operation is a hold not yet debited.
 func (o operation) isPending() bool {
 	return o.OperationID.Source == _opSourceAuth && o.DebitingTime == nil
+}
+
+// drop returns why sync leaves the operation out, empty when it imports. tracked has
+// whether each account of the bank can sync, by its id.
+func (o operation) drop(tracked map[string]bool) domain.BankDrop {
+	isTracked, ok := tracked[o.Account]
+	switch {
+	case !ok:
+		return domain.BankDropUnknownAccount
+	case !isTracked:
+		return domain.BankDropUntrackedAccount
+	case o.Status != _opStatusOK:
+		return domain.BankDropStatus
+	case o.value().IsZero():
+		return domain.BankDropZero
+	case o.isPending():
+		return domain.BankDropPending
+	default:
+		return ""
+	}
 }
 
 type amount struct {
@@ -320,13 +354,35 @@ func (c *Client) Refresh(ctx context.Context, sess []byte) ([]byte, error) {
 func (c *Client) Fetch(
 	ctx context.Context, sess []byte, from, to time.Time, loc *time.Location,
 ) (domain.BankData, error) {
+	accs, ops, err := c.fetch(ctx, sess, from, to)
+	if err != nil {
+		return domain.BankData{}, err
+	}
+	return bankData(accs, ops, loc), nil
+}
+
+// Inspect returns all the accounts and the operations between from and to as the bank
+// sends them, each operation with why Fetch leaves it out, with times in loc.
+func (c *Client) Inspect(
+	ctx context.Context, sess []byte, from, to time.Time, loc *time.Location,
+) (domain.BankInspection, error) {
+	accs, ops, err := c.fetch(ctx, sess, from, to)
+	if err != nil {
+		return domain.BankInspection{}, err
+	}
+	return bankInspection(accs, ops, loc), nil
+}
+
+// fetch returns the accounts and the operations between from and to as the API sends
+// them.
+func (c *Client) fetch(ctx context.Context, sess []byte, from, to time.Time) ([]account, []operation, error) {
 	var s session
 	if err := json.Unmarshal(sess, &s); err != nil {
-		return domain.BankData{}, fmt.Errorf("tbank: session: %w", err)
+		return nil, nil, fmt.Errorf("tbank: session: %w", err)
 	}
 	var accs []account
 	if err := c.get(ctx, s, "/v1/accounts_light", url.Values{}, &accs); err != nil {
-		return domain.BankData{}, fmt.Errorf("tbank: accounts: %w", err)
+		return nil, nil, fmt.Errorf("tbank: accounts: %w", err)
 	}
 	// a long period is asked for in windows, so one answer stays small and a failure
 	// costs one window; the ends are inclusive, so a window starts after the last
@@ -342,12 +398,12 @@ func (c *Client) Fetch(
 		}
 		var window []operation
 		if err := c.get(ctx, s, "/v1/operations", q, &window); err != nil {
-			return domain.BankData{}, fmt.Errorf("tbank: operations: %w", err)
+			return nil, nil, fmt.Errorf("tbank: operations: %w", err)
 		}
 		ops = append(ops, window...)
 		start = end.Add(time.Millisecond)
 	}
-	return bankData(accs, ops, loc), nil
+	return accs, ops, nil
 }
 
 // step posts a sign-in step and moves l to the step the bank asks for next. It

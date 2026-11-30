@@ -118,7 +118,7 @@ templ splitRow(categories []domain.Category, s splitPart, first, removable bool,
 	<div class="split card p-4">
 		<div class="row">
 			@kit.Field("col-5", kit.T(ctx, "Category"), catErr, "", nil) {
-				@kit.Select("split_category", kit.CategoryOptions(ctx, categories, []int64{s.CategoryID}, false), strconv.FormatInt(s.CategoryID, 10), nil)
+				@kit.Select("split_category", append([]kit.SelectOption{{Value: "0", Label: kit.T(ctx, "No category"), Empty: true}}, kit.CategoryOptions(ctx, categories, []int64{s.CategoryID}, false)...), strconv.FormatInt(s.CategoryID, 10), nil)
 			}
 			@kit.Field("col-3", kit.T(ctx, "Amount"), amountErr, "", nil) {
 				<input

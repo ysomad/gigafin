@@ -39,6 +39,10 @@ type BankClient interface {
 	// Fetch returns the accounts as of now and the operations between from and to,
 	// with times in loc. It fails with domain.ErrBankLoginRequired as Refresh does.
 	Fetch(ctx context.Context, session []byte, from, to time.Time, loc *time.Location) (domain.BankData, error)
+	// Inspect returns the accounts and the operations between from and to as the bank
+	// sends them, each with why Fetch leaves it out, with times in loc. It fails as
+	// Fetch does.
+	Inspect(ctx context.Context, session []byte, from, to time.Time, loc *time.Location) (domain.BankInspection, error)
 }
 
 // BankOptions tune bank sync. Without Key it is disabled.
@@ -510,7 +514,7 @@ func (s *Banks) syncLinked(
 		if !sum.first.IsZero() {
 			date = timex.Date(sum.first.In(loc)).AddDate(0, 0, -1)
 		}
-		if _, err := s.accounts.SetBalance(ctx, userID, t.AccountID, t.Balance.Sub(sum.sum), date); err != nil {
+		if _, err := s.accounts.SetBalance(ctx, userID, t.AccountID, t.Balance.Sub(sum.sum), date, 0); err != nil {
 			return res, err
 		}
 	}
@@ -585,20 +589,8 @@ func (s *Banks) run(
 	ctx context.Context, userID int64, c BankClient, loc *time.Location,
 	conn *domain.BankConnection, starts map[string]time.Time, now time.Time,
 ) (int, map[int64]bankSum, error) {
-	sess, err := s.open(userID, conn.Secret)
+	sess, err := s.refresh(ctx, userID, c, conn, now)
 	if err != nil {
-		// sealed with another key: the user signs in again
-		return 0, nil, domain.ErrBankLoginRequired
-	}
-	// the old session may stop working, so the new one is stored before anything else
-	// can fail
-	if sess, err = c.Refresh(ctx, sess); err != nil {
-		return 0, nil, err
-	}
-	if conn.Secret, err = s.seal(userID, sess); err != nil {
-		return 0, nil, err
-	}
-	if err := s.store.Write().Banks.SaveConnection(ctx, userID, *conn, now); err != nil {
 		return 0, nil, err
 	}
 
@@ -643,6 +635,73 @@ func (s *Banks) run(
 		}
 		return nil
 	})
+}
+
+// refresh refreshes the session of conn and stores it in conn. It returns the new
+// session.
+func (s *Banks) refresh(
+	ctx context.Context, userID int64, c BankClient, conn *domain.BankConnection, now time.Time,
+) ([]byte, error) {
+	sess, err := s.open(userID, conn.Secret)
+	if err != nil {
+		// sealed with another key: the user signs in again
+		return nil, domain.ErrBankLoginRequired
+	}
+	// the old session may stop working, so the new one is stored before anything else
+	// can fail
+	if sess, err = c.Refresh(ctx, sess); err != nil {
+		return nil, err
+	}
+	if conn.Secret, err = s.seal(userID, sess); err != nil {
+		return nil, err
+	}
+	if err := s.store.Write().Banks.SaveConnection(ctx, userID, *conn, now); err != nil {
+		return nil, err
+	}
+	return sess, nil
+}
+
+// Inspect returns what bank sends for the period from to: all its accounts and
+// operations, each operation with why sync leaves it out, with times in UTC. It
+// imports nothing and does not count as a sync. The period is MaxBankInspection at
+// most.
+func (s *Banks) Inspect(
+	ctx context.Context, userID int64, bank domain.Bank, from, to time.Time,
+) (domain.BankInspection, error) {
+	if !from.Before(to) || to.Sub(from) > domain.MaxBankInspection {
+		return domain.BankInspection{}, domain.NewError(errors.ErrInvalid,
+			"period: from must be before to and at most %d days apart", domain.MaxBankInspection/(24*time.Hour))
+	}
+	c, err := s.client(bank)
+	if err != nil {
+		return domain.BankInspection{}, err
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), _bankSyncTimeout)
+	defer cancel()
+	unlock := s.lock(userID)
+	defer unlock()
+
+	conn, err := s.Connection(ctx, userID, bank)
+	if err != nil {
+		return domain.BankInspection{}, err
+	}
+	errLogin := domain.NewError(errors.ErrConflict, "%s: sign in to the bank again", domain.Msg(bank.Name()))
+	if conn.NeedsLogin() {
+		return domain.BankInspection{}, errLogin
+	}
+	sess, err := s.refresh(ctx, userID, c, &conn, s.clock.Now())
+	if err == nil {
+		var res domain.BankInspection
+		if res, err = c.Inspect(ctx, sess, from, to, time.UTC); err == nil {
+			s.log.InfoContext(ctx, "bank inspected", slog.Int64("user_id", userID), slog.String("bank", string(bank)),
+				slog.Int("count", len(res.Operations)))
+			return res, nil
+		}
+	}
+	if errors.Is(err, domain.ErrBankLoginRequired) {
+		return domain.BankInspection{}, errLogin
+	}
+	return domain.BankInspection{}, err
 }
 
 // syncRecords returns the records to import: those of the bank accounts in starts

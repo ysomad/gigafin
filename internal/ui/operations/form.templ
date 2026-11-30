@@ -31,44 +31,50 @@ templ opForms(v kit.Page, d opForm) {
 		typ := string(d.Type)
 		editing := d.ID != 0
 		action := "/operations"
-		title := kit.T(ctx, "New %s", kit.T(ctx, typ))
+		// the type is in the key, as its gender differs in other languages
+		title := kit.T(ctx, "New "+typ)
 		if editing {
 			action = fmt.Sprintf("/operations/%d", d.ID)
-			title = kit.T(ctx, "Edit %s", kit.T(ctx, typ))
+			title = kit.T(ctx, "Edit "+typ)
 		}
 	}}
 	@kit.DialogHeader("op-dialog", title, "") {
 		if d.ImportID != 0 {
-			<p>{ kit.T(ctx, "From|import") } <a href={ fmt.Sprintf("/imports/%d", d.ImportID) }>{ kit.T(ctx, "import #%d", d.ImportID) }</a></p>
+			<p>{ kit.T(ctx, "From import") } <a href={ fmt.Sprintf("/imports/%d", d.ImportID) }>#{ strconv.FormatInt(d.ImportID, 10) }</a></p>
 		}
 	}
 	if !editing {
 		// switching the type keeps what was typed, but the category of another kind and
 		// the destination of a transfer
 		{{ typed := "#op-form-" + typ + " :is([name=amount], [name=account], [name=date], [name=time], [name=payee], [name=note], [name=tags], [name=back])" }}
-		<div class="hstack mb-4">
-			for _, t := range []struct {
-				typ   domain.OpType
-				label string
-			}{
-				{domain.OpExpense, "− " + kit.T(ctx, "Expense")},
-				{domain.OpIncome, "+ " + kit.T(ctx, "Income")},
-				{domain.OpTransfer, "⇄ " + kit.T(ctx, "Transfer")},
-			} {
-				{{ href := "/operations/new?type=" + string(t.typ) }}
-				<a
-					class={ "button", templ.KV("outline", t.typ != d.Type) }
-					if t.typ == d.Type {
-						aria-current="page"
-					}
-					href={ href }
-					hx-get={ href }
-					hx-include={ typed }
-					hx-target="#op-dialog"
-					hx-swap="innerHTML"
-					data-variant="secondary"
-				>{ t.label }</a>
-			}
+		<div class="mb-4">
+			<menu class="buttons">
+				for _, t := range []struct {
+					typ   domain.OpType
+					label string
+				}{
+					{domain.OpExpense, kit.T(ctx, "Expense")},
+					{domain.OpIncome, kit.T(ctx, "Income")},
+					{domain.OpTransfer, kit.T(ctx, "Transfer")},
+					{domain.OpAdjustment, kit.T(ctx, "Adjustment")},
+				} {
+					{{ href := "/operations/new?type=" + string(t.typ) }}
+					<li>
+						<a
+							class={ "button small", templ.KV("outline", t.typ != d.Type) }
+							if t.typ == d.Type {
+								aria-current="page"
+							}
+							href={ href }
+							hx-get={ href }
+							hx-include={ typed }
+							hx-target="#op-dialog"
+							hx-swap="innerHTML"
+							data-variant="secondary"
+						>{ t.label }</a>
+					</li>
+				}
+			</menu>
 		</div>
 	}
 	<form
@@ -197,7 +203,7 @@ templ opFields(v kit.Page, d opForm) {
 		if d.Type.IsCategorized() {
 			{{ e := v.Errors.Get("category") }}
 			@kit.Field("col-6", kit.T(ctx, "Category"), e, errID("category"), nil) {
-				@kit.Select("category", kit.CategoryOptions(ctx, d.Categories, []int64{d.CategoryID}, false), strconv.FormatInt(d.CategoryID, 10), kit.Invalid(e, errID("category")))
+				@kit.Select("category", append([]kit.SelectOption{{Value: "0", Label: kit.T(ctx, "No category"), Empty: true}}, kit.CategoryOptions(ctx, d.Categories, []int64{d.CategoryID}, false)...), strconv.FormatInt(d.CategoryID, 10), kit.Invalid(e, errID("category")))
 			}
 		}
 	</fieldset>

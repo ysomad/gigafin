@@ -445,7 +445,7 @@ func TestBalancesWithTransferAndAdjustment(t *testing.T) {
 	f := newFixture(t)
 	ctx := t.Context()
 
-	_, err := f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("1000"), day(t, "2026-10-01"))
+	_, err := f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("1000"), day(t, "2026-10-01"), 0)
 	require.NoError(t, err)
 	_, err = f.svc.Operations.Create(ctx, f.userID, domain.OperationInput{
 		Type: domain.OpIncome, AccountID: f.card.ID, Date: day(t, "2026-10-02"),
@@ -460,23 +460,47 @@ func TestBalancesWithTransferAndAdjustment(t *testing.T) {
 	assert.Equal(t, "1200.00", f.balance(t, f.card.ID))
 	assert.Equal(t, "300.00", f.balance(t, f.cash.ID))
 
-	op, err := f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("1150.5"), day(t, "2026-10-04"))
+	op, err := f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("1150.5"), day(t, "2026-10-04"), 0)
 	require.NoError(t, err)
 	assert.Equal(t, domain.OpAdjustment, op.Type)
 	assert.Equal(t, "-49.50", op.Amount.Fixed("RUB"))
 	assert.Equal(t, "1150.50", f.balance(t, f.card.ID))
 
-	op, err = f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("1150.5"), day(t, "2026-10-04"))
+	op, err = f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("1150.5"), day(t, "2026-10-04"), 0)
 	require.NoError(t, err)
 	assert.Zero(t, op.ID, "no adjustment when balance matches")
 
-	op, err = f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("900"), day(t, "2026-10-02"))
+	op, err = f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("900"), day(t, "2026-10-02"), 0)
 	require.NoError(t, err)
 	assert.Equal(t, "-600.00", op.Amount.Fixed("RUB"), "from the balance at the end of the date")
 	assert.Equal(t, "550.50", f.balance(t, f.card.ID), "later operations still count")
 
 	err = f.svc.Accounts.Delete(ctx, f.userID, f.cash.ID)
 	require.ErrorIs(t, err, errors.ErrConflict)
+}
+
+func TestSetBalanceWithCategory(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+
+	op, err := f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("-200"), day(t, "2026-10-01"), f.groceries.ID)
+	require.NoError(t, err)
+	assert.Equal(t, domain.OpExpense, op.Type)
+	assert.Equal(t, "200.00", op.Amount.Fixed("RUB"))
+	assert.Equal(t, f.groceries.ID, op.CategoryID)
+	assert.Equal(t, "-200.00", f.balance(t, f.card.ID))
+
+	op, err = f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("300"), day(t, "2026-10-02"), f.salary.ID)
+	require.NoError(t, err)
+	assert.Equal(t, domain.OpIncome, op.Type)
+	assert.Equal(t, "500.00", op.Amount.Fixed("RUB"))
+	assert.Equal(t, "300.00", f.balance(t, f.card.ID))
+
+	_, err = f.svc.Accounts.SetBalance(ctx, f.userID, f.card.ID, dec("100"), day(t, "2026-10-02"), f.salary.ID)
+	require.ErrorIs(t, err, errors.ErrInvalid, "the balance goes down, salary is income")
+	assert.Equal(t, "300.00", f.balance(t, f.card.ID))
 }
 
 func TestListOperationsFiltersAndPages(t *testing.T) {
@@ -1128,7 +1152,7 @@ func TestAccountKinds(t *testing.T) {
 	})
 	require.NoError(t, err)
 	assert.True(t, card.Kind.IsLiability())
-	_, err = svc.Accounts.SetBalance(ctx, uid, card.ID, dec("-1200.50"), day(t, "2026-10-01"))
+	_, err = svc.Accounts.SetBalance(ctx, uid, card.ID, dec("-1200.50"), day(t, "2026-10-01"), 0)
 	require.NoError(t, err)
 	card, err = svc.Accounts.Get(ctx, uid, card.ID)
 	require.NoError(t, err)

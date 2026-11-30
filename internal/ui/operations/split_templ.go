@@ -555,7 +555,7 @@ func splitRow(categories []domain.Category, s splitPart, first, removable bool, 
 				}()
 			}
 			ctx = templ.InitializeContext(ctx)
-			templ_7745c5c3_Err = kit.Select("split_category", kit.CategoryOptions(ctx, categories, []int64{s.CategoryID}, false), strconv.FormatInt(s.CategoryID, 10), nil).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = kit.Select("split_category", append([]kit.SelectOption{{Value: "0", Label: kit.T(ctx, "No category"), Empty: true}}, kit.CategoryOptions(ctx, categories, []int64{s.CategoryID}, false)...), strconv.FormatInt(s.CategoryID, 10), nil).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
