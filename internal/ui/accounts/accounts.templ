@@ -100,17 +100,15 @@ templ accountPage(v kit.Page, d accountData) {
 					@kit.BankLogo(d.Linked.Bank, kit.T(ctx, d.Linked.Bank.Name())+" · "+d.Linked.Name)
 				}
 				<h1>{ a.Name }</h1>
+				if d.Linked.IsMismatched(a) {
+					@kit.BankBadge(d.Linked, a)
+				}
 				<span class="badge outline">{ kit.T(ctx, string(a.Kind)) }</span>
 				if a.Archived {
 					@kit.ArchivedBadge()
 				}
 			</div>
-			<div class="hstack">
-				if d.Linked.IsMismatched(a) {
-					@kit.BankBadge(d.Linked, a)
-				}
-				<h2 aria-label={ kit.T(ctx, "Balance") }><span data-amount>{ kit.Money(ctx, a.Balance, a.Currency) } <span class="text-light">{ money.CurrencySymbol(a.Currency) }</span></span></h2>
-			</div>
+			<h2 aria-label={ kit.T(ctx, "Balance") }><span data-amount>{ kit.Money(ctx, a.Balance, a.Currency) } <span class="text-light">{ money.CurrencySymbol(a.Currency) }</span></span></h2>
 		</div>
 		if !a.CreditLimit.IsZero() {
 			<div class="mb-4">

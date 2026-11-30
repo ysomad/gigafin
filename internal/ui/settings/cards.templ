@@ -391,7 +391,7 @@ templ accessCard(v kit.Page, d pageData, oob bool) {
 											{ s.UserAgent }
 									}
 								</div>
-								<small class="text-light">{ kit.T(ctx, "Session") } · { kit.T(ctx, "full") }</small>
+								<small class="text-light">{ kit.T(ctx, "Session") }, { kit.T(ctx, "full") }</small>
 							</td>
 							<td>
 								<div class="nowrap">{ kit.Datetime(ctx, s.LastUsedAt, v.User) }</div>
@@ -413,7 +413,7 @@ templ accessCard(v kit.Page, d pageData, oob bool) {
 						<tr>
 							<td>
 								<div>{ k.Name } <code>gf_{ k.Prefix }_…</code></div>
-								<small class="text-light">{ kit.T(ctx, "API key") } · { kit.T(ctx, string(k.Scope)) }</small>
+								<small class="text-light">{ kit.T(ctx, "API key") }, { kit.T(ctx, string(k.Scope)) }</small>
 							</td>
 							<td>
 								<div class="nowrap">
