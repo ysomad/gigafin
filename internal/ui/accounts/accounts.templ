@@ -136,9 +136,9 @@ templ accountPage(v kit.Page, d accountData) {
 				@kit.Field("col-3", kit.T(ctx, "Category"), e, "category-error", nil) {
 					{{ options := append([]kit.SelectOption{{Value: "0", Label: kit.T(ctx, "No category"), Empty: true}}, kit.CategoryOptions(ctx, d.Categories, []int64{d.Balance.CategoryID}, false)...) }}
 					@kit.Select("category", options, strconv.FormatInt(d.Balance.CategoryID, 10), kit.Invalid(e, "category-error"))
-					<small class="text-light">{ kit.T(ctx, "Without a category it is an adjustment, not counted in income or expenses") }</small>
 				}
 				@kit.SubmitColumn("col-3", "", kit.T(ctx, "Adjust"))
+				<small class="col-12 text-light">{ kit.T(ctx, "Without a category it is an adjustment, not counted in income or expenses") }</small>
 			</form>
 		</article>
 		<article class="card mb-4 form-compact">
