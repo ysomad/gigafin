@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -57,12 +58,18 @@ func (h *Handler) renderCategories(
 	d categoriesData,
 	viewErr error,
 ) error {
-	if _, err := domain.ParseKind(string(d.Kind)); err != nil {
-		d.Kind = domain.KindExpense
-	}
 	var err error
 	if d.Categories, err = h.app.Svc.Categories.Tree(r.Context(), user.ID); err != nil {
 		return err
+	}
+	// a cat2 is of the kind of its cat1; an unknown parent makes a cat1
+	if i := slices.IndexFunc(d.Categories, func(c domain.Category) bool { return c.ID == d.Parent }); i >= 0 {
+		d.Kind = d.Categories[i].Kind
+	} else {
+		d.Parent = 0
+	}
+	if _, err := domain.ParseKind(string(d.Kind)); err != nil {
+		d.Kind = domain.KindExpense
 	}
 	return kit.Render(h.app, w, r, status, page, kit.Page{User: &user, Nav: "settings", Title: title}, d,
 		kit.Failure{Err: viewErr, Form: "category"})
@@ -130,7 +137,9 @@ func (h *Handler) categories(w http.ResponseWriter, r *http.Request, user domain
 }
 
 func (h *Handler) newCategory(w http.ResponseWriter, r *http.Request, user domain.User) error {
-	d := categoriesData{Kind: domain.Kind(r.URL.Query().Get("kind"))}
+	q := r.URL.Query()
+	d := categoriesData{Kind: domain.Kind(q.Get("kind"))}
+	d.Parent, _ = strconv.ParseInt(q.Get("parent"), 10, 64) //nolint:errcheck // 0, a cat1, when not a number
 	return h.renderCategories(w, r, user, newCategoryPage, "New category", http.StatusOK, d, nil)
 }
 

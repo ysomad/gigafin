@@ -53,10 +53,17 @@ templ categoriesPage(v kit.Page, d listData) {
 							for _, parent := range g.Categories {
 								<tr>
 									<td>
-										<a href={ fmt.Sprintf("/categories/%d", parent.ID) }>{ parent.Name }</a>
-										if parent.Archived {
-											@kit.ArchivedBadge()
-										}
+										<div class="hstack justify-between">
+											<span>
+												<a href={ fmt.Sprintf("/categories/%d", parent.ID) }>{ parent.Name }</a>
+												if parent.Archived {
+													@kit.ArchivedBadge()
+												}
+											</span>
+											if !parent.Archived {
+												<a class="button ghost small" href={ fmt.Sprintf("/categories/new?parent=%d", parent.ID) } aria-label={ kit.T(ctx, "New subcategory") }>+</a>
+											}
+										</div>
 									</td>
 								</tr>
 								for _, c := range parent.Children {
@@ -109,7 +116,7 @@ templ categoryPage(v kit.Page, d categoryData) {
 					<input name="name" value={ d.Name } { kit.Invalid(e, "name-error")... }/>
 				}
 				if !c.IsParent() {
-					@kit.Field("col-6", kit.T(ctx, "Inside"), "", "", nil) {
+					@kit.Field("col-6", kit.T(ctx, "Parent category"), "", "", nil) {
 						<select name="parent">
 							for _, p := range d.Parents {
 								<option value={ p.ID } selected?={ p.ID == d.Parent }>{ p.Name }</option>
@@ -142,21 +149,21 @@ templ categoryPage(v kit.Page, d categoryData) {
 
 templ newCategoryPage(v kit.Page, d categoriesData) {
 	@kit.Layout(v, false, nil) {
-		<h1>
-			{ kit.T(ctx, "New category") }
-			<span class="text-light">{ kit.KindLabel(ctx, d.Kind) }</span>
-		</h1>
+		<h1>{ kit.T(ctx, "New category") }</h1>
 		<form id="form-category" class="form-compact" method="post" action="/categories">
 			@kit.FormError(v.Errors.Form("category"), "")
-			<input type="hidden" name="kind" value={ string(d.Kind) }/>
 			<fieldset class="row mb-4" aria-label={ kit.T(ctx, "Category") }>
-				{{ e := v.Errors.Get("name") }}
-				@kit.Field("col-6", kit.T(ctx, "Name"), e, "name-error", nil) {
-					<input name="name" value={ d.Name } { kit.Invalid(e, "name-error")... }/>
+				@kit.Field("col-12", kit.T(ctx, "Kind"), "", "", nil) {
+					// the parents are of the picked kind, so the field is got anew with it
+					<select name="kind" hx-get="/categories/new" hx-include="this" hx-select="#category-parent" hx-target="#category-parent" hx-swap="outerHTML">
+						for _, k := range domain.Kinds() {
+							<option value={ string(k) } selected?={ k == d.Kind }>{ kit.KindLabel(ctx, k) }</option>
+						}
+					</select>
 				}
-				@kit.Field("col-6", kit.T(ctx, "Inside"), "", "", nil) {
+				@kit.Field("col-12", kit.T(ctx, "Parent category"), "", "", templ.Attributes{"id": "category-parent"}) {
 					<select name="parent">
-						<option value="0">{ kit.T(ctx, "Top level") }</option>
+						<option value="0">{ kit.T(ctx, "None") }</option>
 						for _, c := range domain.ByKind(d.Categories, d.Kind) {
 							if !c.Archived {
 								<option value={ c.ID } selected?={ c.ID == d.Parent }>{ c.Name }</option>
@@ -164,8 +171,12 @@ templ newCategoryPage(v kit.Page, d categoriesData) {
 						}
 					</select>
 				}
+				{{ e := v.Errors.Get("name") }}
+				@kit.Field("col-12", kit.T(ctx, "Name"), e, "name-error", nil) {
+					<input name="name" value={ d.Name } { kit.Invalid(e, "name-error")... }/>
+				}
 			</fieldset>
-			<div class="hstack">
+			<div class="hstack justify-end">
 				<button type="submit">{ kit.T(ctx, "Create") }</button>
 			</div>
 		</form>

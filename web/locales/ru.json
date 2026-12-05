@@ -38,8 +38,9 @@
   },
   "categories": {
     "Delete category %s?": "Удалить категорию %s?",
-    "Inside": "Внутри",
-    "Top level": "Верхний уровень"
+    "New subcategory": "Новая подкатегория",
+    "None": "Нет",
+    "Parent category": "Родительская категория"
   },
   "common": {
     "Account": "Счёт",
