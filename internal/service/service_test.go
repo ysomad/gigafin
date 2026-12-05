@@ -1354,3 +1354,72 @@ func TestSumMatchesList(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateChangesType(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+
+	op, err := f.svc.Operations.Create(ctx, f.userID, domain.OperationInput{
+		Type:        domain.OpExpense,
+		AccountID:   f.card.ID,
+		CategoryID:  f.groceries.ID,
+		Amount:      dec("46750"),
+		Date:        day(t, "2026-11-27"),
+		Payee:       "Loan payment",
+		SourcePayee: "Досрочное погашение кредита",
+		MCC:         "9999",
+	})
+	require.NoError(t, err)
+
+	in := op.Input()
+	in.Type, in.ToAccountID = domain.OpTransfer, f.cash.ID
+	_, err = f.svc.Operations.Update(ctx, f.userID, op.ID, in)
+	require.ErrorIs(t, err, errors.ErrInvalid, "a transfer has no category")
+
+	in.CategoryID = 0
+	op, err = f.svc.Operations.Update(ctx, f.userID, op.ID, in)
+	require.NoError(t, err)
+	assert.Equal(t, domain.OpTransfer, op.Type)
+	assert.Equal(t, f.cash.ID, op.ToAccountID)
+	assert.Zero(t, op.CategoryID)
+	stored, err := f.svc.Operations.Get(ctx, f.userID, op.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Досрочное погашение кредита", stored.SourcePayee, "the bank payee is kept")
+	assert.Equal(t, "9999", stored.MCC, "the mcc is kept")
+	assert.Equal(t, "-46750.00", f.balance(t, f.card.ID))
+	assert.Equal(t, "46750.00", f.balance(t, f.cash.ID))
+
+	// back to income on the destination, which needs an income category
+	in = op.Input()
+	in.Type, in.AccountID, in.ToAccountID, in.CategoryID = domain.OpIncome, f.cash.ID, 0, f.salary.ID
+	op, err = f.svc.Operations.Update(ctx, f.userID, op.ID, in)
+	require.NoError(t, err)
+	assert.Equal(t, domain.OpIncome, op.Type)
+	assert.Equal(t, "0.00", f.balance(t, f.card.ID))
+	assert.Equal(t, "46750.00", f.balance(t, f.cash.ID))
+}
+
+func TestUpdateKeepsSplitPartType(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+
+	op, err := f.svc.Operations.Create(ctx, f.userID, domain.OperationInput{
+		Type: domain.OpExpense, AccountID: f.card.ID, CategoryID: f.groceries.ID,
+		Amount: dec("100"), Date: day(t, "2026-10-05"),
+	})
+	require.NoError(t, err)
+	parts, err := f.svc.Operations.Split(ctx, f.userID, op.ID, []domain.SplitPart{
+		{CategoryID: f.groceries.ID, Amount: dec("60")}, {CategoryID: f.cafe.ID, Amount: dec("40")},
+	})
+	require.NoError(t, err)
+
+	in := parts[1].Input()
+	in.Type, in.ToAccountID, in.CategoryID = domain.OpTransfer, f.cash.ID, 0
+	_, err = f.svc.Operations.Update(ctx, f.userID, parts[1].ID, in)
+	require.ErrorIs(t, err, errors.ErrInvalid)
+	assert.Equal(t, "-100.00", f.balance(t, f.card.ID), "the part is unchanged")
+}

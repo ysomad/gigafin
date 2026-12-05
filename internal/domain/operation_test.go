@@ -355,3 +355,15 @@ func TestOpCursorRoundTrip(t *testing.T) {
 	_, err := domain.ParseOpCursor("2026-10-06_18:05_40_42")
 	require.ErrorIs(t, err, errors.ErrInvalid, "plain text")
 }
+
+func TestOperationCanChangeType(t *testing.T) {
+	t.Parallel()
+
+	op := domain.Operation{ID: 1, Type: domain.OpExpense}
+	require.NoError(t, op.CanChangeType(domain.OpTransfer))
+
+	part := domain.Operation{ID: 2, Type: domain.OpExpense, OriginID: 1}
+	require.NoError(t, part.CanChangeType(domain.OpExpense))
+	require.ErrorIs(t, part.CanChangeType(domain.OpTransfer), errors.ErrInvalid)
+	require.ErrorIs(t, part.CanChangeType(domain.OpIncome), errors.ErrInvalid)
+}
