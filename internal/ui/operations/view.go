@@ -1,6 +1,7 @@
 package operations
 
 import (
+	"strings"
 	"time"
 
 	"github.com/ysomad/gigafin/internal/domain"
@@ -74,6 +75,30 @@ type opForm struct {
 	SplitParts []domain.Operation
 	CatNames   map[int64]string
 	AccByID    map[int64]domain.Account
+}
+
+// switchType makes the form of the stored operation op, switched from type from, a
+// form of type to: the stored category is kept while the kind is the same, the account
+// money came into stays on that side, and the amount drops the sign of an adjustment.
+func (f *opForm) switchType(op domain.Operation, from, to domain.OpType) {
+	f.Type = to
+	kind, ok := to.Kind()
+	if opKind, opOK := op.Type.Kind(); !ok || !opOK || opKind != kind {
+		f.CategoryID = 0
+	}
+	switch {
+	case from == domain.OpIncome && to == domain.OpTransfer:
+		// the source is left to pick
+		f.AccountID, f.ToAccountID = 0, f.AccountID
+	case from == domain.OpTransfer && to == domain.OpIncome && f.ToAccountID != 0:
+		f.AccountID = f.ToAccountID
+	}
+	if to != domain.OpTransfer {
+		f.ToAccountID = 0
+	}
+	if from == domain.OpAdjustment && to != domain.OpAdjustment {
+		f.Amount = strings.TrimPrefix(strings.TrimSpace(f.Amount), "-")
+	}
 }
 
 // opSplit is the split page of a saved expense or income: its parts, the operation as

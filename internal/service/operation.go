@@ -164,6 +164,9 @@ func (s *Operations) Update(
 		if op, err = refs.newOperation(in); err != nil {
 			return err
 		}
+		if err := old.CanChangeType(op.Type); err != nil {
+			return err
+		}
 		now := s.clock.Now()
 		op.ID, op.OriginID = id, old.OriginID
 		if op, err = r.Operations.Update(ctx, userID, op, now); err != nil {

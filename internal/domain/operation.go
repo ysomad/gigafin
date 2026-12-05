@@ -129,6 +129,16 @@ func (o Operation) IsSplitOrigin() bool {
 	return o.OriginID != 0 && o.ID == o.OriginID
 }
 
+// CanChangeType fails with errors.ErrInvalid when the operation may not become of type
+// t: a part of a split keeps its type, as the parts of a split are of one kind and
+// merge back into one operation.
+func (o Operation) CanChangeType(t OpType) error {
+	if o.IsSplit() && t != o.Type {
+		return NewError(errors.ErrInvalid, "type: unsplit the operation to change its type")
+	}
+	return nil
+}
+
 // SourceDelta returns the change the operation makes to the balance of its account:
 // negative for money out, an expense or a transfer, signed for an adjustment.
 func (o Operation) SourceDelta() money.Amount {

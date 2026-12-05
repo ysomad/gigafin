@@ -1092,3 +1092,60 @@ func TestRulesFlow(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, "No rules yet")
 }
+
+func TestEditSwitchesType(t *testing.T) {
+	t.Parallel()
+
+	b, f, userID := newBrowser(t)
+	b.login()
+	ctx := t.Context()
+	card, err := f.Accounts.Create(ctx, userID, domain.AccountInput{Name: "Card", Currency: "RUB"})
+	require.NoError(t, err)
+	_, err = f.Accounts.Create(ctx, userID, domain.AccountInput{Name: "Debts", Currency: "RUB"})
+	require.NoError(t, err)
+	gifts, err := f.Categories.Create(ctx, userID, 0, domain.KindIncome, "Gifts")
+	require.NoError(t, err)
+	op, err := f.Operations.Create(ctx, userID, domain.OperationInput{
+		Type: domain.OpIncome, AccountID: card.ID, CategoryID: gifts.ID, Amount: money.MustParse("2000"),
+		Date: time.Date(2026, 5, 1, 0, 0, 0, 0, time.UTC), Payee: "Friend",
+	})
+	require.NoError(t, err)
+	opPath := "/operations/" + strconv.FormatInt(op.ID, 10)
+	cardID := strconv.FormatInt(card.ID, 10)
+
+	status, body := b.get(opPath + "/edit")
+	require.Equal(t, http.StatusOK, status)
+	assert.Contains(t, body, opPath+"/edit?type=transfer&amp;from=income", "the type can be switched")
+
+	q := url.Values{
+		"type": {"transfer"}, "from": {"income"}, "account": {cardID}, "amount": {"1500"},
+		"date": {"2026-05-02"}, "payee": {"Friend back"},
+	}
+	status, body = b.get(opPath + "/edit?" + q.Encode())
+	require.Equal(t, http.StatusOK, status)
+	assert.Contains(t, body, `name="to_account"`)
+	assert.Contains(t, body, `<option value="">—</option>`, "the source is left to pick")
+	assert.Contains(t, body, `value="1500"`, "what was typed is kept")
+	assert.Contains(t, body, `value="Friend back"`)
+	assert.NotContains(t, body, `name="category"`)
+	_, to, ok := strings.Cut(body, `name="to_account"`)
+	require.True(t, ok)
+	assert.Contains(t, to, `<option value="`+cardID+`" selected>`, "money came into the account, so it is the destination")
+
+	// an adjustment is signed, an expense is not
+	q = url.Values{"type": {"expense"}, "from": {"adjustment"}, "account": {cardID}, "amount": {"-30"}}
+	status, body = b.get(opPath + "/edit?" + q.Encode())
+	require.Equal(t, http.StatusOK, status)
+	assert.Contains(t, body, `value="30"`)
+	assert.NotContains(t, body, `name="to_account"`)
+
+	// a saved expense may be left without a category
+	status, body = b.post(opPath, url.Values{
+		"type": {"expense"}, "account": {cardID}, "amount": {"2000"}, "date": {"2026-05-01"}, "category": {"0"},
+	})
+	require.Equal(t, http.StatusOK, status, body)
+	saved, err := f.Operations.Get(ctx, userID, op.ID)
+	require.NoError(t, err)
+	assert.Equal(t, domain.OpExpense, saved.Type)
+	assert.Zero(t, saved.CategoryID)
+}

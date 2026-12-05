@@ -396,6 +396,22 @@ func (h *Handler) editOperation(w http.ResponseWriter, r *http.Request, user dom
 		!strings.HasPrefix(ref.Path+"/", "/operations/"+r.PathValue("id")+"/") {
 		f.Back = ref.RequestURI()
 	}
+	// switching the type keeps what was typed, sent in the query with the type switched
+	// from; a part of a split keeps its type
+	q := r.URL.Query()
+	typ, err := domain.ParseOpType(q.Get("type"))
+	if err != nil || op.IsSplit() {
+		return h.renderForm(w, r, user, http.StatusOK, f, nil)
+	}
+	from, err := domain.ParseOpType(q.Get("from"))
+	if err != nil {
+		from = op.Type
+	}
+	if err := h.app.Decoder.Decode(&f, q); err != nil {
+		return domain.NewError(errors.ErrInvalid, "invalid form")
+	}
+	f.ID, f.ImportID, f.OriginID = op.ID, op.ImportID, op.OriginID
+	f.switchType(op, from, typ)
 	return h.renderForm(w, r, user, http.StatusOK, f, nil)
 }
 
@@ -524,10 +540,6 @@ func (h *Handler) updateOperation(w http.ResponseWriter, r *http.Request, user d
 		return err
 	}
 	f.ID = id
-	// a new operation may be left uncategorized, a saved one is not
-	if f.Type.IsCategorized() && in.CategoryID == 0 {
-		errs["category"] = domain.NewError(errors.ErrInvalid, "required")
-	}
 	if len(errs) > 0 {
 		return h.renderForm(w, r, user, http.StatusUnprocessableEntity, f, errs)
 	}
