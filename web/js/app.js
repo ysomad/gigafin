@@ -69,6 +69,11 @@ document.addEventListener('htmx:after:settle', e => {
 document.addEventListener('command', e => {
   if (e.command === '--show') e.target.show();
 }, true);
+// A tap on the empty space of a dialog does not close it, as Oat's touchstart listener on
+// the document would; on phones the dialog fills the screen, all of it is the dialog.
+window.addEventListener('touchstart', e => {
+  if (e.target instanceof HTMLDialogElement) e.stopPropagation();
+}, true);
 // Escape, or a click outside, in a step of the dialog returns to the step before it, as
 // its close button does.
 document.addEventListener('cancel', e => {
