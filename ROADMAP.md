@@ -60,13 +60,14 @@
 - [x] linter: sloglint, line is 120
 - [x] refactor helpers (move short helpers into domain if needed)
 - [x] better settings ui/ux for mobile
-- [ ] fix double modal operations scroll and interaction
+- [x] fix double modal operations scroll and interaction
 - [x] offline pwa
+- [ ] plan vs expense chart in analytics
+- [ ] alfa sync
 - [ ] remove useless slop comments
 - [ ] refactor tests
 - [ ] first release
 - [ ] sber sync
-- [ ] alfa sync
 - [ ] raiifaizen sync
 - [ ] bybit sync?
 - [ ] alerts: when a plan is overspent or a bill is due (telegram?)
