@@ -243,6 +243,10 @@ func (h *Handler) newOperation(w http.ResponseWriter, r *http.Request, user doma
 		return domain.NewError(errors.ErrInvalid, "invalid form")
 	}
 	f.Type = typ
+	// only an adjustment is signed, as the one of a balance that differs from the bank's
+	if typ != domain.OpAdjustment {
+		f.Amount = strings.TrimPrefix(strings.TrimSpace(f.Amount), "-")
+	}
 	if f.Date == "" {
 		now := time.Now().In(user.Location())
 		f.Date, f.Time = timex.FormatDate(now), now.Format("15:04")
