@@ -466,6 +466,11 @@ li.card.compact {
   }
 }
 
+/* A plan meter on track is the color of a progress, as in analytics, not green. */
+meter {
+  --success: var(--primary);
+}
+
 /* Oat hovers a summary with the color of a progress or meter track, as on plan rows;
    keep the track visible. */
 summary:hover :is(progress, meter) {
