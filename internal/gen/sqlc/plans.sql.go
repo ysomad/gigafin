@@ -138,6 +138,49 @@ func (q *Queries) ListPlans(ctx context.Context, arg ListPlansParams) ([]Plan, e
 	return items, nil
 }
 
+const listPlansBetween = `-- name: ListPlansBetween :many
+SELECT id, user_id, category_id, month, currency, amount, is_repeating FROM plans
+WHERE user_id = ?1 AND month >= ?2 AND month <= ?3
+ORDER BY month, category_id, currency
+`
+
+type ListPlansBetweenParams struct {
+	UserID    int64
+	FromMonth string
+	ToMonth   string
+}
+
+func (q *Queries) ListPlansBetween(ctx context.Context, arg ListPlansBetweenParams) ([]Plan, error) {
+	rows, err := q.db.QueryContext(ctx, listPlansBetween, arg.UserID, arg.FromMonth, arg.ToMonth)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Plan
+	for rows.Next() {
+		var i Plan
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.CategoryID,
+			&i.Month,
+			&i.Currency,
+			&i.Amount,
+			&i.IsRepeating,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRepeatingPlans = `-- name: ListRepeatingPlans :many
 SELECT id, user_id, category_id, month, currency, amount, is_repeating FROM plans WHERE user_id = ? AND is_repeating = 1 AND month < ? ORDER BY month
 `

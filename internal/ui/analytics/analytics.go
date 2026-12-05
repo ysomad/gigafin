@@ -122,6 +122,7 @@ func (h *Handler) analytics(w http.ResponseWriter, r *http.Request, user domain.
 	for i, cur := range curs {
 		d.Charts[i] = *charts[cur]
 	}
+	d.PlanCharts = newPlanCharts(an.Planned, chartMonths, charts)
 
 	return kit.Render(h.app, w, r, http.StatusOK, analyticsPage, kit.Page{
 		User:      &user,
@@ -129,4 +130,26 @@ func (h *Handler) analytics(w http.ResponseWriter, r *http.Request, user domain.
 		Title:     "Analytics %s",
 		TitleArgs: []any{kit.T(r.Context(), month.First().Format("January")) + " " + month.First().Format("2006")},
 	}, d, kit.Failure{})
+}
+
+// newPlanCharts returns a chart per currency of planned, ordered as planned, with the
+// expense of the trend chart of its currency as actual.
+func newPlanCharts(planned []domain.PlanTrend, months []int64, charts map[string]*trendChart) []planChart {
+	out := make([]planChart, len(planned))
+	for i, p := range planned {
+		c := planChart{
+			Currency: p.Currency,
+			Months:   months,
+			Planned:  make([]float64, len(months)),
+			Actual:   make([]float64, len(months)),
+		}
+		for j, amount := range p.Months {
+			c.Planned[j] = amount.Float64()
+		}
+		if tc, ok := charts[p.Currency]; ok {
+			copy(c.Actual, tc.Expense)
+		}
+		out[i] = c
+	}
+	return out
 }

@@ -24,6 +24,8 @@ type Analytics struct {
 	CategoryTrends []CategoryTrend
 	// NetWorth is the month-end net worth per currency over the year up to Month.
 	NetWorth []NetWorthTrend
+	// Planned is the planned expense per currency over the year up to Month.
+	Planned []PlanTrend
 	// Payees are the payees of Month that took the most, per currency.
 	Payees []PayeeSum
 }
@@ -244,6 +246,47 @@ func NewCategoryTrends(tree []Category, sums []CategoryMonthSum, kind Kind, from
 		}
 		return strings.Compare(a.Category.Name, b.Category.Name)
 	})
+	return trends
+}
+
+// PlanTrend is the planned expense of one currency per month, oldest first, zero
+// for a month without a plan.
+type PlanTrend struct {
+	Currency string
+	Months   []money.Amount
+}
+
+// NewPlanTrends returns the planned expense per currency for every month from..to,
+// summed as PlanTotals does; ordered by currency. Currencies without plans are left out.
+func NewPlanTrends(tree []Category, plans []Plan, from, to timex.Month) []PlanTrend {
+	var months []timex.Month
+	for m := from; !m.First().After(to.First()); m = m.Next() {
+		months = append(months, m)
+	}
+	byMonth := make(map[string][]Plan, len(months))
+	for _, p := range plans {
+		byMonth[p.Month.String()] = append(byMonth[p.Month.String()], p)
+	}
+	byCur := make(map[string]PlanTrend)
+	for i, m := range months {
+		mp := byMonth[m.String()]
+		if len(mp) == 0 {
+			continue
+		}
+		for _, t := range PlanTotals(PlanReport(tree, nil, mp, KindExpense)) {
+			pt, ok := byCur[t.Currency]
+			if !ok {
+				pt = PlanTrend{Currency: t.Currency, Months: make([]money.Amount, len(months))}
+				byCur[t.Currency] = pt
+			}
+			pt.Months[i] = t.Plan
+		}
+	}
+	trends := make([]PlanTrend, 0, len(byCur))
+	for _, t := range byCur {
+		trends = append(trends, t)
+	}
+	slices.SortFunc(trends, func(a, b PlanTrend) int { return strings.Compare(a.Currency, b.Currency) })
 	return trends
 }
 

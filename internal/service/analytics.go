@@ -20,7 +20,8 @@ type Analytics struct {
 }
 
 // Get returns account totals, expenses of month by category compared with compareMonth, top
-// payees of month, and over the year up to month: income vs expense, expenses by category and net worth.
+// payees of month, and over the year up to month: income vs expense, expenses by category, net worth
+// and planned expense.
 func (s *Analytics) Get(ctx context.Context, userID int64, month, compareMonth timex.Month) (domain.Analytics, error) {
 	r := s.store.Read()
 	accounts, err := r.Accounts.List(ctx, userID)
@@ -59,6 +60,10 @@ func (s *Analytics) Get(ctx context.Context, userID int64, month, compareMonth t
 	if err != nil {
 		return domain.Analytics{}, err
 	}
+	plans, err := r.Plans.ListBetween(ctx, userID, from, month)
+	if err != nil {
+		return domain.Analytics{}, err
+	}
 	var months []timex.Month
 	for m := from; !m.First().After(month.First()); m = m.Next() {
 		months = append(months, m)
@@ -76,6 +81,7 @@ func (s *Analytics) Get(ctx context.Context, userID int64, month, compareMonth t
 		TrendMonths:    months,
 		CategoryTrends: domain.NewCategoryTrends(tree, catMonthly, domain.KindExpense, from, month),
 		NetWorth:       domain.NewNetWorth(accounts, changes, from, month),
+		Planned:        domain.NewPlanTrends(tree, plans, from, month),
 		Payees:         domain.TopPayees(payees, _topPayees),
 	}, nil
 }

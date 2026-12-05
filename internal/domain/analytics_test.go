@@ -181,3 +181,41 @@ func TestTrendsWithoutMonths(t *testing.T) {
 	assert.Equal(t, domain.MonthTotal{}, domain.Trend{}.Last())
 	assert.True(t, domain.CategoryTrend{}.Average().IsZero())
 }
+
+func TestNewPlanTrends(t *testing.T) {
+	t.Parallel()
+
+	month := func(s string) timex.Month {
+		m, err := timex.ParseMonth(s)
+		require.NoError(t, err)
+		return m
+	}
+	tree := domain.NewTree([]domain.Category{
+		{ID: 1, Kind: domain.KindExpense, Name: "Food"},
+		{ID: 2, ParentID: 1, Kind: domain.KindExpense, Name: "Cafe"},
+		{ID: 3, Kind: domain.KindExpense, Name: "Home"},
+		{ID: 4, Kind: domain.KindIncome, Name: "Salary"},
+	})
+	plans := []domain.Plan{
+		{CategoryID: 1, Month: month("2026-09"), Currency: "RUB", Amount: money.FromInt(1000)},
+		{CategoryID: 2, Month: month("2026-09"), Currency: "RUB", Amount: money.FromInt(300)},
+		{CategoryID: 3, Month: month("2026-09"), Currency: "RUB", Amount: money.FromInt(500)},
+		{CategoryID: 4, Month: month("2026-09"), Currency: "RUB", Amount: money.FromInt(9000)},
+		{CategoryID: 2, Month: month("2026-11"), Currency: "RUB", Amount: money.FromInt(200)},
+		{CategoryID: 3, Month: month("2026-11"), Currency: "USD", Amount: money.FromInt(50)},
+	}
+
+	trends := domain.NewPlanTrends(tree, plans, month("2026-09"), month("2026-11"))
+	require.Len(t, trends, 2)
+
+	rub := trends[0]
+	assert.Equal(t, "RUB", rub.Currency)
+	require.Len(t, rub.Months, 3, "every month filled")
+	assert.Equal(t, "1500", rub.Months[0].String(), "cat2 under planned cat1 and income not added")
+	assert.True(t, rub.Months[1].IsZero(), "month without a plan")
+	assert.Equal(t, "200", rub.Months[2].String(), "cat2 without planned cat1 counted")
+
+	assert.Equal(t, "USD", trends[1].Currency)
+	assert.True(t, trends[1].Months[0].IsZero())
+	assert.Equal(t, "50", trends[1].Months[2].String())
+}

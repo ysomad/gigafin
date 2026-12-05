@@ -1,6 +1,7 @@
 // Draws analytics trends with uPlot: income vs expense bars per month with a net worth
-// line on its own scale and right axis. Each figure.trend holds its series as JSON, see
-// ui.trendChart.
+// line on its own scale and right axis, and planned vs actual expense bars. Each
+// figure.trend or figure.plan holds its series as JSON, see analytics.trendChart and
+// analytics.planChart.
 (() => {
   const halfMonth = 15 * 24 * 60 * 60;
   let charts = [];
@@ -37,7 +38,7 @@
   function render() {
     charts.forEach((c) => c.destroy());
     charts = [];
-    const figures = document.querySelectorAll('figure.trend');
+    const figures = document.querySelectorAll('figure.trend, figure.plan');
     if (!figures.length) return;
     const palette = colors();
     figures.forEach((fig) => {
@@ -52,6 +53,7 @@
       const d = JSON.parse(fig.querySelector('script').textContent);
       // translated series labels, see internal/ui/analytics/analytics.templ
       const label = fig.dataset;
+      const plan = fig.classList.contains('plan');
       const networth = d.balance != null;
       const axis = { stroke: palette['muted-foreground'], grid: { stroke: palette.border, width: 1 }, ticks: { show: false } };
       // With no cursor over the chart the legend shows the last (current) month.
@@ -79,13 +81,19 @@
           // net worth dwarfs a month of income or expense: its own scale, no grid
           ...(networth ? [{ ...axis, scale: 'networth', side: 1, size, grid: { show: false }, values: (u, vs) => vs.map(compact) }] : []),
         ],
-        series: [
-          {},
-          { label: label.labelIncome || 'Income', ...bars(palette.success, -1, full) },
-          { label: label.labelExpense || 'Expense', ...bars(palette.danger, 1, full) },
-          ...(networth ? [{ label: label.labelBalance || 'Net worth', scale: 'networth', stroke: palette.primary, width: 2, points: { size: 5 }, value: (u, v) => (v == null ? '' : full.format(v)) }] : []),
-        ],
-      }, networth ? [d.months, d.income, d.expense, d.balance] : [d.months, d.income, d.expense], fig);
+        series: plan
+          ? [
+            {},
+            { label: label.labelPlanned || 'Plan', ...bars(palette.primary, -1, full) },
+            { label: label.labelActual || 'Expense', ...bars(palette.danger, 1, full) },
+          ]
+          : [
+            {},
+            { label: label.labelIncome || 'Income', ...bars(palette.success, -1, full) },
+            { label: label.labelExpense || 'Expense', ...bars(palette.danger, 1, full) },
+            ...(networth ? [{ label: label.labelBalance || 'Net worth', scale: 'networth', stroke: palette.primary, width: 2, points: { size: 5 }, value: (u, v) => (v == null ? '' : full.format(v)) }] : []),
+          ],
+      }, plan ? [d.months, d.planned, d.actual] : networth ? [d.months, d.income, d.expense, d.balance] : [d.months, d.income, d.expense], fig);
       // the x axis already names the months: drop the month row from the legend
       chart.root.querySelector('.u-legend .u-series')?.remove();
       charts.push(chart);
@@ -96,7 +104,7 @@
   // a swap without charts, such as a toast, keeps the drawn ones; those it removed
   // from the page are destroyed
   document.addEventListener('htmx:after:settle', (e) => {
-    if (e.target.querySelector?.('figure.trend')) {
+    if (e.target.querySelector?.('figure.trend, figure.plan')) {
       render();
       return;
     }

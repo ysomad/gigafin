@@ -39,6 +39,35 @@ func (r *Plans) List(ctx context.Context, userID int64, month timex.Month) ([]do
 	return out, nil
 }
 
+// ListBetween returns plans set for months from..to, oldest first.
+func (r *Plans) ListBetween(ctx context.Context, userID int64, from, to timex.Month) ([]domain.Plan, error) {
+	rows, err := r.q.ListPlansBetween(ctx, sqlc.ListPlansBetweenParams{
+		UserID: userID, FromMonth: from.String(), ToMonth: to.String(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list plans between: %w", err)
+	}
+	out := make([]domain.Plan, len(rows))
+	for i, b := range rows {
+		month, err := timex.ParseMonth(b.Month)
+		if err != nil {
+			return nil, fmt.Errorf("plan %d month: %w", b.ID, err)
+		}
+		amount, err := money.FromMinor(b.Amount, b.Currency)
+		if err != nil {
+			return nil, fmt.Errorf("plan %d amount: %w", b.ID, err)
+		}
+		out[i] = domain.Plan{
+			CategoryID: b.CategoryID,
+			Month:      month,
+			Currency:   b.Currency,
+			Amount:     amount,
+			Repeating:  b.IsRepeating,
+		}
+	}
+	return out, nil
+}
+
 // ListRepeating returns repeating plans of months before before, oldest first.
 func (r *Plans) ListRepeating(ctx context.Context, userID int64, before timex.Month) ([]domain.Plan, error) {
 	rows, err := r.q.ListRepeatingPlans(ctx, sqlc.ListRepeatingPlansParams{

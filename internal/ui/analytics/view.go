@@ -17,6 +17,8 @@ type analyticsData struct {
 	To          string
 	// Charts are income vs expense with net worth per currency, ordered by currency.
 	Charts []trendChart
+	// PlanCharts are planned vs actual expense per currency with a plan, ordered by currency.
+	PlanCharts []planChart
 	// Months are the months with operations, latest first, to pick Month and CompareMonth from.
 	Months []timex.Month
 }
@@ -29,6 +31,15 @@ type trendChart struct {
 	Expense  []float64 `json:"expense"`
 	// Balance is the month-end net worth, empty for a currency without one.
 	Balance []float64 `json:"balance,omitempty"`
+}
+
+// planChart is planned vs actual expense of a currency as chart series, read by analytics.js.
+type planChart struct {
+	Currency string  `json:"-"`
+	Months   []int64 `json:"months"` // unix seconds of the first day
+	// Planned is zero for a month without a plan.
+	Planned []float64 `json:"planned"`
+	Actual  []float64 `json:"actual"`
 }
 
 // currencyGroups splits items, ordered by currency, into runs of one currency.

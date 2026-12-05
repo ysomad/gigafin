@@ -11,6 +11,11 @@ DELETE FROM plans WHERE user_id = ? AND category_id = ? AND month = ? AND curren
 -- name: ListPlans :many
 SELECT * FROM plans WHERE user_id = ? AND month = ? ORDER BY category_id, currency;
 
+-- name: ListPlansBetween :many
+SELECT * FROM plans
+WHERE user_id = sqlc.arg(user_id) AND month >= sqlc.arg(from_month) AND month <= sqlc.arg(to_month)
+ORDER BY month, category_id, currency;
+
 -- name: ListRepeatingPlans :many
 SELECT * FROM plans WHERE user_id = ? AND is_repeating = 1 AND month < ? ORDER BY month;
 
