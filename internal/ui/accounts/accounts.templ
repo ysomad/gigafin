@@ -18,6 +18,7 @@ templ accountsPage(v kit.Page, d accountsData) {
 			<p class="text-light">{ kit.T(ctx, "No accounts yet.") }</p>
 		}
 		if len(d.Assets) > 0 {
+			<h2>{ kit.T(ctx, "Money") }</h2>
 			<ul class="unstyled vstack gap-1">
 				for _, a := range d.Assets {
 					<li class="card compact hstack justify-between">

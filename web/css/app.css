@@ -93,22 +93,23 @@ td.nowrap {
   display: none;
 }
 
-/* On phones the top nav becomes a bottom tab bar without the brand, above the home
-   indicator of the installed app. */
+/* On phones the top nav becomes a bottom tab bar without the brand. Its background
+   reaches the bottom of the screen, its tabs stay above the home indicator of the
+   installed app, as iOS tab bars do. */
 @media (max-width: 768px) {
   /* a tab, 44px, between the paddings and the border of the bar */
   :root {
-    --nav-height: calc(4.375rem + env(safe-area-inset-bottom));
+    --nav-height: calc(3.375rem + max(var(--space-2), env(safe-area-inset-bottom)));
   }
   body {
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(4rem + max(var(--space-2), env(safe-area-inset-bottom)));
   }
   /* Oat leaves room above main for the top nav, which is at the bottom here */
   main {
     padding-block-start: calc(var(--space-4) + env(safe-area-inset-top));
   }
   .to-top {
-    bottom: calc(5rem + var(--space-2) + env(safe-area-inset-bottom));
+    bottom: calc(4rem + var(--space-2) + max(var(--space-2), env(safe-area-inset-bottom)));
   }
   .desktop-only {
     display: none;
@@ -116,7 +117,7 @@ td.nowrap {
   .fab {
     position: fixed;
     right: var(--space-4);
-    bottom: calc(5rem + var(--space-2) + env(safe-area-inset-bottom));
+    bottom: calc(4rem + var(--space-2) + max(var(--space-2), env(safe-area-inset-bottom)));
     z-index: 4;
     display: inline-flex;
   }
@@ -134,7 +135,7 @@ td.nowrap {
   }
   /* the scroll-to-top button stacks above it, a button high */
   body:has(.fab) .to-top {
-    bottom: calc(5rem + 3rem + var(--space-4) + env(safe-area-inset-bottom));
+    bottom: calc(4rem + 3rem + var(--space-4) + max(var(--space-2), env(safe-area-inset-bottom)));
   }
   /* the button of a one-row form goes under its inputs, not beside them, so without
      the empty caption lining it up with them */
@@ -173,7 +174,7 @@ td.nowrap {
     inset: auto 0 0 0;
     border-bottom: none;
     border-top: 1px solid var(--border);
-    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
     .brand {
       display: none;
     }
@@ -509,8 +510,8 @@ summary:hover :is(progress, meter) {
 
 /* Privacy mode, toggled in the nav, blurs amounts and the charts drawing them. An amount
    input shows its value while focused, to edit it. */
-html.private :is([data-amount], figure.trend, input[inputmode="decimal"]:not(:focus)) {
-  filter: blur(0.4em);
+html.private :is([data-amount], figure.trend, figure.plan, input[inputmode="decimal"]:not(:focus)) {
+  filter: blur(0.25em);
 }
 /* The toggle shows an open eye while amounts show, a closed one while they are blurred. */
 html.private [data-privacy-toggle] [data-icon="eye"],
