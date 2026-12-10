@@ -126,7 +126,7 @@ templ accountPage(v kit.Page, d accountData) {
 				@kit.FormError(v.Errors.Form("balance"), "col-12")
 				{{ e := v.Errors.Get("balance") }}
 				@kit.Field("col-3", kit.T(ctx, "New balance"), e, "balance-error", nil) {
-					<input name="balance" inputmode="decimal" value={ kit.AmountInput(ctx, d.Balance.Target) } { kit.Invalid(e, "balance-error")... }/>
+					<input name="balance" inputmode="decimal" autocomplete="off" value={ kit.AmountInput(ctx, d.Balance.Target) } { kit.Invalid(e, "balance-error")... }/>
 				}
 				{{ e = v.Errors.Get("date") }}
 				@kit.Field("col-3", kit.T(ctx, "As of"), e, "date-error", nil) {
@@ -155,7 +155,7 @@ templ accountPage(v kit.Page, d accountData) {
 				if a.Kind.IsCredit() {
 					{{ e = v.Errors.Get("credit_limit") }}
 					@kit.Field("col-3", kit.T(ctx, "Credit limit"), e, "credit-limit-error", nil) {
-						<input name="credit_limit" inputmode="decimal" value={ kit.AmountInput(ctx, f.CreditLimit) } { kit.Invalid(e, "credit-limit-error")... }/>
+						<input name="credit_limit" inputmode="decimal" autocomplete="off" value={ kit.AmountInput(ctx, f.CreditLimit) } { kit.Invalid(e, "credit-limit-error")... }/>
 					}
 				}
 				@kit.SubmitColumn("col-3", "", kit.T(ctx, "Save"))
@@ -197,7 +197,7 @@ templ newAccountPage(v kit.Page, d newAccountData) {
 				}
 				{{ e = v.Errors.Get("balance") }}
 				@kit.Field("col-6", kit.T(ctx, "Opening balance"), e, "balance-error", nil) {
-					<input name="balance" inputmode="decimal" placeholder="0" value={ kit.AmountInput(ctx, f.Balance) } { kit.Invalid(e, "balance-error")... }/>
+					<input name="balance" inputmode="decimal" autocomplete="off" placeholder="0" value={ kit.AmountInput(ctx, f.Balance) } { kit.Invalid(e, "balance-error")... }/>
 				}
 				@creditLimitField("col-6", f.Kind, f.CreditLimit, v.Errors.Get("credit_limit"))
 			</fieldset>
@@ -223,6 +223,6 @@ templ kindSelect(kinds []domain.AccountKind, selected, err string) {
 templ creditLimitField(class, kind, value, err string) {
 	{{ credit := domain.AccountKind(kind).IsCredit() }}
 	@kit.Field(class, kit.T(ctx, "Credit limit"), err, "credit-limit-error", templ.Attributes{"data-credit-limit": true, "hidden": !credit}) {
-		<input name="credit_limit" inputmode="decimal" value={ kit.AmountInput(ctx, value) } disabled?={ !credit } { kit.Invalid(err, "credit-limit-error")... }/>
+		<input name="credit_limit" inputmode="decimal" autocomplete="off" value={ kit.AmountInput(ctx, value) } disabled?={ !credit } { kit.Invalid(err, "credit-limit-error")... }/>
 	}
 }

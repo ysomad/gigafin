@@ -217,9 +217,9 @@ func (h *Handler) renderForm(
 	if err := h.fillForm(r, user, &f); err != nil {
 		return err
 	}
-	title := "New " + string(f.Type)
+	v := kit.Page{User: &user, Nav: "operations", Title: "New " + string(f.Type)}
 	if f.ID != 0 {
-		title = "Edit " + string(f.Type)
+		v.Title, v.TitleArgs = "Operation #%d", []any{f.ID}
 	}
 	page := formPage
 	// an operation opened from a list, or added there, is in the dialog of the layout,
@@ -227,7 +227,7 @@ func (h *Handler) renderForm(
 	if strings.HasSuffix(r.Header.Get("HX-Target"), "#op-dialog") {
 		page = formDialog
 	}
-	return kit.Render(h.app, w, r, status, page, kit.Page{User: &user, Nav: "operations", Title: title}, f,
+	return kit.Render(h.app, w, r, status, page, v, f,
 		kit.Failure{Err: viewErr, Form: "operation"})
 }
 

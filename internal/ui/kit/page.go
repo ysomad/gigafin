@@ -26,10 +26,6 @@ type Page struct {
 	Errors *FormErrors
 	// Notice is a success message set before a redirect, shown as a toast.
 	Notice string
-	// BankSync is set by the renderer when the user opens the app, a signed-in page
-	// loaded in full rather than by htmx, and the sync of a bank is on: the page then
-	// syncs the banks.
-	BankSync bool
 	// Dialog is the content of the dialog of the layout, open as the page loads, such as
 	// the form of an operation on its own page; nil for none.
 	Dialog templ.Component

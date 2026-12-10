@@ -12,6 +12,10 @@ import (
 
 templ listPage(v kit.Page, d opList) {
 	@kit.Layout(v, len(d.Days) > 0, nil) {
+		// opening the list syncs the banks, at most once in the sync interval
+		if d.BankSync {
+			<div id="bank-sync" hx-post="/settings/banks/autosync" hx-trigger="load" hx-swap="outerHTML"></div>
+		}
 		<div class="hstack justify-between mb-4">
 			<div class="hstack">
 				// a new operation is entered in the dialog of the layout, as one of the list is edited

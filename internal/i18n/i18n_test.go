@@ -261,7 +261,7 @@ func TestRuntimeKeys(t *testing.T) {
 		}
 	}
 	for _, v := range domain.OpTypes() {
-		add(v, "New "+string(v), "Edit "+string(v))
+		add(v, "New "+string(v))
 	}
 	for _, v := range domain.Kinds() {
 		add(v)

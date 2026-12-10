@@ -217,8 +217,8 @@ func (h *Handler) bankDisconnect(w http.ResponseWriter, r *http.Request, user do
 	return h.settingsReply(w, r, user, pageData{}, kit.Failure{}, _banksCard)
 }
 
-// banksAutoSync syncs the banks when the user opens the app, at most once in the sync
-// interval; the layout loads it into the top of a page loaded in full. When a bank asks
+// banksAutoSync syncs the banks when the user opens the operations, at most once in the
+// sync interval; the list loads it into its top. When a bank asks
 // to sign in again it answers with an alert linking to the banks card, which shows it
 // already on the settings page; when the sync adds operations the page is loaded again
 // to show them.

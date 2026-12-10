@@ -499,6 +499,7 @@
     "More actions": "Другие действия",
     "Newest first": "Сначала новые",
     "Oldest first": "Сначала старые",
+    "Operation #%d": "Операция №%d",
     "Operation details": "Детали операции",
     "Part of a split. Splitting it again adds parts to the same split.": "Часть разделённой операции. Повторное разделение добавит части к ней же.",
     "Rules changed %d operations.": {"one": "Правила изменили %d операцию.", "few": "Правила изменили %d операции.", "many": "Правила изменили %d операций.", "other": "Правила изменили %d операции."},
@@ -666,10 +667,6 @@
     "write": "запись"
   },
   "values": {
-    "Edit adjustment": "Изменить корректировку",
-    "Edit expense": "Изменить расход",
-    "Edit income": "Изменить доход",
-    "Edit transfer": "Изменить перевод",
     "New adjustment": "Новая корректировка",
     "New expense": "Новый расход",
     "New income": "Новый доход",

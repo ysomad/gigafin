@@ -104,7 +104,7 @@ func opForms(v kit.Page, d opForm) templ.Component {
 		title := kit.T(ctx, "New "+typ)
 		if editing {
 			action = fmt.Sprintf("/operations/%d", d.ID)
-			title = kit.T(ctx, "Edit "+typ)
+			title = kit.T(ctx, "Operation #%d", d.ID)
 		}
 		templ_7745c5c3_Var4 := templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 			templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
@@ -178,7 +178,7 @@ func opForms(v kit.Page, d opForm) templ.Component {
 			if editing {
 				typed = "#form-operation :is([name=amount], [name=account], [name=to_account], [name=date], [name=time], [name=payee], [name=note], [name=tags], [name=back])"
 			}
-			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, " <div class=\"mb-4\"><menu class=\"buttons\">")
+			templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 6, " <div class=\"mb-2\"><menu class=\"buttons\">")
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

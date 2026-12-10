@@ -79,9 +79,6 @@ templ Layout(v Page, toTop bool, toasts templ.Component) {
 				</nav>
 			</header>
 			<main id="main" class="container mb-8">
-				if v.BankSync {
-					<div id="bank-sync" hx-post="/settings/banks/autosync" hx-trigger="load" hx-swap="outerHTML"></div>
-				}
 				{ children... }
 				// the operations of OpRows are edited in, opened by app.js once the form is
 				// swapped in, or with the page that has its Dialog

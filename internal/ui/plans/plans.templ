@@ -156,7 +156,7 @@ templ newPlanPage(v kit.Page, d planFormData) {
 				}
 				{{ e = v.Errors.Get("amount") }}
 				@kit.Field("col-6", kit.T(ctx, "Amount"), e, "amount-error", nil) {
-					<input name="amount" inputmode="decimal" value={ d.Posted.Amount } { kit.Invalid(e, "amount-error")... }/>
+					<input name="amount" inputmode="decimal" autocomplete="off" value={ kit.AmountInput(ctx, d.Posted.Amount) } { kit.Invalid(e, "amount-error")... }/>
 				}
 				@kit.Field("col-12", "", "", "", nil) {
 					<input type="checkbox" name="repeating" value="true" checked?={ d.Posted.Repeating }/> { kit.T(ctx, "Repeat every month") }
@@ -183,9 +183,10 @@ templ planRowForm(row domain.PlanRow, d plansData, errs *kit.FormErrors) {
 					<input
 						name="amount"
 						inputmode="decimal"
+						autocomplete="off"
 						size="8"
 						if e != "" {
-							value={ d.Posted.Amount }
+							value={ kit.AmountInput(ctx, d.Posted.Amount) }
 						} else {
 							value={ kit.AmountInput(ctx, row.Plan.Fixed(row.Currency)) }
 						}

@@ -35,7 +35,7 @@ templ opForms(v kit.Page, d opForm) {
 		title := kit.T(ctx, "New "+typ)
 		if editing {
 			action = fmt.Sprintf("/operations/%d", d.ID)
-			title = kit.T(ctx, "Edit "+typ)
+			title = kit.T(ctx, "Operation #%d", d.ID)
 		}
 	}}
 	@kit.DialogHeader("op-dialog", title, "") {
@@ -51,7 +51,7 @@ templ opForms(v kit.Page, d opForm) {
 		if editing {
 			{{ typed = "#form-operation :is([name=amount], [name=account], [name=to_account], [name=date], [name=time], [name=payee], [name=note], [name=tags], [name=back])" }}
 		}
-		<div class="mb-4">
+		<div class="mb-2">
 			<menu class="buttons">
 				for _, t := range []struct {
 					typ   domain.OpType
