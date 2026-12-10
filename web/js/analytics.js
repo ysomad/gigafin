@@ -16,7 +16,7 @@
     probe.hidden = true;
     document.body.append(probe);
     const palette = {};
-    for (const name of ['success', 'danger', 'primary', 'border', 'muted-foreground', 'faint-foreground', 'background']) {
+    for (const name of ['success', 'danger', 'primary', 'border', 'muted-foreground', 'foreground', 'background']) {
       probe.style.color = `var(--${name})`;
       palette[name] = getComputedStyle(probe).color;
     }
@@ -86,13 +86,15 @@
         hooks: {
           ready: [current],
           setCursor: [current],
-          // the variance strip's zero line, which red bars rise from and green ones hang off
+          // the variance strip's zero line, which red bars rise from and green ones hang off:
+          // drawn like a grid line so it anchors the strip without outweighing the bars
           ...(plan ? {
             draw: [(u) => {
-              const y = Math.round(u.valToPos(0, 'variance', true));
+              const w = Math.round(devicePixelRatio);
+              const y = Math.round(u.valToPos(0, 'variance', true)) + (w % 2) / 2;
               u.ctx.save();
-              u.ctx.strokeStyle = palette['muted-foreground'];
-              u.ctx.lineWidth = devicePixelRatio;
+              u.ctx.strokeStyle = palette.border;
+              u.ctx.lineWidth = w;
               u.ctx.beginPath();
               u.ctx.moveTo(u.bbox.left, y);
               u.ctx.lineTo(u.bbox.left + u.bbox.width, y);
@@ -136,7 +138,7 @@
           // net worth dwarfs a month of income or expense: its own scale, no grid
           ...(networth ? [{ ...axis, scale: 'networth', side: 1, size, grid: { show: false }, values: (u, vs) => vs.map(compact) }] : []),
         ],
-        // IBCS plan vs actual: a hollow plan bar behind a solid grey expense bar, and
+        // IBCS plan vs actual: a hollow grey plan bar behind a solid foreground expense bar, and
         // above them the variance, red over the plan and green under it
         series: plan
           ? [
@@ -150,7 +152,7 @@
             },
             {
               label: label.labelActual || 'Expense',
-              ...bars(palette['faint-foreground'], 0, full),
+              ...bars(palette.foreground, 0, full),
               paths: uPlot.paths.bars({ disp: { x0: shifted(0.08), size: width } }),
             },
             {
