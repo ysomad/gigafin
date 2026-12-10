@@ -183,11 +183,18 @@
     if (li) pick(picker, li);
   });
 
-  // A checkbox changed while the list is closed, such as by the type filter, is listed.
+  // A checked or unchecked parent takes its children along. A checkbox changed while the
+  // list is closed, such as by the type filter, is listed.
   document.addEventListener('change', e => {
     const picker = pickerOf(e.target);
     if (!picker || !isMultiple(picker)) return;
     const { input, list } = parts(picker);
+    const li = e.target.closest('[role=option]');
+    if (li && !li.hasAttribute('data-child')) {
+      for (let c = li.nextElementSibling; c?.hasAttribute('data-child'); c = c.nextElementSibling) {
+        c.querySelector('input').checked = e.target.checked;
+      }
+    }
     if (!list.matches(':popover-open')) input.value = summary(picker);
   });
 })();

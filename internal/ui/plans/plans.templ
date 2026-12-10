@@ -198,7 +198,14 @@ templ planRowForm(row domain.PlanRow, d plansData, errs *kit.FormErrors) {
 				<label title={ kit.T(ctx, "Repeat every month") }><input type="checkbox" role="switch" name="repeating" value="true" checked?={ row.Repeating } aria-label={ kit.T(ctx, "Repeat every month") }/> <svg width="14" height="14" aria-hidden="true"><use href="/static/img/icons.svg#refresh-cw"></use></svg></label>
 			</span>
 			<span class="hstack gap-1">
-				<a class="button outline small" href={ fmt.Sprintf("/operations?cat=%d&from=%s&to=%s", row.Category.ID, d.From, d.To) } aria-label={ kit.T(ctx, "Operations") } title={ kit.T(ctx, "Operations") }><svg width="14" height="1lh" aria-hidden="true"><use href="/static/img/icons.svg#funnel"></use></svg></a>
+				{{
+					// the plan of a cat1 covers its cat2 too
+					ops := url.Values{"cat": {strconv.FormatInt(row.Category.ID, 10)}, "from": {d.From}, "to": {d.To}}
+					for _, c := range row.Category.Children {
+						ops.Add("cat", strconv.FormatInt(c.ID, 10))
+					}
+				}}
+				<a class="button outline small" href={ "/operations?" + ops.Encode() } aria-label={ kit.T(ctx, "Operations") } title={ kit.T(ctx, "Operations") }><svg width="14" height="1lh" aria-hidden="true"><use href="/static/img/icons.svg#funnel"></use></svg></a>
 				<button
 					type="button"
 					class="outline small"
