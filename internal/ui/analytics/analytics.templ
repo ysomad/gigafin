@@ -41,6 +41,7 @@ templ analyticsPage(v kit.Page, d analyticsData) {
 					data-currency={ c.Currency }
 					data-label-planned={ kit.T(ctx, "Plan") }
 					data-label-actual={ kit.T(ctx, "Expense") }
+					data-label-variance={ kit.T(ctx, "Variance") }
 				>
 					@templ.JSONScript("plan-"+c.Currency, c)
 				</figure>

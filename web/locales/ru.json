@@ -31,7 +31,8 @@
     "Income vs expense": "Доходы и расходы",
     "Net worth": "Капитал",
     "Plan vs actual": "План и факт",
-    "Top payees": "Частые получатели"
+    "Top payees": "Частые получатели",
+    "Variance": "Отклонение"
   },
   "auth": {
     "Enter the code from your authenticator app or one of your recovery codes.": "Введите код из приложения-аутентификатора или один из резервных кодов.",

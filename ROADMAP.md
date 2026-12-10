@@ -62,7 +62,7 @@
 - [x] better settings ui/ux for mobile
 - [x] fix double modal operations scroll and interaction
 - [x] offline pwa
-- [ ] plan vs expense chart in analytics
+- [x] plan vs expense chart in analytics
 - [ ] alfa sync
 - [ ] remove useless slop comments
 - [ ] refactor tests
