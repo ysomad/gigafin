@@ -14,9 +14,13 @@ const pagesCache = 'pages';
 // and the page shown offline for a page not saved
 const navPages = ['/', '/operations', '/accounts', '/plans', '/offline'];
 
-// the static files are saved without ?v=, which pages add, see staticFirst
+// the static files are saved without ?v=, which pages add, see staticFirst. Unversioned
+// paths may sit in the HTTP cache from the worker before, for as long as their max-age,
+// so they are fetched past it, else the new version would save the old files.
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(staticCache).then(c => c.addAll(assets)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(staticCache)
+    .then(c => c.addAll(assets.map(a => new Request(a, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
