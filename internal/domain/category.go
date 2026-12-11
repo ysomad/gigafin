@@ -1,11 +1,15 @@
 package domain
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
 	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/ysomad/gigafin/internal/errors"
+	"github.com/ysomad/gigafin/internal/icons"
 )
 
 // Kind is the kind of a category: expense or income.
@@ -41,6 +45,7 @@ type Category struct {
 	Kind     Kind
 	Name     string
 	Archived bool
+	Icon     Icon
 	// Children is filled for cat1 by NewTree.
 	Children []Category
 }
@@ -168,17 +173,18 @@ func CategoryNames(tree []Category) map[int64]string {
 	return names
 }
 
-// CategoryShortNames maps every category id to its own name, without the parent of a
-// cat2.
-func CategoryShortNames(tree []Category) map[int64]string {
-	names := make(map[int64]string, len(tree))
+// CategoriesByID maps every category id of tree to the category, a cat1 without its
+// children.
+func CategoriesByID(tree []Category) map[int64]Category {
+	cats := make(map[int64]Category, len(tree))
 	for _, c1 := range tree {
-		names[c1.ID] = c1.Name
 		for _, c2 := range c1.Children {
-			names[c2.ID] = c2.Name
+			cats[c2.ID] = c2
 		}
+		c1.Children = nil
+		cats[c1.ID] = c1
 	}
-	return names
+	return cats
 }
 
 // ParentChoices returns the cat1 a cat2 c can move under, without their children, and
@@ -212,4 +218,114 @@ func categoryName(s string) (string, error) {
 		return "", NewError(errors.ErrInvalid, "name: must not contain %q", CategorySep)
 	}
 	return name, nil
+}
+
+// IconKind is the kind of a category icon.
+type IconKind string
+
+const (
+	// IconBuiltin is a built-in icon, named in package icons, drawn in its color.
+	IconBuiltin IconKind = "builtin"
+	// IconEmoji is an emoji.
+	IconEmoji IconKind = "emoji"
+	// IconCustom is an image the user uploaded.
+	IconCustom IconKind = "custom"
+)
+
+// IconColors returns the colors offered for a built-in icon; any other one may be picked.
+func IconColors() []string {
+	return []string{
+		"#6b7280", "#ef4444", "#f97316", "#f59e0b", "#84cc16", "#22c55e",
+		"#14b8a6", "#0ea5e9", "#3b82f6", "#8b5cf6", "#d946ef", "#ec4899",
+	}
+}
+
+// MaxIconImage limits the size of an uploaded icon image, in bytes.
+const MaxIconImage = 256 << 10
+
+// Icon is the icon of a category, none when Kind is empty. Value is the icon name of a
+// built-in one, the emoji, or a hash of the image of a custom one, which changes with
+// it. Color is the "#rrggbb" of a built-in one, empty for the text color.
+type Icon struct {
+	Kind  IconKind
+	Value string
+	Color string
+}
+
+// IconImage is the image of a custom icon.
+type IconImage struct {
+	ContentType string
+	Data        []byte
+}
+
+// IconInput is an icon as a form or the API sets it: an empty Kind removes the icon,
+// Image is the image of a custom one, nil to keep the one it has.
+type IconInput struct {
+	Kind  IconKind
+	Value string
+	Color string
+	Image []byte
+}
+
+// NewIcon validates in, replacing the icon current. An icon is optional: in of a kind
+// without its value, a built-in icon or an emoji, or a custom one without an image when
+// current has none, is no icon. The image is returned when in brings a new one to store.
+func NewIcon(in IconInput, current Icon) (Icon, *IconImage, error) {
+	switch in.Kind {
+	case "":
+		return Icon{}, nil, nil
+	case IconBuiltin:
+		if in.Value == "" {
+			return Icon{}, nil, nil
+		}
+		if !icons.Has(in.Value) {
+			return Icon{}, nil, NewError(errors.ErrInvalid, "icon: unknown icon %q", in.Value)
+		}
+		color := strings.ToLower(strings.TrimSpace(in.Color))
+		if color != "" && !isHexColor(color) {
+			return Icon{}, nil, NewError(errors.ErrInvalid, "icon color: must be like #3b82f6")
+		}
+		return Icon{Kind: IconBuiltin, Value: in.Value, Color: color}, nil, nil
+	case IconEmoji:
+		emoji := strings.TrimSpace(in.Value)
+		if emoji == "" {
+			return Icon{}, nil, nil
+		}
+		if !icons.HasEmoji(emoji) {
+			return Icon{}, nil, NewError(errors.ErrInvalid, "emoji: must be one emoji")
+		}
+		return Icon{Kind: IconEmoji, Value: emoji}, nil, nil
+	case IconCustom:
+		if len(in.Image) == 0 {
+			if current.Kind != IconCustom {
+				return Icon{}, nil, nil
+			}
+			return current, nil, nil
+		}
+		if len(in.Image) > MaxIconImage {
+			return Icon{}, nil, NewError(errors.ErrInvalid, "image: larger than %d KB", MaxIconImage>>10)
+		}
+		ct := http.DetectContentType(in.Image)
+		if !slices.Contains([]string{"image/png", "image/jpeg", "image/webp", "image/gif"}, ct) {
+			return Icon{}, nil, NewError(errors.ErrInvalid, "image: must be PNG, JPEG, WebP or GIF")
+		}
+		sum := sha256.Sum256(in.Image)
+		return Icon{Kind: IconCustom, Value: hex.EncodeToString(sum[:6])},
+			&IconImage{ContentType: ct, Data: in.Image}, nil
+	default:
+		return Icon{}, nil, NewError(errors.ErrInvalid, "icon: kind must be builtin, emoji or custom")
+	}
+}
+
+// isHexColor reports whether s is a lowercase "#rrggbb".
+func isHexColor(s string) bool {
+	if len(s) != 7 || s[0] != '#' {
+		return false
+	}
+	for _, r := range s[1:] {
+		if !strings.ContainsRune("0123456789abcdef", r) {
+			return false
+		}
+	}
+	return true
 }

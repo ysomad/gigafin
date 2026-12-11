@@ -854,12 +854,13 @@ func (s *BearerAuth) SetRoles(val []string) {
 
 // Ref: #/components/schemas/Category
 type Category struct {
-	ID         int64        `json:"id"`
-	ParentID   OptInt64     `json:"parent_id"`
-	Kind       CategoryKind `json:"kind"`
-	Name       string       `json:"name"`
-	IsArchived bool         `json:"is_archived"`
-	Children   []Category   `json:"children"`
+	ID         int64           `json:"id"`
+	ParentID   OptInt64        `json:"parent_id"`
+	Kind       CategoryKind    `json:"kind"`
+	Name       string          `json:"name"`
+	IsArchived bool            `json:"is_archived"`
+	Icon       OptCategoryIcon `json:"icon"`
+	Children   []Category      `json:"children"`
 }
 
 // GetID returns the value of ID.
@@ -885,6 +886,11 @@ func (s *Category) GetName() string {
 // GetIsArchived returns the value of IsArchived.
 func (s *Category) GetIsArchived() bool {
 	return s.IsArchived
+}
+
+// GetIcon returns the value of Icon.
+func (s *Category) GetIcon() OptCategoryIcon {
+	return s.Icon
 }
 
 // GetChildren returns the value of Children.
@@ -917,6 +923,11 @@ func (s *Category) SetIsArchived(val bool) {
 	s.IsArchived = val
 }
 
+// SetIcon sets the value of Icon.
+func (s *Category) SetIcon(val OptCategoryIcon) {
+	s.Icon = val
+}
+
 // SetChildren sets the value of Children.
 func (s *Category) SetChildren(val []Category) {
 	s.Children = val
@@ -924,9 +935,10 @@ func (s *Category) SetChildren(val []Category) {
 
 // Ref: #/components/schemas/CategoryCreate
 type CategoryCreate struct {
-	Name     string          `json:"name"`
-	Kind     OptCategoryKind `json:"kind"`
-	ParentID OptInt64        `json:"parent_id"`
+	Name     string               `json:"name"`
+	Kind     OptCategoryKind      `json:"kind"`
+	ParentID OptInt64             `json:"parent_id"`
+	Icon     OptCategoryIconInput `json:"icon"`
 }
 
 // GetName returns the value of Name.
@@ -944,6 +956,11 @@ func (s *CategoryCreate) GetParentID() OptInt64 {
 	return s.ParentID
 }
 
+// GetIcon returns the value of Icon.
+func (s *CategoryCreate) GetIcon() OptCategoryIconInput {
+	return s.Icon
+}
+
 // SetName sets the value of Name.
 func (s *CategoryCreate) SetName(val string) {
 	s.Name = val
@@ -957,6 +974,223 @@ func (s *CategoryCreate) SetKind(val OptCategoryKind) {
 // SetParentID sets the value of ParentID.
 func (s *CategoryCreate) SetParentID(val OptInt64) {
 	s.ParentID = val
+}
+
+// SetIcon sets the value of Icon.
+func (s *CategoryCreate) SetIcon(val OptCategoryIconInput) {
+	s.Icon = val
+}
+
+// Icon of a category; unset for none, shown as a default icon.
+// Ref: #/components/schemas/CategoryIcon
+type CategoryIcon struct {
+	Kind CategoryIconKind `json:"kind"`
+	// Name of a builtin icon, the emoji, or for custom an id of the uploaded image that changes with it.
+	Value string `json:"value"`
+	// Color of a builtin icon; unset for the text color.
+	Color OptString `json:"color"`
+}
+
+// GetKind returns the value of Kind.
+func (s *CategoryIcon) GetKind() CategoryIconKind {
+	return s.Kind
+}
+
+// GetValue returns the value of Value.
+func (s *CategoryIcon) GetValue() string {
+	return s.Value
+}
+
+// GetColor returns the value of Color.
+func (s *CategoryIcon) GetColor() OptString {
+	return s.Color
+}
+
+// SetKind sets the value of Kind.
+func (s *CategoryIcon) SetKind(val CategoryIconKind) {
+	s.Kind = val
+}
+
+// SetValue sets the value of Value.
+func (s *CategoryIcon) SetValue(val string) {
+	s.Value = val
+}
+
+// SetColor sets the value of Color.
+func (s *CategoryIcon) SetColor(val OptString) {
+	s.Color = val
+}
+
+// Ref: #/components/schemas/CategoryIconInput
+type CategoryIconInput struct {
+	// None removes the icon.
+	Kind CategoryIconInputKind `json:"kind"`
+	// Name of a builtin icon, found with searchCategoryIcons, or the emoji.
+	Value OptString `json:"value"`
+	// Color of a builtin icon; unset for the text color.
+	Color OptString `json:"color"`
+	// Base64 PNG, JPEG, WebP or GIF of a custom icon, up to 256 KB; unset keeps the image of a custom
+	// icon.
+	Image []byte `json:"image"`
+}
+
+// GetKind returns the value of Kind.
+func (s *CategoryIconInput) GetKind() CategoryIconInputKind {
+	return s.Kind
+}
+
+// GetValue returns the value of Value.
+func (s *CategoryIconInput) GetValue() OptString {
+	return s.Value
+}
+
+// GetColor returns the value of Color.
+func (s *CategoryIconInput) GetColor() OptString {
+	return s.Color
+}
+
+// GetImage returns the value of Image.
+func (s *CategoryIconInput) GetImage() []byte {
+	return s.Image
+}
+
+// SetKind sets the value of Kind.
+func (s *CategoryIconInput) SetKind(val CategoryIconInputKind) {
+	s.Kind = val
+}
+
+// SetValue sets the value of Value.
+func (s *CategoryIconInput) SetValue(val OptString) {
+	s.Value = val
+}
+
+// SetColor sets the value of Color.
+func (s *CategoryIconInput) SetColor(val OptString) {
+	s.Color = val
+}
+
+// SetImage sets the value of Image.
+func (s *CategoryIconInput) SetImage(val []byte) {
+	s.Image = val
+}
+
+// None removes the icon.
+type CategoryIconInputKind string
+
+const (
+	CategoryIconInputKindNone    CategoryIconInputKind = "none"
+	CategoryIconInputKindBuiltin CategoryIconInputKind = "builtin"
+	CategoryIconInputKindEmoji   CategoryIconInputKind = "emoji"
+	CategoryIconInputKindCustom  CategoryIconInputKind = "custom"
+)
+
+// AllValues returns all CategoryIconInputKind values.
+func (CategoryIconInputKind) AllValues() []CategoryIconInputKind {
+	return []CategoryIconInputKind{
+		CategoryIconInputKindNone,
+		CategoryIconInputKindBuiltin,
+		CategoryIconInputKindEmoji,
+		CategoryIconInputKindCustom,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CategoryIconInputKind) MarshalText() ([]byte, error) {
+	switch s {
+	case CategoryIconInputKindNone:
+		return []byte(s), nil
+	case CategoryIconInputKindBuiltin:
+		return []byte(s), nil
+	case CategoryIconInputKindEmoji:
+		return []byte(s), nil
+	case CategoryIconInputKindCustom:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CategoryIconInputKind) UnmarshalText(data []byte) error {
+	switch CategoryIconInputKind(data) {
+	case CategoryIconInputKindNone:
+		*s = CategoryIconInputKindNone
+		return nil
+	case CategoryIconInputKindBuiltin:
+		*s = CategoryIconInputKindBuiltin
+		return nil
+	case CategoryIconInputKindEmoji:
+		*s = CategoryIconInputKindEmoji
+		return nil
+	case CategoryIconInputKindCustom:
+		*s = CategoryIconInputKindCustom
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CategoryIconKind string
+
+const (
+	CategoryIconKindBuiltin CategoryIconKind = "builtin"
+	CategoryIconKindEmoji   CategoryIconKind = "emoji"
+	CategoryIconKindCustom  CategoryIconKind = "custom"
+)
+
+// AllValues returns all CategoryIconKind values.
+func (CategoryIconKind) AllValues() []CategoryIconKind {
+	return []CategoryIconKind{
+		CategoryIconKindBuiltin,
+		CategoryIconKindEmoji,
+		CategoryIconKindCustom,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CategoryIconKind) MarshalText() ([]byte, error) {
+	switch s {
+	case CategoryIconKindBuiltin:
+		return []byte(s), nil
+	case CategoryIconKindEmoji:
+		return []byte(s), nil
+	case CategoryIconKindCustom:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CategoryIconKind) UnmarshalText(data []byte) error {
+	switch CategoryIconKind(data) {
+	case CategoryIconKindBuiltin:
+		*s = CategoryIconKindBuiltin
+		return nil
+	case CategoryIconKindEmoji:
+		*s = CategoryIconKindEmoji
+		return nil
+	case CategoryIconKindCustom:
+		*s = CategoryIconKindCustom
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// Ref: #/components/schemas/CategoryIconList
+type CategoryIconList struct {
+	Items []string `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *CategoryIconList) GetItems() []string {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *CategoryIconList) SetItems(val []string) {
+	s.Items = val
 }
 
 // Ref: #/components/schemas/CategoryKind
@@ -2177,6 +2411,98 @@ func (o OptBool) Get() (v bool, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptBool) Or(d bool) bool {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCategoryIcon returns new OptCategoryIcon with value set to v.
+func NewOptCategoryIcon(v CategoryIcon) OptCategoryIcon {
+	return OptCategoryIcon{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCategoryIcon is optional CategoryIcon.
+type OptCategoryIcon struct {
+	Value CategoryIcon
+	Set   bool
+}
+
+// IsSet returns true if OptCategoryIcon was set.
+func (o OptCategoryIcon) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCategoryIcon) Reset() {
+	var v CategoryIcon
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCategoryIcon) SetTo(v CategoryIcon) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCategoryIcon) Get() (v CategoryIcon, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCategoryIcon) Or(d CategoryIcon) CategoryIcon {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptCategoryIconInput returns new OptCategoryIconInput with value set to v.
+func NewOptCategoryIconInput(v CategoryIconInput) OptCategoryIconInput {
+	return OptCategoryIconInput{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptCategoryIconInput is optional CategoryIconInput.
+type OptCategoryIconInput struct {
+	Value CategoryIconInput
+	Set   bool
+}
+
+// IsSet returns true if OptCategoryIconInput was set.
+func (o OptCategoryIconInput) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptCategoryIconInput) Reset() {
+	var v CategoryIconInput
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptCategoryIconInput) SetTo(v CategoryIconInput) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptCategoryIconInput) Get() (v CategoryIconInput, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptCategoryIconInput) Or(d CategoryIconInput) CategoryIconInput {
 	if v, ok := o.Get(); ok {
 		return v
 	}

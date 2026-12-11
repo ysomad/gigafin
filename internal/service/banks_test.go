@@ -238,7 +238,7 @@ func TestBanksLinkAndSync(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, accounts, 4, "read once signed in")
 
-	groceries, err := f.svc.Categories.Create(ctx, f.userID, 0, domain.KindExpense, "Groceries")
+	groceries, err := f.svc.Categories.Create(ctx, f.userID, 0, domain.KindExpense, "Groceries", domain.IconInput{})
 	require.NoError(t, err)
 	require.NoError(t, f.store.Write().Imports.MapCategory(ctx, f.userID, domain.ImportSourceTBank, "Супермаркеты",
 		domain.KindExpense, groceries.ID))
@@ -375,7 +375,7 @@ func TestBanksSyncNoCategoryAndRules(t *testing.T) {
 
 	f := newBankFixture(t)
 	ctx := t.Context()
-	cafe, err := f.svc.Categories.Create(ctx, f.userID, 0, domain.KindExpense, "Cafe")
+	cafe, err := f.svc.Categories.Create(ctx, f.userID, 0, domain.KindExpense, "Cafe", domain.IconInput{})
 	require.NoError(t, err)
 	_, err = f.svc.Rules.Create(ctx, f.userID, domain.RuleInput{
 		Stage:      domain.RuleStageDefault,

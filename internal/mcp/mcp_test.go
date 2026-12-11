@@ -100,7 +100,7 @@ func TestMCP(t *testing.T) {
 
 	tools, err := read.ListTools(ctx, nil)
 	require.NoError(t, err)
-	assert.Len(t, tools.Tools, 27)
+	assert.Len(t, tools.Tools, 29)
 	for _, tool := range tools.Tools {
 		schema, err := json.Marshal(tool.InputSchema)
 		require.NoError(t, err)
@@ -137,6 +137,10 @@ func TestMCP(t *testing.T) {
 	out, errText := call(read, "gigafin_list_accounts", map[string]any{})
 	require.Empty(t, errText)
 	assert.Empty(t, out["items"])
+
+	out, errText = call(read, "gigafin_search_category_icons", map[string]any{"q": "coffee", "limit": 5})
+	require.Empty(t, errText)
+	assert.Contains(t, out["items"], "coffee", "a read key finds icons")
 
 	_, errText = call(read, "gigafin_create_account", card)
 	assert.Equal(t, "key scope does not allow this", errText)

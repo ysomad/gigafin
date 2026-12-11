@@ -99,6 +99,9 @@ func (r *Categories) Create(
 		ParentID:  sql.NullInt64{Int64: c.ParentID, Valid: c.ParentID != 0},
 		Kind:      string(c.Kind),
 		Name:      c.Name,
+		IconKind:  sql.NullString{String: string(c.Icon.Kind), Valid: c.Icon.Kind != ""},
+		Icon:      sql.NullString{String: c.Icon.Value, Valid: c.Icon.Value != ""},
+		IconColor: sql.NullString{String: c.Icon.Color, Valid: c.Icon.Color != ""},
 		CreatedAt: now.Unix(),
 	})
 	if k, ok := constraint(err); ok {
@@ -119,6 +122,47 @@ func (r *Categories) Update(ctx context.Context, userID int64, c domain.Category
 		return fmt.Errorf("category %q: %w", c.Name, k)
 	}
 	return affected(n, err, "update category")
+}
+
+// SetIcon stores the icon of category id.
+func (r *Categories) SetIcon(ctx context.Context, userID, id int64, icon domain.Icon) error {
+	n, err := r.q.SetCategoryIcon(ctx, sqlc.SetCategoryIconParams{
+		IconKind:  sql.NullString{String: string(icon.Kind), Valid: icon.Kind != ""},
+		Icon:      sql.NullString{String: icon.Value, Valid: icon.Value != ""},
+		IconColor: sql.NullString{String: icon.Color, Valid: icon.Color != ""},
+		ID:        id,
+		UserID:    userID,
+	})
+	return affected(n, err, "set category icon")
+}
+
+// SetIconImage stores the image of the custom icon of category id, which the caller
+// checked is the user's.
+func (r *Categories) SetIconImage(ctx context.Context, id int64, img domain.IconImage) error {
+	err := r.q.SetCategoryIconImage(ctx, sqlc.SetCategoryIconImageParams{
+		CategoryID: id, ContentType: img.ContentType, Data: img.Data,
+	})
+	if err != nil {
+		return fmt.Errorf("set category icon image: %w", err)
+	}
+	return nil
+}
+
+// DeleteIconImage deletes the image of the custom icon of category id, if any.
+func (r *Categories) DeleteIconImage(ctx context.Context, id int64) error {
+	if err := r.q.DeleteCategoryIconImage(ctx, id); err != nil {
+		return fmt.Errorf("delete category icon image: %w", err)
+	}
+	return nil
+}
+
+// IconImage returns the image of the custom icon of the user's category id.
+func (r *Categories) IconImage(ctx context.Context, userID, id int64) (domain.IconImage, error) {
+	row, err := r.q.GetCategoryIconImage(ctx, sqlc.GetCategoryIconImageParams{ID: id, UserID: userID})
+	if err != nil {
+		return domain.IconImage{}, notFound(err, "category icon")
+	}
+	return domain.IconImage{ContentType: row.ContentType, Data: row.Data}, nil
 }
 
 // SetArchived archives the category at the given time, or unarchives it for the zero
@@ -173,5 +217,10 @@ func categoryFromRow(c sqlc.Category) domain.Category {
 		Kind:     domain.Kind(c.Kind),
 		Name:     c.Name,
 		Archived: c.ArchivedAt.Valid,
+		Icon: domain.Icon{
+			Kind:  domain.IconKind(c.IconKind.String),
+			Value: c.Icon.String,
+			Color: c.IconColor.String,
+		},
 	}
 }

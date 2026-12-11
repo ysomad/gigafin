@@ -1,0 +1,212 @@
+/* Icon picker of a category form, see categories.iconPicker and web/js/icon-picker.js:
+   a preview of the icon beside the tabs of built-in icons drawn in --icon-color, of emojis
+   and of an upload. Icons and emojis are buttons in grids by group in a scrolling box,
+   colors round swatches. */
+.icon-picker {
+  min-width: 0;
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  > legend {
+    padding: 0;
+    margin-block-end: var(--space-2);
+    font-size: var(--text-7);
+    font-weight: var(--font-medium);
+  }
+  /* the preview, then the tabs on its line, the panels below */
+  > ot-tabs {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: var(--space-2);
+    > [role="tablist"] {
+      justify-self: start;
+    }
+    > [role="tabpanel"] {
+      grid-column: 1 / -1;
+    }
+  }
+  [role="tabpanel"] {
+    display: grid;
+    gap: var(--space-3);
+    padding-block-start: var(--space-3);
+  }
+  /* last, as Oat and the rules above set the display of buttons and panels, which
+     would show a hidden one */
+  [hidden] {
+    display: none;
+  }
+}
+
+.icon-picker-preview {
+  display: inline-grid;
+  place-items: center;
+  width: var(--space-14);
+  height: var(--space-14);
+  font-size: 32px;
+  line-height: 1;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-large);
+  > svg {
+    color: var(--icon-color);
+  }
+  > img {
+    width: 32px;
+    height: 32px;
+    object-fit: cover;
+    border-radius: 20%;
+  }
+}
+
+/* The buttons of the groups scroll sideways on their own line, not the page. */
+.icon-picker-groups {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  > button {
+    flex: none;
+    margin: 0;
+  }
+}
+
+/* All the icons or emojis scroll in a box of a set height, so the page keeps its own;
+   the name of the group scrolled through stays at its top. */
+.icon-picker-box {
+  position: relative;
+  height: 18rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-large);
+  padding: 0 var(--space-2) var(--space-2);
+  h4 {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0;
+    padding: var(--space-2) 0 var(--space-1);
+    font-size: var(--text-8);
+    font-weight: var(--font-medium);
+    color: var(--muted-foreground);
+    background-color: var(--background);
+  }
+  > .icon-picker-grid:only-child {
+    padding-block-start: var(--space-2);
+  }
+}
+
+@media (max-width: 768px) {
+  .icon-picker-box {
+    height: 45vh;
+  }
+}
+
+.icon-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--space-10), 1fr));
+  gap: var(--space-1);
+  > button {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    font-size: 24px;
+    line-height: 1;
+    color: var(--icon-color);
+    background: none;
+    border: 2px solid transparent;
+    border-radius: var(--radius-large);
+    box-shadow: none;
+    &:hover {
+      background-color: var(--accent);
+    }
+    &[aria-checked="true"] {
+      background-color: var(--accent);
+      border-color: var(--foreground);
+    }
+  }
+}
+
+/* The swatches: no color, the presets, and a native color input for any other, drawn
+   as a rainbow until its color is picked. */
+.icon-picker-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  input:is([type="radio"], [type="color"]) {
+    appearance: none;
+    width: var(--space-8);
+    height: var(--space-8);
+    margin: 0;
+    padding: 0;
+    background: var(--swatch);
+    border: 2px solid var(--background);
+    border-radius: var(--radius-full);
+    box-shadow: 0 0 0 1px var(--border);
+    cursor: pointer;
+    &:focus-visible {
+      outline: 2px solid var(--ring);
+      outline-offset: 2px;
+    }
+  }
+  > input[type="radio"]:checked,
+  > label:has(:checked) > input[type="color"] {
+    box-shadow: 0 0 0 2px var(--foreground);
+  }
+  /* no color: the text color, crossed out as in most pickers */
+  > input[value=""] {
+    background: linear-gradient(135deg, transparent 45%, var(--muted-foreground) 45% 55%, transparent 55%), var(--background);
+  }
+  > label {
+    position: relative;
+    display: inline-grid;
+    margin: 0;
+    > input[type="radio"] {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+    > input[type="color"] {
+      background: conic-gradient(#ef4444, #f59e0b, #84cc16, #14b8a6, #3b82f6, #8b5cf6, #ec4899, #ef4444);
+      &::-webkit-color-swatch-wrapper {
+        padding: 0;
+      }
+      /* apart, as a browser drops a rule naming a pseudo-element it does not know */
+      &::-webkit-color-swatch {
+        border: 0;
+        border-radius: var(--radius-full);
+      }
+      &::-moz-color-swatch {
+        border: 0;
+        border-radius: var(--radius-full);
+      }
+    }
+    &:not(:has(:checked)) > input[type="color"] {
+      &::-webkit-color-swatch {
+        opacity: 0;
+      }
+      &::-moz-color-swatch {
+        opacity: 0;
+      }
+    }
+  }
+}
+
+/* The upload is a button, its file input kept for the keyboard but out of sight. */
+.icon-picker label.button {
+  justify-self: start;
+  margin: 0;
+  > input[type="file"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+  &:has(:focus-visible) {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}

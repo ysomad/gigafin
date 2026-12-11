@@ -14,12 +14,14 @@ generate:
 	$(TOOL) ogen --config .ogen.yaml --target internal/gen/ogen --package ogen --clean api/openapi.yaml
 	$(TOOL) templ generate -path internal/ui
 
-# bundle builds web/static/dist, which is not committed, so it runs before every build
+# bundle builds web/static/dist, which is not committed, so it runs before every build:
+# the icons and emojis of the icon picker, then the scripts and styles
 bundle:
+	go generate ./internal/icons
 	$(TOOL) esbuild web/js/main.js web/css/main.css --bundle --minify --outdir=web/static/dist --entry-names=app.min
 
 build: bundle
-	go build -o bin/gigafin .
+	go build -o bin/gigafin ./cmd/app
 
 run: build
 	$(DOTENV) DB_PATH=$(DB) HTTP_ADDR=$(ADDR) ./bin/gigafin serve | hl -P --config=.hl.yaml
@@ -29,6 +31,7 @@ dev:
 
 # vet runs in lint (golangci-lint govet)
 test:
+	go generate ./internal/icons
 	go test -race -vet=off ./...
 
 lint: vuln locales sql

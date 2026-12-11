@@ -56,6 +56,8 @@ var operationRolesBearerAuth = map[string][]string{
 	ListPlansOperation:            []string{},
 	ListRulesOperation:            []string{},
 	RunRulesOperation:             []string{},
+	SearchCategoryIconsOperation:  []string{},
+	SetCategoryIconOperation:      []string{},
 	SetPlanOperation:              []string{},
 	SetRuleSettingsOperation:      []string{},
 	SplitOperationOperation:       []string{},

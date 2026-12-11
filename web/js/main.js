@@ -3,5 +3,6 @@
 import './privacy.js';
 import './select.js';
 import './tag-input.js';
+import './icon-picker.js';
 import './analytics.js';
 import './app.js';

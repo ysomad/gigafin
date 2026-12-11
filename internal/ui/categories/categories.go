@@ -3,6 +3,8 @@ package categories
 
 import (
 	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -33,6 +35,7 @@ func (h *Handler) Routes() map[string]kit.Handler {
 	return map[string]kit.Handler{
 		"GET /categories":               h.categories,
 		"GET /categories/new":           h.newCategory,
+		"GET /categories/{id}/icon":     h.iconImage,
 		"POST /categories":              h.createCategory,
 		"GET /categories/{id}":          h.category,
 		"POST /categories/{id}":         h.updateCategory,
@@ -145,7 +148,8 @@ func (h *Handler) newCategory(w http.ResponseWriter, r *http.Request, user domai
 
 func (h *Handler) createCategory(w http.ResponseWriter, r *http.Request, user domain.User) error {
 	var d categoriesData
-	if err := h.app.DecodeForm(r, &d); err != nil {
+	image, err := h.decodeCategoryForm(r, &d, &d.Icon)
+	if err != nil {
 		return err
 	}
 	if err := categoryNameError(d.Name); err != nil {
@@ -160,7 +164,7 @@ func (h *Handler) createCategory(w http.ResponseWriter, r *http.Request, user do
 			kit.FieldsError{"name": err},
 		)
 	}
-	c, err := h.app.Svc.Categories.Create(r.Context(), user.ID, d.Parent, d.Kind, d.Name)
+	c, err := h.app.Svc.Categories.Create(r.Context(), user.ID, d.Parent, d.Kind, d.Name, d.Icon.input(image))
 	if kit.IsUserError(err) {
 		return h.renderCategories(w, r, user, newCategoryPage, "New category", http.StatusUnprocessableEntity, d, err)
 	}
@@ -180,9 +184,11 @@ func (h *Handler) renderCategory(
 	if err != nil {
 		return err
 	}
-	d := categoryData{Category: c, Name: c.Name, Parent: c.ParentID}
+	d := categoryData{Category: c, Name: c.Name, Parent: c.ParentID, Icon: iconFormOf(c)}
 	if f != nil {
 		d.Name, d.Parent = f.Name, f.Parent
+		// the stored image stays when a new one failed
+		d.Icon, d.Icon.Category, d.Icon.Current = f.Icon, c.ID, iconFormOf(c).Current
 	}
 	d.Parents, d.ParentName = domain.ParentChoices(tree, c)
 	// the first page of the operations; the operations list serves the next ones
@@ -200,7 +206,7 @@ func (h *Handler) renderCategory(
 	if err != nil {
 		return err
 	}
-	d.Days, d.CatNames, d.AccByID = kit.GroupByDay(ops), domain.CategoryShortNames(tree), domain.AccountsByID(accounts)
+	d.Days, d.Cats, d.AccByID = kit.GroupByDay(ops), domain.CategoriesByID(tree), domain.AccountsByID(accounts)
 	if err := h.app.WholeLastDay(ctx, user.ID, filter, d.Days, next); err != nil {
 		return err
 	}
@@ -226,13 +232,14 @@ func (h *Handler) updateCategory(w http.ResponseWriter, r *http.Request, user do
 		return err
 	}
 	var f categoryData
-	if err := h.app.DecodeForm(r, &f); err != nil {
+	image, err := h.decodeCategoryForm(r, &f, &f.Icon)
+	if err != nil {
 		return err
 	}
 	if err := categoryNameError(f.Name); err != nil {
 		return h.renderCategory(w, r, user, id, http.StatusUnprocessableEntity, &f, kit.FieldsError{"name": err})
 	}
-	err = h.app.Svc.Categories.Update(r.Context(), user.ID, id, f.Name, f.Parent)
+	err = h.app.Svc.Categories.Update(r.Context(), user.ID, id, f.Name, f.Parent, f.Icon.input(image))
 	if kit.IsUserError(err) {
 		return h.renderCategory(w, r, user, id, http.StatusUnprocessableEntity, &f, err)
 	}
@@ -240,6 +247,61 @@ func (h *Handler) updateCategory(w http.ResponseWriter, r *http.Request, user do
 		return err
 	}
 	kit.Redirect(w, r, "/categories")
+	return nil
+}
+
+// decodeCategoryForm parses the posted category form of r, multipart for the image of a
+// custom icon, into v and its icon into icon, and returns the image chosen, nil when
+// none is.
+func (h *Handler) decodeCategoryForm(r *http.Request, v any, icon *iconForm) ([]byte, error) {
+	// parsed here, since FormValue drops the error of a body over h.app.MaxUpload
+	err := r.ParseMultipartForm(h.app.MaxUpload) //nolint:gosec // authed limits the body to h.app.MaxUpload
+	if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+		return nil, domain.NewError(errors.ErrInvalid, "the file is larger than %d MB", h.app.MaxUpload>>20)
+	}
+	if err != nil && !errors.Is(err, http.ErrNotMultipart) {
+		return nil, domain.NewError(errors.ErrInvalid, "invalid form")
+	}
+	if err := h.app.DecodeForm(r, v); err != nil {
+		return nil, err
+	}
+	if err := h.app.DecodeForm(r, icon); err != nil {
+		return nil, err
+	}
+	f, _, err := r.FormFile("icon_image")
+	if errors.Is(err, http.ErrMissingFile) || errors.Is(err, http.ErrNotMultipart) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("icon image: %w: %w", err, errors.ErrInvalid)
+	}
+	defer f.Close()
+	// one byte over the limit is enough for the service to reject it
+	b, err := io.ReadAll(io.LimitReader(f, domain.MaxIconImage+1))
+	if err != nil {
+		return nil, fmt.Errorf("read icon image: %w", err)
+	}
+	return b, nil
+}
+
+// iconImage serves the image of the custom icon of a category. Its URL changes with
+// the image, so browsers keep it for good.
+func (h *Handler) iconImage(w http.ResponseWriter, r *http.Request, user domain.User) error {
+	id, err := kit.PathID(r, "id")
+	if err != nil {
+		return err
+	}
+	img, err := h.app.Svc.Categories.IconImage(r.Context(), user.ID, id)
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", img.ContentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	if _, err := w.Write(img.Data); err != nil {
+		h.app.Log.DebugContext(r.Context(), "write response", slog.Any("error", err))
+	}
 	return nil
 }
 

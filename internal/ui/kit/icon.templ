@@ -1,0 +1,66 @@
+package kit
+
+import (
+	"fmt"
+
+	"github.com/ysomad/gigafin/internal/domain"
+	"github.com/ysomad/gigafin/internal/icons"
+	"github.com/ysomad/gigafin/web"
+)
+
+// Sprite is the URL of the Tabler sprite with its version, put before an icon name:
+// <use href={ kit.Sprite + "x" }>. web/js/icon-picker.js takes it from data-sprite.
+var Sprite = "/static/lib/tabler-sprite.svg?v=" + web.Version + "#tabler-"
+
+// BuiltinIcon is the built-in icon name, size pixels square, in color, the text color
+// when empty.
+templ BuiltinIcon(name, color string, size int) {
+	<svg
+		width={ size }
+		height={ size }
+		aria-hidden="true"
+		if color != "" {
+			style={ "color:" + color }
+		}
+	><use href={ Sprite + name }></use></svg>
+}
+
+// CategoryIcon is the icon of c, size pixels square, or a muted default icon when it
+// has none.
+templ CategoryIcon(c domain.Category, size int) {
+	switch c.Icon.Kind {
+		case domain.IconBuiltin:
+			@BuiltinIcon(c.Icon.Value, c.Icon.Color, size)
+		case domain.IconEmoji:
+			<span aria-hidden="true" style={ fmt.Sprintf("font-size:%dpx;line-height:1", size) }>{ c.Icon.Value }</span>
+		case domain.IconCustom:
+			<img
+				src={ fmt.Sprintf("/categories/%d/icon?v=%s", c.ID, c.Icon.Value) }
+				width={ size }
+				height={ size }
+				alt=""
+				style="object-fit:cover;border-radius:20%"
+			/>
+		default:
+			<span class="text-light">
+				@BuiltinIcon(icons.Default, "", size)
+			</span>
+	}
+}
+
+// OpIcon is the icon of the category of op, of cats, a muted icon for a transfer or an
+// adjustment.
+templ OpIcon(op domain.Operation, cats map[int64]domain.Category, size int) {
+	switch op.Type {
+		case domain.OpTransfer:
+			<span class="text-light">
+				@BuiltinIcon("arrows-right-left", "", size)
+			</span>
+		case domain.OpAdjustment:
+			<span class="text-light">
+				@BuiltinIcon("adjustments-horizontal", "", size)
+			</span>
+		default:
+			@CategoryIcon(cats[op.CategoryID], size)
+	}
+}

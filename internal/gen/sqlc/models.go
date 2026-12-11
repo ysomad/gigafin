@@ -74,6 +74,15 @@ type Category struct {
 	Name       string
 	ArchivedAt sql.NullInt64
 	CreatedAt  int64
+	IconKind   sql.NullString
+	Icon       sql.NullString
+	IconColor  sql.NullString
+}
+
+type CategoryIcon struct {
+	CategoryID  int64
+	ContentType string
+	Data        []byte
 }
 
 type ExchangeRate struct {

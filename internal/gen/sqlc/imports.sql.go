@@ -211,7 +211,7 @@ func (q *Queries) ListAccountMap(ctx context.Context, arg ListAccountMapParams) 
 }
 
 const listCategoryMap = `-- name: ListCategoryMap :many
-SELECT m.source_name, m.kind AS map_kind, c.id, c.user_id, c.parent_id, c.kind, c.name, c.archived_at, c.created_at
+SELECT m.source_name, m.kind AS map_kind, c.id, c.user_id, c.parent_id, c.kind, c.name, c.archived_at, c.created_at, c.icon_kind, c.icon, c.icon_color
 FROM import_category_map AS m
 JOIN categories AS c ON c.id = m.category_id
 WHERE m.user_id = ? AND m.source = ?
@@ -247,6 +247,9 @@ func (q *Queries) ListCategoryMap(ctx context.Context, arg ListCategoryMapParams
 			&i.Category.Name,
 			&i.Category.ArchivedAt,
 			&i.Category.CreatedAt,
+			&i.Category.IconKind,
+			&i.Category.Icon,
+			&i.Category.IconColor,
 		); err != nil {
 			return nil, err
 		}

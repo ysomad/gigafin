@@ -22,7 +22,7 @@ jobs:
             os=${t%/*} arch=${t#*/} ext=
             [ "$os" = windows ] && ext=.exe
             dir=dist/gigafin_${os}_${arch}
-            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags='-s -w' -o "$dir/gigafin$ext" .
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -ldflags='-s -w' -o "$dir/gigafin$ext" ./cmd/app
             tar -czf "$dir.tar.gz" -C "$dir" "gigafin$ext"
           done
       - run: gh release create "$GITHUB_REF_NAME" --generate-notes dist/*.tar.gz

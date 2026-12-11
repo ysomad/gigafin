@@ -90,15 +90,15 @@ func newFixture(t *testing.T) fixture {
 	f.usd, err = svc.Accounts.Create(ctx, uid, domain.AccountInput{Name: "Dollars", Currency: "USD"})
 	require.NoError(t, err)
 
-	food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food")
+	food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food", domain.IconInput{})
 	require.NoError(t, err)
-	f.groceries, err = svc.Categories.Create(ctx, uid, food.ID, "", "Groceries")
+	f.groceries, err = svc.Categories.Create(ctx, uid, food.ID, "", "Groceries", domain.IconInput{})
 	require.NoError(t, err)
-	f.cafe, err = svc.Categories.Create(ctx, uid, food.ID, "", "Cafe")
+	f.cafe, err = svc.Categories.Create(ctx, uid, food.ID, "", "Cafe", domain.IconInput{})
 	require.NoError(t, err)
-	work, err := svc.Categories.Create(ctx, uid, 0, domain.KindIncome, "Work")
+	work, err := svc.Categories.Create(ctx, uid, 0, domain.KindIncome, "Work", domain.IconInput{})
 	require.NoError(t, err)
-	f.salary, err = svc.Categories.Create(ctx, uid, work.ID, domain.KindExpense, "Salary")
+	f.salary, err = svc.Categories.Create(ctx, uid, work.ID, domain.KindExpense, "Salary", domain.IconInput{})
 	require.NoError(t, err)
 	return f
 }
@@ -116,11 +116,57 @@ func TestCategoryKindInheritedAndTwoLevels(t *testing.T) {
 	f := newFixture(t)
 
 	assert.Equal(t, domain.KindIncome, f.salary.Kind, "cat2 takes the parent kind")
-	_, err := f.svc.Categories.Create(t.Context(), f.userID, f.groceries.ID, "", "Too deep")
+	_, err := f.svc.Categories.Create(t.Context(), f.userID, f.groceries.ID, "", "Too deep", domain.IconInput{})
 	require.ErrorIs(t, err, errors.ErrInvalid)
 
-	_, err = f.svc.Categories.Create(t.Context(), f.userID, 0, domain.KindExpense, "Food")
+	_, err = f.svc.Categories.Create(t.Context(), f.userID, 0, domain.KindExpense, "Food", domain.IconInput{})
 	require.ErrorIs(t, err, errors.ErrExists)
+}
+
+func TestCategoryIcon(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00")
+	icon := func(id int64) domain.Icon {
+		t.Helper()
+		c, _, err := f.svc.Categories.Get(ctx, f.userID, id)
+		require.NoError(t, err)
+		return c.Icon
+	}
+
+	pets, err := f.svc.Categories.Create(ctx, f.userID, 0, domain.KindExpense, "Pets",
+		domain.IconInput{Kind: domain.IconBuiltin, Value: "paw", Color: "#22c55e"})
+	require.NoError(t, err)
+	assert.Equal(t, domain.Icon{Kind: domain.IconBuiltin, Value: "paw", Color: "#22c55e"}, icon(pets.ID))
+	assert.Zero(t, icon(f.cafe.ID), "a category has no icon unless set")
+
+	_, err = f.svc.Categories.SetIcon(ctx, f.userID, f.cafe.ID, domain.IconInput{Kind: domain.IconCustom, Image: png})
+	require.NoError(t, err)
+	custom := icon(f.cafe.ID)
+	assert.Equal(t, domain.IconCustom, custom.Kind)
+	img, err := f.svc.Categories.IconImage(ctx, f.userID, f.cafe.ID)
+	require.NoError(t, err)
+	assert.Equal(t, domain.IconImage{ContentType: "image/png", Data: png}, img)
+
+	// the edit form posts a custom icon without a file to keep it
+	require.NoError(t, f.svc.Categories.Update(ctx, f.userID, f.cafe.ID, "Coffee", 0,
+		domain.IconInput{Kind: domain.IconCustom}))
+	assert.Equal(t, custom, icon(f.cafe.ID))
+
+	_, err = f.svc.Categories.SetIcon(ctx, f.userID, f.cafe.ID, domain.IconInput{Kind: domain.IconEmoji, Value: "☕"})
+	require.NoError(t, err)
+	assert.Equal(t, domain.Icon{Kind: domain.IconEmoji, Value: "☕"}, icon(f.cafe.ID))
+	_, err = f.svc.Categories.IconImage(ctx, f.userID, f.cafe.ID)
+	require.ErrorIs(t, err, errors.ErrNotFound, "the image goes with the custom icon")
+
+	_, err = f.svc.Categories.SetIcon(ctx, f.userID, f.cafe.ID, domain.IconInput{Kind: domain.IconBuiltin, Value: "nope"})
+	require.ErrorIs(t, err, errors.ErrInvalid)
+	assert.Equal(t, domain.Icon{Kind: domain.IconEmoji, Value: "☕"}, icon(f.cafe.ID), "a failed icon changes nothing")
+
+	_, err = f.svc.Categories.SetIcon(ctx, f.userID+1, f.cafe.ID, domain.IconInput{})
+	require.ErrorIs(t, err, errors.ErrNotFound, "another user's category")
 }
 
 func TestSplitOperation(t *testing.T) {
@@ -650,7 +696,9 @@ func TestSearchOperations(t *testing.T) {
 	}
 
 	require.NoError(t, f.svc.Accounts.Update(ctx, f.userID, f.cash.ID, domain.AccountInput{Name: "Wallet"}))
-	require.NoError(t, f.svc.Categories.Update(ctx, f.userID, f.groceries.ID, "Market", f.groceries.ParentID))
+	require.NoError(t, f.svc.Categories.Update(
+		ctx, f.userID, f.groceries.ID, "Market", f.groceries.ParentID, domain.IconInput{},
+	))
 	assert.Equal(t, []int64{transfer.ID}, search("wallet"), "index follows account names")
 	assert.Empty(t, search("cash"))
 	assert.Equal(t, []int64{lavka.ID}, search("market"), "and category names")
@@ -719,9 +767,9 @@ func TestPlanCarry(t *testing.T) {
 	require.NoError(t, err)
 	uid := newUser(t, store)
 	ctx := t.Context()
-	food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food")
+	food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food", domain.IconInput{})
 	require.NoError(t, err)
-	cafe, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Cafe")
+	cafe, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Cafe", domain.IconInput{})
 	require.NoError(t, err)
 
 	amounts := func(m string) map[int64]string {
@@ -1023,9 +1071,9 @@ func TestUserIsolation(t *testing.T) {
 
 	acc, err := svc.Accounts.Create(ctx, alice, domain.AccountInput{Name: "Card", Currency: "RUB"})
 	require.NoError(t, err)
-	food, err := svc.Categories.Create(ctx, alice, 0, domain.KindExpense, "Food")
+	food, err := svc.Categories.Create(ctx, alice, 0, domain.KindExpense, "Food", domain.IconInput{})
 	require.NoError(t, err)
-	groceries, err := svc.Categories.Create(ctx, alice, food.ID, "", "Groceries")
+	groceries, err := svc.Categories.Create(ctx, alice, food.ID, "", "Groceries", domain.IconInput{})
 	require.NoError(t, err)
 	op, err := svc.Operations.Create(ctx, alice, domain.OperationInput{
 		Type: domain.OpExpense, AccountID: acc.ID, Date: day(t, "2026-10-01"),
@@ -1068,9 +1116,9 @@ func TestDeleteAllData(t *testing.T) {
 		require.NoError(t, err)
 		cash, err := svc.Accounts.Create(ctx, uid, domain.AccountInput{Name: "Cash", Currency: "RUB"})
 		require.NoError(t, err)
-		food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food")
+		food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food", domain.IconInput{})
 		require.NoError(t, err)
-		cafe, err := svc.Categories.Create(ctx, uid, food.ID, "", "Cafe")
+		cafe, err := svc.Categories.Create(ctx, uid, food.ID, "", "Cafe", domain.IconInput{})
 		require.NoError(t, err)
 		op, err := svc.Operations.Create(ctx, uid, domain.OperationInput{
 			Type: domain.OpExpense, AccountID: card.ID, Date: day(t, "2026-10-01"), CategoryID: food.ID, Amount: dec("3"),
@@ -1280,9 +1328,9 @@ func TestSumMatchesList(t *testing.T) {
 	require.NoError(t, err)
 	usd, err := svc.Accounts.Create(ctx, uid, domain.AccountInput{Name: "Dollars", Currency: "USD"})
 	require.NoError(t, err)
-	food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food")
+	food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food", domain.IconInput{})
 	require.NoError(t, err)
-	cafe, err := svc.Categories.Create(ctx, uid, food.ID, "", "Cafe")
+	cafe, err := svc.Categories.Create(ctx, uid, food.ID, "", "Cafe", domain.IconInput{})
 	require.NoError(t, err)
 
 	for _, in := range []domain.OperationInput{

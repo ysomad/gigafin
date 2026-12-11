@@ -1,6 +1,6 @@
 -- name: CreateCategory :one
-INSERT INTO categories (user_id, parent_id, kind, name, created_at)
-VALUES (?, ?, ?, ?, ?)
+INSERT INTO categories (user_id, parent_id, kind, name, icon_kind, icon, icon_color, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: GetCategory :one
@@ -20,6 +20,21 @@ SELECT * FROM categories WHERE user_id = ? ORDER BY kind, name;
 
 -- name: UpdateCategory :execrows
 UPDATE categories SET name = ?, parent_id = ? WHERE id = ? AND user_id = ?;
+
+-- name: SetCategoryIcon :execrows
+UPDATE categories SET icon_kind = ?, icon = ?, icon_color = ? WHERE id = ? AND user_id = ?;
+
+-- name: SetCategoryIconImage :exec
+INSERT INTO category_icons (category_id, content_type, data) VALUES (?, ?, ?)
+ON CONFLICT (category_id) DO UPDATE SET content_type = excluded.content_type, data = excluded.data;
+
+-- name: DeleteCategoryIconImage :exec
+DELETE FROM category_icons WHERE category_id = ?;
+
+-- name: GetCategoryIconImage :one
+SELECT ci.content_type, ci.data FROM category_icons ci
+JOIN categories c ON c.id = ci.category_id
+WHERE c.id = ? AND c.user_id = ?;
 
 -- name: SetCategoryArchived :execrows
 UPDATE categories SET archived_at = ? WHERE id = ? AND user_id = ?;

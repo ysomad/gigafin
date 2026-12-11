@@ -16,6 +16,7 @@ import (
 	"github.com/ysomad/gigafin/internal/domain"
 	"github.com/ysomad/gigafin/internal/errors"
 	"github.com/ysomad/gigafin/internal/gen/ogen"
+	"github.com/ysomad/gigafin/internal/icons"
 	"github.com/ysomad/gigafin/internal/logger"
 	"github.com/ysomad/gigafin/internal/money"
 	"github.com/ysomad/gigafin/internal/pagination"
@@ -37,17 +38,18 @@ var (
 // _readOps need only the read scope; every other operation needs write, so a new
 // endpoint is not writable with a read key by accident.
 var _readOps = map[ogen.OperationName]bool{
-	ogen.ListAccountsOperation:     true,
-	ogen.GetAccountOperation:       true,
-	ogen.ListCategoriesOperation:   true,
-	ogen.ListOperationsOperation:   true,
-	ogen.GetOperationOperation:     true,
-	ogen.ListPlansOperation:        true,
-	ogen.ListRulesOperation:        true,
-	ogen.GetRuleOperation:          true,
-	ogen.GetRuleSettingsOperation:  true,
-	ogen.ListImportsOperation:      true,
-	ogen.ListBankAccountsOperation: true,
+	ogen.ListAccountsOperation:        true,
+	ogen.GetAccountOperation:          true,
+	ogen.ListCategoriesOperation:      true,
+	ogen.SearchCategoryIconsOperation: true,
+	ogen.ListOperationsOperation:      true,
+	ogen.GetOperationOperation:        true,
+	ogen.ListPlansOperation:           true,
+	ogen.ListRulesOperation:           true,
+	ogen.GetRuleOperation:             true,
+	ogen.GetRuleSettingsOperation:     true,
+	ogen.ListImportsOperation:         true,
+	ogen.ListBankAccountsOperation:    true,
 	// reads the bank and stores its refreshed session, but imports nothing
 	ogen.InspectBankOperation: true,
 }
@@ -289,7 +291,37 @@ func (h *Handler) CreateCategory(ctx context.Context, req *ogen.CategoryCreate) 
 	if !ok {
 		return nil, errors.ErrUnauthorized
 	}
-	c, err := h.svc.Categories.Create(ctx, key.UserID, req.ParentID.Or(0), domain.Kind(req.Kind.Or("")), req.Name)
+	var icon domain.IconInput
+	if in, ok := req.Icon.Get(); ok {
+		icon = toIconInput(in)
+	}
+	c, err := h.svc.Categories.Create(
+		ctx, key.UserID, req.ParentID.Or(0), domain.Kind(req.Kind.Or("")), req.Name, icon,
+	)
+	if err != nil {
+		return nil, err
+	}
+	out := toCategory(c)
+	return &out, nil
+}
+
+// SearchCategoryIcons implements ogen.Handler.
+func (h *Handler) SearchCategoryIcons(
+	_ context.Context, params ogen.SearchCategoryIconsParams,
+) (*ogen.CategoryIconList, error) {
+	return &ogen.CategoryIconList{Items: icons.Search(params.Q.Or(""), params.Limit.Or(30))}, nil
+}
+
+// SetCategoryIcon implements ogen.Handler.
+func (h *Handler) SetCategoryIcon(
+	ctx context.Context, req *ogen.CategoryIconInput, params ogen.SetCategoryIconParams,
+) (*ogen.Category, error) {
+	// every operation requires a key, so a missing one is a wiring bug; fail closed
+	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
+	if !ok {
+		return nil, errors.ErrUnauthorized
+	}
+	c, err := h.svc.Categories.SetIcon(ctx, key.UserID, params.ID, toIconInput(*req))
 	if err != nil {
 		return nil, err
 	}
@@ -795,9 +827,25 @@ func toCategory(c domain.Category) ogen.Category {
 	if !c.IsParent() {
 		out.ParentID = ogen.NewOptInt64(c.ParentID)
 	}
+	if c.Icon.Kind != "" {
+		icon := ogen.CategoryIcon{Kind: ogen.CategoryIconKind(c.Icon.Kind), Value: c.Icon.Value}
+		if c.Icon.Color != "" {
+			icon.Color = ogen.NewOptString(c.Icon.Color)
+		}
+		out.Icon = ogen.NewOptCategoryIcon(icon)
+	}
 	out.Children = make([]ogen.Category, len(c.Children))
 	for i, child := range c.Children {
 		out.Children[i] = toCategory(child)
+	}
+	return out
+}
+
+// toIconInput is in as the service takes it: kind none removes the icon.
+func toIconInput(in ogen.CategoryIconInput) domain.IconInput {
+	out := domain.IconInput{Value: in.Value.Or(""), Color: in.Color.Or(""), Image: in.Image}
+	if in.Kind != ogen.CategoryIconInputKindNone {
+		out.Kind = domain.IconKind(in.Kind)
 	}
 	return out
 }

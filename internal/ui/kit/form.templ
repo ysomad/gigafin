@@ -100,6 +100,8 @@ type SelectOption struct {
 	Child bool
 	// Empty is picked when the input of Select is emptied, such as "All".
 	Empty bool
+	// Icon is shown before the text in the list, if set.
+	Icon templ.Component
 }
 
 // CategoryOptions returns the categories of tree as options, each cat2 under its cat1
@@ -120,6 +122,7 @@ func CategoryOptions(ctx context.Context, tree []domain.Category, selected []int
 				Value: strconv.FormatInt(parent.ID, 10),
 				Label: parent.Name,
 				Group: group,
+				Icon:  CategoryIcon(parent, 16),
 			})
 		}
 		for _, c := range parent.Children {
@@ -128,6 +131,7 @@ func CategoryOptions(ctx context.Context, tree []domain.Category, selected []int
 					Value: strconv.FormatInt(c.ID, 10),
 					Label: domain.FullName(parent.Name, c.Name),
 					Group: group,
+					Icon:  CategoryIcon(c, 16),
 				}
 				if shown {
 					o.Text, o.Child = c.Name, true
@@ -173,7 +177,16 @@ templ Select(name string, options []SelectOption, selected string, attrs templ.A
 					data-label={ o.Label }
 					data-child?={ o.Child }
 					data-empty?={ o.Empty }
-				>{ cmp.Or(o.Text, o.Label) }</li>
+				>
+					if o.Icon != nil {
+						<span class="hstack gap-1">
+							@o.Icon
+							{ cmp.Or(o.Text, o.Label) }
+						</span>
+					} else {
+						{ cmp.Or(o.Text, o.Label) }
+					}
+				</li>
 			}
 		</ul>
 	</div>
@@ -213,7 +226,11 @@ templ MultiSelect(name string, options []SelectOption, selected []string, placeh
 					data-label={ o.Label }
 					data-child?={ o.Child }
 				>
-					<input type="checkbox" name={ name } value={ o.Value } checked?={ slices.Contains(selected, o.Value) } tabindex="-1"/> { cmp.Or(o.Text, o.Label) }
+					<input type="checkbox" name={ name } value={ o.Value } checked?={ slices.Contains(selected, o.Value) } tabindex="-1"/>
+					if o.Icon != nil {
+						@o.Icon
+					}
+					{ cmp.Or(o.Text, o.Label) }
 				</li>
 			}
 		</ul>

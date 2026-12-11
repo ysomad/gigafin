@@ -26,6 +26,7 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 	"github.com/ysomad/gigafin/internal/totp"
 	"github.com/ysomad/gigafin/internal/ui"
+	"github.com/ysomad/gigafin/web"
 )
 
 type browser struct {
@@ -120,6 +121,25 @@ func (b browser) login() {
 	b.t.Helper()
 	status, body := b.post("/login", url.Values{"login": {"alice"}, "password": {"password1234"}})
 	require.Equal(b.t, http.StatusOK, status, body)
+}
+
+func TestStaticCache(t *testing.T) {
+	t.Parallel()
+	b, _, _ := newBrowser(t)
+
+	// without a cache TTL, as in development, only a versioned URL is kept
+	for path, want := range map[string]string{
+		"/static/lib/oat.min.js?v=" + web.Version: "public, max-age=31536000, immutable",
+		"/static/lib/oat.min.js":                  "no-store",
+	} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, b.srv.URL+path, nil)
+		require.NoError(t, err)
+		resp, err := b.client.Do(req)
+		require.NoError(t, err)
+		require.NoError(t, resp.Body.Close())
+		assert.Equal(t, http.StatusOK, resp.StatusCode, path)
+		assert.Equal(t, want, resp.Header.Get("Cache-Control"), path)
+	}
 }
 
 func TestLoginRequired(t *testing.T) {
@@ -999,9 +1019,9 @@ func TestRulesFlow(t *testing.T) {
 
 	acc, err := f.Accounts.Create(ctx, userID, domain.AccountInput{Name: "Card", Currency: "RUB"})
 	require.NoError(t, err)
-	cafe, err := f.Categories.Create(ctx, userID, 0, domain.KindExpense, "Cafe")
+	cafe, err := f.Categories.Create(ctx, userID, 0, domain.KindExpense, "Cafe", domain.IconInput{})
 	require.NoError(t, err)
-	food, err := f.Categories.Create(ctx, userID, 0, domain.KindExpense, "Food")
+	food, err := f.Categories.Create(ctx, userID, 0, domain.KindExpense, "Food", domain.IconInput{})
 	require.NoError(t, err)
 	cafeID, accID := strconv.FormatInt(cafe.ID, 10), strconv.FormatInt(acc.ID, 10)
 	op, err := f.Operations.Create(ctx, userID, domain.OperationInput{
@@ -1025,7 +1045,7 @@ func TestRulesFlow(t *testing.T) {
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `name="cond_value"`)
 	assert.Contains(t, body, `value="one_of" selected`)
-	assert.Contains(t, body, ">Cafe<")
+	assert.Contains(t, body, `data-label="Cafe"`)
 	status, body = b.get("/rules/action?act_type=set_payee")
 	require.Equal(t, http.StatusOK, status, body)
 	assert.Contains(t, body, `value="set_payee" selected`)
@@ -1103,7 +1123,7 @@ func TestEditSwitchesType(t *testing.T) {
 	require.NoError(t, err)
 	_, err = f.Accounts.Create(ctx, userID, domain.AccountInput{Name: "Debts", Currency: "RUB"})
 	require.NoError(t, err)
-	gifts, err := f.Categories.Create(ctx, userID, 0, domain.KindIncome, "Gifts")
+	gifts, err := f.Categories.Create(ctx, userID, 0, domain.KindIncome, "Gifts", domain.IconInput{})
 	require.NoError(t, err)
 	op, err := f.Operations.Create(ctx, userID, domain.OperationInput{
 		Type: domain.OpIncome, AccountID: card.ID, CategoryID: gifts.ID, Amount: money.MustParse("2000"),
@@ -1148,4 +1168,61 @@ func TestEditSwitchesType(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, domain.OpExpense, saved.Type)
 	assert.Zero(t, saved.CategoryID)
+}
+
+func TestCategoryIcon(t *testing.T) {
+	t.Parallel()
+
+	b, svc, userID := newBrowser(t)
+	b.login()
+	ctx := t.Context()
+
+	// a form without a file is not multipart
+	status, body := b.post("/categories", url.Values{
+		"kind": {"expense"}, "name": {"Pets"}, "icon_kind": {"builtin"}, "icon_value": {"paw"}, "icon_color": {"#22c55e"},
+	})
+	require.Equal(t, http.StatusOK, status, body)
+
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00")
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	for k, v := range map[string]string{"kind": "expense", "name": "Cafe", "icon_kind": "custom"} {
+		require.NoError(t, mw.WriteField(k, v))
+	}
+	fw, err := mw.CreateFormFile("icon_image", "cafe.png")
+	require.NoError(t, err)
+	_, err = fw.Write(png)
+	require.NoError(t, err)
+	require.NoError(t, mw.Close())
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, b.srv.URL+"/categories", &buf)
+	require.NoError(t, err)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	status, body = b.do(req)
+	require.Equal(t, http.StatusOK, status, body)
+
+	cats, err := svc.Categories.Tree(ctx, userID)
+	require.NoError(t, err)
+	icons := map[string]domain.Category{}
+	for _, c := range cats {
+		icons[c.Name] = c
+	}
+	assert.Equal(t, domain.Icon{Kind: domain.IconBuiltin, Value: "paw", Color: "#22c55e"}, icons["Pets"].Icon)
+	require.Equal(t, domain.IconCustom, icons["Cafe"].Icon.Kind)
+
+	req, err = http.NewRequestWithContext(ctx, http.MethodGet,
+		b.srv.URL+"/categories/"+strconv.FormatInt(icons["Cafe"].ID, 10)+"/icon?v="+icons["Cafe"].Icon.Value, nil)
+	require.NoError(t, err)
+	resp, err := b.client.Do(req)
+	require.NoError(t, err)
+	defer resp.Body.Close()
+	got, err := io.ReadAll(resp.Body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Equal(t, png, got)
+	assert.Equal(t, "image/png", resp.Header.Get("Content-Type"))
+	assert.Equal(t, "nosniff", resp.Header.Get("X-Content-Type-Options"))
+	assert.Contains(t, resp.Header.Get("Content-Security-Policy"), "sandbox")
+
+	status, _ = b.get("/categories/" + strconv.FormatInt(icons["Pets"].ID, 10) + "/icon")
+	assert.Equal(t, http.StatusNotFound, status, "no image for a built-in icon")
 }

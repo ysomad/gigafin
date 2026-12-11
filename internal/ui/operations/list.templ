@@ -21,7 +21,7 @@ templ listPage(v kit.Page, d opList) {
 				// a new operation is entered in the dialog of the layout, as one of the list is edited
 				@kit.NewButton("/operations/new", kit.T(ctx, "Operation"), templ.Attributes{"hx-get": "/operations/new", "hx-target": "#op-dialog", "hx-swap": "innerHTML"})
 				<ot-dropdown>
-					<button type="button" class="outline" popovertarget="op-actions" aria-label={ kit.T(ctx, "More actions") }><svg width="16" height="16" aria-hidden="true"><use href="/static/img/icons.svg#ellipsis"></use></svg></button>
+					<button type="button" class="outline" popovertarget="op-actions" aria-label={ kit.T(ctx, "More actions") }><svg width="16" height="16" aria-hidden="true"><use href={ kit.Sprite + "dots" }></use></svg></button>
 					<menu popover id="op-actions">
 						if d.BankSync {
 							<button type="submit" form="op-sync" id="op-sync-button" role="menuitem" class="ghost">
@@ -49,7 +49,7 @@ templ listPage(v kit.Page, d opList) {
 								popovertarget="op-sort"
 								class="outline"
 								aria-label={ kit.T(ctx, "Sort") }
-							><svg width="16" height="16" aria-hidden="true"><use href="/static/img/icons.svg#arrow-down-up"></use></svg></button>
+							><svg width="16" height="16" aria-hidden="true"><use href={ kit.Sprite + "arrows-down-up" }></use></svg></button>
 						</li>
 						<li>
 							@kit.FilterButton(d.FilterCount)
@@ -148,7 +148,7 @@ templ listResults(d opList) {
 	}
 	if len(d.Days) > 0 {
 		<ul class="unstyled vstack gap-1">
-			@kit.OpRows(d.Days, d.CatNames, d.AccByID, d.MoreURL)
+			@kit.OpRows(d.Days, d.Cats, d.AccByID, d.MoreURL)
 		</ul>
 	} else if d.Filtered {
 		<p class="text-light">{ kit.T(ctx, "Nothing found.") }</p>

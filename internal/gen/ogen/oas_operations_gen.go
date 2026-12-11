@@ -28,6 +28,8 @@ const (
 	ListPlansOperation            OperationName = "ListPlans"
 	ListRulesOperation            OperationName = "ListRules"
 	RunRulesOperation             OperationName = "RunRules"
+	SearchCategoryIconsOperation  OperationName = "SearchCategoryIcons"
+	SetCategoryIconOperation      OperationName = "SetCategoryIcon"
 	SetPlanOperation              OperationName = "SetPlan"
 	SetRuleSettingsOperation      OperationName = "SetRuleSettings"
 	SplitOperationOperation       OperationName = "SplitOperation"

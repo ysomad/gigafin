@@ -174,7 +174,7 @@ func ErrText(d i18n.Dicts, lang string, err error) string {
 
 // OpCategory is the first line of op in a list: its category, or its kind for a
 // transfer or a balance adjustment.
-func OpCategory(ctx context.Context, op domain.Operation, names map[int64]string) string {
+func OpCategory(ctx context.Context, op domain.Operation, cats map[int64]domain.Category) string {
 	switch {
 	case op.Type == domain.OpTransfer:
 		return T(ctx, "Transfer")
@@ -183,7 +183,7 @@ func OpCategory(ctx context.Context, op domain.Operation, names map[int64]string
 	case op.CategoryID == 0:
 		return T(ctx, "No category")
 	default:
-		return names[op.CategoryID]
+		return cats[op.CategoryID].Name
 	}
 }
 

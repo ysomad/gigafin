@@ -34,9 +34,9 @@ func (q *Queries) CountCategoryOperations(ctx context.Context, categoryID sql.Nu
 }
 
 const createCategory = `-- name: CreateCategory :one
-INSERT INTO categories (user_id, parent_id, kind, name, created_at)
-VALUES (?, ?, ?, ?, ?)
-RETURNING id, user_id, parent_id, kind, name, archived_at, created_at
+INSERT INTO categories (user_id, parent_id, kind, name, icon_kind, icon, icon_color, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, user_id, parent_id, kind, name, archived_at, created_at, icon_kind, icon, icon_color
 `
 
 type CreateCategoryParams struct {
@@ -44,6 +44,9 @@ type CreateCategoryParams struct {
 	ParentID  sql.NullInt64
 	Kind      string
 	Name      string
+	IconKind  sql.NullString
+	Icon      sql.NullString
+	IconColor sql.NullString
 	CreatedAt int64
 }
 
@@ -53,6 +56,9 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		arg.ParentID,
 		arg.Kind,
 		arg.Name,
+		arg.IconKind,
+		arg.Icon,
+		arg.IconColor,
 		arg.CreatedAt,
 	)
 	var i Category
@@ -64,6 +70,9 @@ func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) 
 		&i.Name,
 		&i.ArchivedAt,
 		&i.CreatedAt,
+		&i.IconKind,
+		&i.Icon,
+		&i.IconColor,
 	)
 	return i, err
 }
@@ -85,6 +94,15 @@ func (q *Queries) DeleteCategory(ctx context.Context, arg DeleteCategoryParams) 
 	return result.RowsAffected()
 }
 
+const deleteCategoryIconImage = `-- name: DeleteCategoryIconImage :exec
+DELETE FROM category_icons WHERE category_id = ?
+`
+
+func (q *Queries) DeleteCategoryIconImage(ctx context.Context, categoryID int64) error {
+	_, err := q.db.ExecContext(ctx, deleteCategoryIconImage, categoryID)
+	return err
+}
+
 const deleteUserCategories = `-- name: DeleteUserCategories :exec
 DELETE FROM categories WHERE user_id = ?
 `
@@ -104,7 +122,7 @@ func (q *Queries) DeleteUserSubcategories(ctx context.Context, userID int64) err
 }
 
 const getCategory = `-- name: GetCategory :one
-SELECT id, user_id, parent_id, kind, name, archived_at, created_at FROM categories WHERE id = ? AND user_id = ?
+SELECT id, user_id, parent_id, kind, name, archived_at, created_at, icon_kind, icon, icon_color FROM categories WHERE id = ? AND user_id = ?
 `
 
 type GetCategoryParams struct {
@@ -123,12 +141,38 @@ func (q *Queries) GetCategory(ctx context.Context, arg GetCategoryParams) (Categ
 		&i.Name,
 		&i.ArchivedAt,
 		&i.CreatedAt,
+		&i.IconKind,
+		&i.Icon,
+		&i.IconColor,
 	)
 	return i, err
 }
 
+const getCategoryIconImage = `-- name: GetCategoryIconImage :one
+SELECT ci.content_type, ci.data FROM category_icons ci
+JOIN categories c ON c.id = ci.category_id
+WHERE c.id = ? AND c.user_id = ?
+`
+
+type GetCategoryIconImageParams struct {
+	ID     int64
+	UserID int64
+}
+
+type GetCategoryIconImageRow struct {
+	ContentType string
+	Data        []byte
+}
+
+func (q *Queries) GetCategoryIconImage(ctx context.Context, arg GetCategoryIconImageParams) (GetCategoryIconImageRow, error) {
+	row := q.db.QueryRowContext(ctx, getCategoryIconImage, arg.ID, arg.UserID)
+	var i GetCategoryIconImageRow
+	err := row.Scan(&i.ContentType, &i.Data)
+	return i, err
+}
+
 const getChildCategoryByName = `-- name: GetChildCategoryByName :one
-SELECT id, user_id, parent_id, kind, name, archived_at, created_at FROM categories WHERE parent_id = ? AND name = ?
+SELECT id, user_id, parent_id, kind, name, archived_at, created_at, icon_kind, icon, icon_color FROM categories WHERE parent_id = ? AND name = ?
 `
 
 type GetChildCategoryByNameParams struct {
@@ -147,12 +191,15 @@ func (q *Queries) GetChildCategoryByName(ctx context.Context, arg GetChildCatego
 		&i.Name,
 		&i.ArchivedAt,
 		&i.CreatedAt,
+		&i.IconKind,
+		&i.Icon,
+		&i.IconColor,
 	)
 	return i, err
 }
 
 const getRootCategoryByName = `-- name: GetRootCategoryByName :one
-SELECT id, user_id, parent_id, kind, name, archived_at, created_at FROM categories WHERE user_id = ? AND kind = ? AND name = ? AND parent_id IS NULL
+SELECT id, user_id, parent_id, kind, name, archived_at, created_at, icon_kind, icon, icon_color FROM categories WHERE user_id = ? AND kind = ? AND name = ? AND parent_id IS NULL
 `
 
 type GetRootCategoryByNameParams struct {
@@ -172,12 +219,15 @@ func (q *Queries) GetRootCategoryByName(ctx context.Context, arg GetRootCategory
 		&i.Name,
 		&i.ArchivedAt,
 		&i.CreatedAt,
+		&i.IconKind,
+		&i.Icon,
+		&i.IconColor,
 	)
 	return i, err
 }
 
 const listCategories = `-- name: ListCategories :many
-SELECT id, user_id, parent_id, kind, name, archived_at, created_at FROM categories WHERE user_id = ? ORDER BY kind, name
+SELECT id, user_id, parent_id, kind, name, archived_at, created_at, icon_kind, icon, icon_color FROM categories WHERE user_id = ? ORDER BY kind, name
 `
 
 func (q *Queries) ListCategories(ctx context.Context, userID int64) ([]Category, error) {
@@ -197,6 +247,9 @@ func (q *Queries) ListCategories(ctx context.Context, userID int64) ([]Category,
 			&i.Name,
 			&i.ArchivedAt,
 			&i.CreatedAt,
+			&i.IconKind,
+			&i.Icon,
+			&i.IconColor,
 		); err != nil {
 			return nil, err
 		}
@@ -212,7 +265,7 @@ func (q *Queries) ListCategories(ctx context.Context, userID int64) ([]Category,
 }
 
 const listCategoriesByID = `-- name: ListCategoriesByID :many
-SELECT id, user_id, parent_id, kind, name, archived_at, created_at FROM categories WHERE user_id = ?1 AND id IN (/*SLICE:ids*/?)
+SELECT id, user_id, parent_id, kind, name, archived_at, created_at, icon_kind, icon, icon_color FROM categories WHERE user_id = ?1 AND id IN (/*SLICE:ids*/?)
 `
 
 type ListCategoriesByIDParams struct {
@@ -248,6 +301,9 @@ func (q *Queries) ListCategoriesByID(ctx context.Context, arg ListCategoriesByID
 			&i.Name,
 			&i.ArchivedAt,
 			&i.CreatedAt,
+			&i.IconKind,
+			&i.Icon,
+			&i.IconColor,
 		); err != nil {
 			return nil, err
 		}
@@ -278,6 +334,48 @@ func (q *Queries) SetCategoryArchived(ctx context.Context, arg SetCategoryArchiv
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setCategoryIcon = `-- name: SetCategoryIcon :execrows
+UPDATE categories SET icon_kind = ?, icon = ?, icon_color = ? WHERE id = ? AND user_id = ?
+`
+
+type SetCategoryIconParams struct {
+	IconKind  sql.NullString
+	Icon      sql.NullString
+	IconColor sql.NullString
+	ID        int64
+	UserID    int64
+}
+
+func (q *Queries) SetCategoryIcon(ctx context.Context, arg SetCategoryIconParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setCategoryIcon,
+		arg.IconKind,
+		arg.Icon,
+		arg.IconColor,
+		arg.ID,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setCategoryIconImage = `-- name: SetCategoryIconImage :exec
+INSERT INTO category_icons (category_id, content_type, data) VALUES (?, ?, ?)
+ON CONFLICT (category_id) DO UPDATE SET content_type = excluded.content_type, data = excluded.data
+`
+
+type SetCategoryIconImageParams struct {
+	CategoryID  int64
+	ContentType string
+	Data        []byte
+}
+
+func (q *Queries) SetCategoryIconImage(ctx context.Context, arg SetCategoryIconImageParams) error {
+	_, err := q.db.ExecContext(ctx, setCategoryIconImage, arg.CategoryID, arg.ContentType, arg.Data)
+	return err
 }
 
 const updateCategory = `-- name: UpdateCategory :execrows

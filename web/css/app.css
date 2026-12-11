@@ -457,6 +457,30 @@ menu[popover] > small {
   }
 }
 
+/* The icon of an operation's category leads its row in a round badge, as in banking
+   apps; the text beside it wraps rather than pushing the amount away. */
+.op-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: var(--space-10);
+  height: var(--space-10);
+  border-radius: var(--radius-full);
+  background-color: var(--muted);
+  /* the icon, or the span muting it, as high as itself, not a line of text, so it is
+     centered */
+  > * {
+    display: grid;
+  }
+  & + div {
+    min-width: 0;
+  }
+}
+
+.card.compact > a.flex {
+  min-width: 0;
+}
+
 /* The link of a list row, to an account or operation, covers the whole row. */
 li.card.compact {
   position: relative;

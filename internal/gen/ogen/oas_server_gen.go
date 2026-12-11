@@ -149,6 +149,19 @@ type Handler interface {
 	//
 	// POST /rules/run
 	RunRules(ctx context.Context, req *OperationFilter) (*RulesRunResult, error)
+	// SearchCategoryIcons implements searchCategoryIcons operation.
+	//
+	// Names of built-in icons (Tabler outline icons, https://tabler.io/icons) matching every word of q by
+	// name, tag or group, the best first. Without q returns icons of common expenses and income.
+	//
+	// GET /categories/icons
+	SearchCategoryIcons(ctx context.Context, params SearchCategoryIconsParams) (*CategoryIconList, error)
+	// SetCategoryIcon implements setCategoryIcon operation.
+	//
+	// Set the icon of a category.
+	//
+	// PUT /categories/{id}/icon
+	SetCategoryIcon(ctx context.Context, req *CategoryIconInput, params SetCategoryIconParams) (*Category, error)
 	// SetPlan implements setPlan operation.
 	//
 	// The latest repeating plan before a month is copied into it when the month starts. Amount must be

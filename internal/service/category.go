@@ -44,14 +44,17 @@ func (s *Categories) Get(ctx context.Context, userID, id int64) (domain.Category
 }
 
 // Create creates a cat1 (parentID == 0, kind required) or a cat2 under parentID,
-// which takes the parent kind.
+// which takes the parent kind, with icon.
 func (s *Categories) Create(
-	ctx context.Context, userID, parentID int64, kind domain.Kind, name string,
+	ctx context.Context, userID, parentID int64, kind domain.Kind, name string, icon domain.IconInput,
 ) (domain.Category, error) {
 	var c domain.Category
 	err := s.store.InTx(ctx, func(r repository.Repos) error {
 		var err error
-		c, err = createCategory(ctx, r, userID, parentID, kind, name, s.clock.Now())
+		if c, err = createCategory(ctx, r, userID, parentID, kind, name, s.clock.Now()); err != nil {
+			return err
+		}
+		c.Icon, err = setIcon(ctx, r, userID, c, icon)
 		return err
 	})
 	if err != nil {
@@ -61,9 +64,11 @@ func (s *Categories) Create(
 	return c, nil
 }
 
-// Update renames a category and, for a cat2, moves it under another cat1 of the same
-// kind (parentID == 0 keeps the current parent).
-func (s *Categories) Update(ctx context.Context, userID, id int64, name string, parentID int64) error {
+// Update renames a category, sets its icon and, for a cat2, moves it under another cat1
+// of the same kind (parentID == 0 keeps the current parent).
+func (s *Categories) Update(
+	ctx context.Context, userID, id int64, name string, parentID int64, icon domain.IconInput,
+) error {
 	err := s.store.InTx(ctx, func(r repository.Repos) error {
 		c, err := r.Categories.Get(ctx, userID, id)
 		if err != nil {
@@ -80,13 +85,42 @@ func (s *Categories) Update(ctx context.Context, userID, id int64, name string, 
 		if c, err = c.Edit(name, parent); err != nil {
 			return err
 		}
-		return r.Categories.Update(ctx, userID, c)
+		if err := r.Categories.Update(ctx, userID, c); err != nil {
+			return err
+		}
+		_, err = setIcon(ctx, r, userID, c, icon)
+		return err
 	})
 	if err != nil {
 		return err
 	}
 	s.log.DebugContext(ctx, "category updated", slog.Int64("user_id", userID), slog.Int64("category_id", id))
 	return nil
+}
+
+// SetIcon sets the icon of category id and returns the category with it.
+func (s *Categories) SetIcon(
+	ctx context.Context, userID, id int64, icon domain.IconInput,
+) (domain.Category, error) {
+	var c domain.Category
+	err := s.store.InTx(ctx, func(r repository.Repos) error {
+		var err error
+		if c, err = r.Categories.Get(ctx, userID, id); err != nil {
+			return err
+		}
+		c.Icon, err = setIcon(ctx, r, userID, c, icon)
+		return err
+	})
+	if err != nil {
+		return domain.Category{}, err
+	}
+	s.log.DebugContext(ctx, "category icon set", slog.Int64("user_id", userID), slog.Int64("category_id", id))
+	return c, nil
+}
+
+// IconImage returns the image of the custom icon of category id.
+func (s *Categories) IconImage(ctx context.Context, userID, id int64) (domain.IconImage, error) {
+	return s.store.Read().Categories.IconImage(ctx, userID, id)
 }
 
 // Archive hides or shows a category in pickers.
@@ -156,6 +190,27 @@ func createCategory(
 		return domain.Category{}, err
 	}
 	return r.Categories.Create(ctx, userID, c, now)
+}
+
+// setIcon replaces the icon of c with in, storing the image of a new custom one and
+// deleting the image of one replaced by another kind, and returns the icon set.
+func setIcon(
+	ctx context.Context, r repository.Repos, userID int64, c domain.Category, in domain.IconInput,
+) (domain.Icon, error) {
+	icon, img, err := domain.NewIcon(in, c.Icon)
+	if err != nil {
+		return domain.Icon{}, err
+	}
+	if err := r.Categories.SetIcon(ctx, userID, c.ID, icon); err != nil {
+		return domain.Icon{}, err
+	}
+	switch {
+	case img != nil:
+		err = r.Categories.SetIconImage(ctx, c.ID, *img)
+	case icon.Kind != domain.IconCustom:
+		err = r.Categories.DeleteIconImage(ctx, c.ID)
+	}
+	return icon, err
 }
 
 // ensureCategory returns the category "cat1 / cat2" of kind, or just cat1 when cat2

@@ -12,6 +12,7 @@ import (
 )
 
 var regexMap = map[string]ogenregex.Regexp{
+	"^#[0-9a-fA-F]{6}$":  ogenregex.MustCompile("^#[0-9a-fA-F]{6}$"),
 	"^-?\\d+(\\.\\d+)?$": ogenregex.MustCompile("^-?\\d+(\\.\\d+)?$"),
 	"^[A-Z]{3}$":         ogenregex.MustCompile("^[A-Z]{3}$"),
 	"^\\d{2}:\\d{2}$":    ogenregex.MustCompile("^\\d{2}:\\d{2}$"),

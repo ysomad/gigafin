@@ -165,11 +165,11 @@ templ accountPage(v kit.Page, d accountData) {
 		</article>
 		<div class="hstack justify-between">
 			<h2>{ kit.T(ctx, "Operations") }</h2>
-			<a class="button outline" href={ fmt.Sprintf("/operations?account=%d", a.ID) } aria-label={ kit.T(ctx, "Filter") }><svg width="16" height="16" aria-hidden="true"><use href="/static/img/icons.svg#funnel"></use></svg></a>
+			<a class="button outline" href={ fmt.Sprintf("/operations?account=%d", a.ID) } aria-label={ kit.T(ctx, "Filter") }><svg width="16" height="16" aria-hidden="true"><use href={ kit.Sprite + "filter" }></use></svg></a>
 		</div>
 		if len(d.Days) > 0 {
 			<ul class="unstyled vstack gap-1">
-				@kit.OpRows(d.Days, d.CatNames, d.AccByID, d.MoreURL)
+				@kit.OpRows(d.Days, d.Cats, d.AccByID, d.MoreURL)
 			</ul>
 		} else {
 			@kit.NoOperations()

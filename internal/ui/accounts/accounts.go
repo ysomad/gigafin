@@ -203,7 +203,7 @@ func (h *Handler) renderAccount(
 	if err != nil {
 		return err
 	}
-	d.Days, d.CatNames, d.AccByID = kit.GroupByDay(ops), domain.CategoryShortNames(tree), domain.AccountsByID(accounts)
+	d.Days, d.Cats, d.AccByID = kit.GroupByDay(ops), domain.CategoriesByID(tree), domain.AccountsByID(accounts)
 	d.Categories = tree
 	if err := h.app.WholeLastDay(ctx, user.ID, f, d.Days, next); err != nil {
 		return err

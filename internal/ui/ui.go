@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-playground/form/v4"
@@ -84,9 +85,15 @@ func (u *UI) Register(mux *http.ServeMux) error {
 	fileServer := http.StripPrefix("/static/", http.FileServerFS(static))
 
 	mux.Handle("GET /static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u.staticCacheTTL > 0 {
+		// a URL with ?v=web.Version names the content, a new version a new URL, so it is
+		// kept for good even in development: without, each new <use> of the sprite, as
+		// the icon picker draws a pick, would load all of it again
+		switch {
+		case r.URL.Query().Has("v"):
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		case u.staticCacheTTL > 0:
 			w.Header().Set("Cache-Control", "public, max-age="+strconv.Itoa(int(u.staticCacheTTL.Seconds())))
-		} else {
+		default:
 			w.Header().Set("Cache-Control", "no-store")
 		}
 
@@ -95,10 +102,12 @@ func (u *UI) Register(mux *http.ServeMux) error {
 
 	// the service worker controls the pages under its own path, so it is served at the
 	// root, and checked for a new version on every load. It saves the static files as it
-	// installs, their paths put before it.
+	// installs, their paths put before it, but the icons and emojis of the icon picker:
+	// large, fetched only by the category forms.
 	var assets []string
 	err = fs.WalkDir(static, ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || path == "service-worker.js" {
+		if err != nil || d.IsDir() || path == "service-worker.js" ||
+			strings.HasPrefix(path, "dist/icons/") {
 			return err
 		}
 		assets = append(assets, "/static/"+path)

@@ -57,7 +57,7 @@ templ splitForms(v kit.Page, d opSplit) {
 templ splitOp(d opSplit) {
 	<div class="card compact hstack justify-between mb-4">
 		<div>
-			<div>{ kit.OpCategory(ctx, d.Op, d.CatNames) }</div>
+			<div>{ kit.OpCategory(ctx, d.Op, d.Cats) }</div>
 			<small class="flex flex-col text-light">
 				<span>
 					{ kit.DayTitle(ctx, d.Op.Date) }
@@ -66,18 +66,18 @@ templ splitOp(d opSplit) {
 					}
 				</span>
 				<span class="hstack gap-1">
-					<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Account") }><title>{ kit.T(ctx, "Account") }</title><use href="/static/img/icons.svg#wallet"></use></svg>
+					<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Account") }><title>{ kit.T(ctx, "Account") }</title><use href={ kit.Sprite + "wallet" }></use></svg>
 					{ kit.OpAccounts(d.Op, d.AccByID) }
 				</span>
 				if d.Op.Payee != "" {
 					<span class="hstack gap-1">
-						<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Payee") }><title>{ kit.T(ctx, "Payee") }</title><use href="/static/img/icons.svg#store"></use></svg>
+						<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Payee") }><title>{ kit.T(ctx, "Payee") }</title><use href={ kit.Sprite + "user" }></use></svg>
 						{ d.Op.Payee }
 					</span>
 				}
 				if d.Op.Note != "" {
 					<span class="hstack gap-1">
-						<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Note") }><title>{ kit.T(ctx, "Note") }</title><use href="/static/img/icons.svg#message-square"></use></svg>
+						<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Note") }><title>{ kit.T(ctx, "Note") }</title><use href={ kit.Sprite + "message-circle" }></use></svg>
 						{ d.Op.Note }
 					</span>
 				}

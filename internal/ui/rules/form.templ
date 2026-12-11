@@ -175,7 +175,7 @@ templ previewList(d rulePreview) {
 	} else if d.Total > 0 {
 		<p class="text-light">{ kit.T(ctx, "Matches %d operations, the latest:", d.Total) }</p>
 		<ul class="unstyled vstack gap-1">
-			@kit.OpRows(d.Days, d.CatNames, d.AccByID, "")
+			@kit.OpRows(d.Days, d.Cats, d.AccByID, "")
 		</ul>
 	} else {
 		<p class="text-light">{ kit.T(ctx, "Matches no operations.") }</p>

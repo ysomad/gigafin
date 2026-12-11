@@ -114,9 +114,9 @@ func TestRulesOnImport(t *testing.T) {
 	e := newEnv(t)
 	ctx := t.Context()
 
-	cats, err := e.fin.Categories.Create(ctx, e.userID, 0, domain.KindExpense, "Food")
+	cats, err := e.fin.Categories.Create(ctx, e.userID, 0, domain.KindExpense, "Food", domain.IconInput{})
 	require.NoError(t, err)
-	cafe, err := e.fin.Categories.Create(ctx, e.userID, 0, domain.KindExpense, "Cafe")
+	cafe, err := e.fin.Categories.Create(ctx, e.userID, 0, domain.KindExpense, "Cafe", domain.IconInput{})
 	require.NoError(t, err)
 	_, err = e.fin.Rules.Create(ctx, e.userID, domain.RuleInput{
 		Stage: domain.RuleStagePre,
@@ -362,7 +362,7 @@ func TestRulesInvalidStoredRuleSkipped(t *testing.T) {
 
 	acc, err := svc.Accounts.Create(ctx, uid, domain.AccountInput{Name: "Card", Currency: "RUB"})
 	require.NoError(t, err)
-	food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food")
+	food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food", domain.IconInput{})
 	require.NoError(t, err)
 	require.NoError(t, svc.Settings.Set(ctx, uid, domain.Settings{AutoCategoryRules: false}))
 	_, err = svc.Rules.Create(ctx, uid, payeeRule(domain.CondIs, "samokat", food.ID))

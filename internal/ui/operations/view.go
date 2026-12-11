@@ -26,7 +26,7 @@ type opList struct {
 	Accounts    []domain.Account
 	AccByID     map[int64]domain.Account
 	Categories  []domain.Category
-	CatNames    map[int64]string
+	Cats        map[int64]domain.Category
 	Tags        []string
 	// RunURL runs rules on the operations matching Filter.
 	RunURL string
@@ -71,9 +71,9 @@ type opForm struct {
 	// AllTags are the user's tags to pick from.
 	AllTags []string
 	// SplitParts are the other parts of the split the operation is a part of, shown
-	// with CatNames and AccByID.
+	// with Cats and AccByID.
 	SplitParts []domain.Operation
-	CatNames   map[int64]string
+	Cats       map[int64]domain.Category
 	AccByID    map[int64]domain.Account
 }
 
@@ -105,7 +105,7 @@ func (f *opForm) switchType(op domain.Operation, from, to domain.OpType) {
 // the first one until the page is posted.
 type opSplit struct {
 	Op         domain.Operation
-	CatNames   map[int64]string
+	Cats       map[int64]domain.Category
 	AccByID    map[int64]domain.Account
 	Amount     string
 	Parts      []splitPart

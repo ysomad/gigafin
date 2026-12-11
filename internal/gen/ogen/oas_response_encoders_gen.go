@@ -282,6 +282,32 @@ func encodeRunRulesResponse(response *RulesRunResult, w http.ResponseWriter) err
 	return nil
 }
 
+func encodeSearchCategoryIconsResponse(response *CategoryIconList, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeSetCategoryIconResponse(response *Category, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
 func encodeSetPlanResponse(response *SetPlanNoContent, w http.ResponseWriter) error {
 	w.WriteHeader(204)
 

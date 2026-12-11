@@ -50,9 +50,10 @@ templ plansPage(v kit.Page, d plansData) {
 										if it.Parent != "" {
 											<span class="text-light">{ it.Parent } ›</span>
 										}
+										@kit.CategoryIcon(it.Row.Category, 16)
 										{ it.Row.Category.Name }
 										if it.Row.Repeating {
-											<svg width="12" height="12" class="text-light" role="img" aria-label={ kit.T(ctx, "Repeat every month") }><title>{ kit.T(ctx, "Repeat every month") }</title><use href="/static/img/icons.svg#refresh-cw"></use></svg>
+											<svg width="12" height="12" class="text-light" role="img" aria-label={ kit.T(ctx, "Repeat every month") }><title>{ kit.T(ctx, "Repeat every month") }</title><use href={ kit.Sprite + "repeat" }></use></svg>
 										}
 									</span>
 									@planProgress(it.Row, inc, money.CurrencySymbol(it.Row.Currency))
@@ -76,7 +77,7 @@ templ fillButton(month timex.Month, labeled bool) {
 	<form method="post" action="/plans/fill">
 		<input type="hidden" name="month" value={ month.String() }/>
 		<button type="submit" class="outline" title={ kit.T(ctx, "Copy repeating plans from previous months") } aria-label={ kit.T(ctx, "Repeat plans") }>
-			<svg width="16" height="16" aria-hidden="true"><use href="/static/img/icons.svg#copy"></use></svg>
+			<svg width="16" height="16" aria-hidden="true"><use href={ kit.Sprite + "copy" }></use></svg>
 			if labeled {
 				{ kit.T(ctx, "Repeat plans") }
 			}
@@ -195,7 +196,7 @@ templ planRowForm(row domain.PlanRow, d plansData, errs *kit.FormErrors) {
 						{ kit.Invalid(e, "")... }
 					/>
 				}
-				<label title={ kit.T(ctx, "Repeat every month") }><input type="checkbox" role="switch" name="repeating" value="true" checked?={ row.Repeating } aria-label={ kit.T(ctx, "Repeat every month") }/> <svg width="14" height="14" aria-hidden="true"><use href="/static/img/icons.svg#refresh-cw"></use></svg></label>
+				<label title={ kit.T(ctx, "Repeat every month") }><input type="checkbox" role="switch" name="repeating" value="true" checked?={ row.Repeating } aria-label={ kit.T(ctx, "Repeat every month") }/> <svg width="14" height="14" aria-hidden="true"><use href={ kit.Sprite + "repeat" }></use></svg></label>
 			</span>
 			<span class="hstack gap-1">
 				{{
@@ -205,7 +206,7 @@ templ planRowForm(row domain.PlanRow, d plansData, errs *kit.FormErrors) {
 						ops.Add("cat", strconv.FormatInt(c.ID, 10))
 					}
 				}}
-				<a class="button outline small" href={ "/operations?" + ops.Encode() } aria-label={ kit.T(ctx, "Operations") } title={ kit.T(ctx, "Operations") }><svg width="14" height="1lh" aria-hidden="true"><use href="/static/img/icons.svg#funnel"></use></svg></a>
+				<a class="button outline small" href={ "/operations?" + ops.Encode() } aria-label={ kit.T(ctx, "Operations") } title={ kit.T(ctx, "Operations") }><svg width="14" height="1lh" aria-hidden="true"><use href={ kit.Sprite + "filter" }></use></svg></a>
 				<button
 					type="button"
 					class="outline small"
@@ -217,7 +218,7 @@ templ planRowForm(row domain.PlanRow, d plansData, errs *kit.FormErrors) {
 					hx-swap="outerHTML"
 					aria-label={ kit.T(ctx, "Delete") }
 					title={ kit.T(ctx, "Delete") }
-				><svg width="14" height="1lh" aria-hidden="true"><use href="/static/img/icons.svg#trash"></use></svg></button>
+				><svg width="14" height="1lh" aria-hidden="true"><use href={ kit.Sprite + "trash" }></use></svg></button>
 			</span>
 		</div>
 		if row.Repeating {

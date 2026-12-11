@@ -1,10 +1,15 @@
 package categories
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
+	"strconv"
 
 	"github.com/ysomad/gigafin/internal/domain"
+	"github.com/ysomad/gigafin/internal/icons"
 	"github.com/ysomad/gigafin/internal/ui/kit"
+	"github.com/ysomad/gigafin/web"
 )
 
 templ categoriesPage(v kit.Page, d listData) {
@@ -54,7 +59,8 @@ templ categoriesPage(v kit.Page, d listData) {
 								<tr>
 									<td>
 										<div class="hstack justify-between">
-											<span>
+											<span class="hstack gap-1">
+												@kit.CategoryIcon(parent, 18)
 												<a href={ fmt.Sprintf("/categories/%d", parent.ID) }>{ parent.Name }</a>
 												if parent.Archived {
 													@kit.ArchivedBadge()
@@ -69,10 +75,14 @@ templ categoriesPage(v kit.Page, d listData) {
 								for _, c := range parent.Children {
 									<tr>
 										<td>
-											<span class="text-light">{ parent.Name } › </span><a href={ fmt.Sprintf("/categories/%d", c.ID) }>{ c.Name }</a>
-											if c.Archived {
-												@kit.ArchivedBadge()
-											}
+											<span class="hstack gap-1">
+												<span class="text-light">{ parent.Name } ›</span>
+												@kit.CategoryIcon(c, 18)
+												<a href={ fmt.Sprintf("/categories/%d", c.ID) }>{ c.Name }</a>
+												if c.Archived {
+													@kit.ArchivedBadge()
+												}
+											</span>
 										</td>
 									</tr>
 								}
@@ -96,7 +106,8 @@ templ categoryPage(v kit.Page, d categoryData) {
 		base := fmt.Sprintf("/categories/%d", c.ID)
 	}}
 	@kit.Layout(v, false, nil) {
-		<h1>
+		<h1 class="hstack gap-2">
+			@kit.CategoryIcon(c, 28)
 			if d.ParentName != "" {
 				{ d.ParentName } /
 			}
@@ -108,7 +119,7 @@ templ categoryPage(v kit.Page, d categoryData) {
 				}
 			</span>
 		</h1>
-		<form id="form-category" class="form-compact mb-4" method="post" action={ base }>
+		<form id="form-category" class="form-compact mb-4" method="post" action={ base } enctype="multipart/form-data">
 			@kit.FormError(v.Errors.Form("category"), "")
 			<fieldset class="row mb-4" aria-label={ kit.T(ctx, "Category") }>
 				{{ e := v.Errors.Get("name") }}
@@ -125,21 +136,21 @@ templ categoryPage(v kit.Page, d categoryData) {
 					}
 				}
 			</fieldset>
+			@iconPicker(d.Icon)
+			// save at the right, under the thumb on phones
 			<div class="hstack justify-between">
-				<div class="hstack">
-					<button type="submit">{ kit.T(ctx, "Save") }</button>
-				</div>
 				@kit.ArchiveDelete("category", c.Archived)
+				<button type="submit">{ kit.T(ctx, "Save") }</button>
 			</div>
 		</form>
 		@kit.ArchiveDeleteForms("category", base, c.Archived, kit.T(ctx, "Delete category %s?", c.Name))
 		<div class="hstack justify-between">
 			<h2>{ kit.T(ctx, "Operations") }</h2>
-			<a class="button outline" href={ fmt.Sprintf("/operations?cat=%d", c.ID) } aria-label={ kit.T(ctx, "Filter") }><svg width="16" height="16" aria-hidden="true"><use href="/static/img/icons.svg#funnel"></use></svg></a>
+			<a class="button outline" href={ fmt.Sprintf("/operations?cat=%d", c.ID) } aria-label={ kit.T(ctx, "Filter") }><svg width="16" height="16" aria-hidden="true"><use href={ kit.Sprite + "filter" }></use></svg></a>
 		</div>
 		if len(d.Days) > 0 {
 			<ul class="unstyled vstack gap-1">
-				@kit.OpRows(d.Days, d.CatNames, d.AccByID, d.MoreURL)
+				@kit.OpRows(d.Days, d.Cats, d.AccByID, d.MoreURL)
 			</ul>
 		} else {
 			@kit.NoOperations()
@@ -150,7 +161,7 @@ templ categoryPage(v kit.Page, d categoryData) {
 templ newCategoryPage(v kit.Page, d categoriesData) {
 	@kit.Layout(v, false, nil) {
 		<h1>{ kit.T(ctx, "New category") }</h1>
-		<form id="form-category" class="form-compact" method="post" action="/categories">
+		<form id="form-category" class="form-compact" method="post" action="/categories" enctype="multipart/form-data">
 			@kit.FormError(v.Errors.Form("category"), "")
 			<fieldset class="row mb-4" aria-label={ kit.T(ctx, "Category") }>
 				@kit.Field("col-12", kit.T(ctx, "Kind"), "", "", nil) {
@@ -176,9 +187,105 @@ templ newCategoryPage(v kit.Page, d categoriesData) {
 					<input name="name" value={ d.Name } { kit.Invalid(e, "name-error")... }/>
 				}
 			</fieldset>
+			@iconPicker(d.Icon)
 			<div class="hstack justify-end">
 				<button type="submit">{ kit.T(ctx, "Create") }</button>
 			</div>
 		</form>
 	}
+}
+
+// iconPicker is the icon of a category form, f: a preview of it, a button removing it,
+// and the tabs to pick a built-in icon in a color, an emoji, or to upload an image. The
+// icons and emojis are listed by group in a box that scrolls, jumped to with the buttons
+// of the groups above it: web/js/icon-picker.js fetches and lists them as their tab
+// shows, searches them and keeps the inputs and the preview in step.
+templ iconPicker(f iconForm) {
+	{{
+		tab := cmp.Or(f.Kind, domain.IconBuiltin)
+		image := ""
+		if f.Current != "" {
+			image = fmt.Sprintf("/categories/%d/icon?v=%s", f.Category, f.Current)
+		}
+		customColor := f.Color != "" && !slices.Contains(domain.IconColors(), f.Color)
+		custom := "#3b82f6"
+		if customColor {
+			custom = f.Color
+		}
+	}}
+	<fieldset
+		class="icon-picker mb-4"
+		data-icon-picker
+		data-icons={ "/static/dist/icons/icons.json?v=" + web.Version }
+		data-sprite={ kit.Sprite }
+		data-default={ icons.Default }
+		data-emojis={ "/static/dist/icons/emojis.json?v=" + web.Version }
+		data-image={ image }
+		style={ "--icon-color:" + cmp.Or(f.Color, "currentColor") }
+	>
+		<legend>{ kit.T(ctx, "Icon") }</legend>
+		<input type="hidden" name="icon_kind" value={ string(f.Kind) }/>
+		<input type="hidden" name="icon_value" value={ f.Value }/>
+		<ot-tabs>
+			// the preview leads the line of the tabs, so the picker takes less height
+			<div class="hstack gap-1">
+				<span class="icon-picker-preview" data-preview>
+					@kit.CategoryIcon(f.preview(), 32)
+				</span>
+				<button type="button" class="ghost small" data-clear hidden?={ f.Kind == "" } aria-label={ kit.T(ctx, "Remove icon") } title={ kit.T(ctx, "Remove icon") }><svg width="16" height="16" aria-hidden="true"><use href={ kit.Sprite + "x" }></use></svg></button>
+			</div>
+			<div role="tablist" aria-label={ kit.T(ctx, "Icon") }>
+				<button type="button" role="tab" aria-selected={ strconv.FormatBool(tab == domain.IconBuiltin) }>{ kit.T(ctx, "Icons") }</button>
+				<button type="button" role="tab" aria-selected={ strconv.FormatBool(tab == domain.IconEmoji) }>{ kit.T(ctx, "Emoji") }</button>
+				<button type="button" role="tab" aria-selected={ strconv.FormatBool(tab == domain.IconCustom) }>{ kit.T(ctx, "Custom") }</button>
+			</div>
+			<div role="tabpanel" hidden?={ tab != domain.IconBuiltin }>
+				<div class="icon-picker-colors" role="radiogroup" aria-label={ kit.T(ctx, "Color") }>
+					<input type="radio" name="icon_color" value="" checked?={ f.Color == "" } aria-label={ kit.T(ctx, "No color") } title={ kit.T(ctx, "No color") }/>
+					for _, c := range domain.IconColors() {
+						<input type="radio" name="icon_color" value={ c } checked?={ f.Color == c } style={ "--swatch:" + c } aria-label={ c } title={ c }/>
+					}
+					<label title={ kit.T(ctx, "Custom color") }>
+						<input type="radio" name="icon_color" value={ custom } checked?={ customColor } aria-label={ kit.T(ctx, "Custom color") }/>
+						<input type="color" value={ custom } data-custom-color aria-label={ kit.T(ctx, "Custom color") }/>
+					</label>
+				</div>
+				<input
+					type="search"
+					data-search="icons"
+					placeholder={ kit.T(ctx, "Search") }
+					autocomplete="off"
+				/>
+				<div class="icon-picker-groups">
+					for _, g := range icons.Groups() {
+						<button type="button" class="ghost small" data-group={ g.Key }>{ cmp.Or(g.Labels[kit.Lang(ctx)], g.Labels["en"]) }</button>
+					}
+				</div>
+				<div class="icon-picker-box" data-box="icons"></div>
+				<p class="text-light" data-empty hidden>{ kit.T(ctx, "No icons match.") }</p>
+			</div>
+			<div role="tabpanel" hidden?={ tab != domain.IconEmoji }>
+				<input
+					type="search"
+					data-search="emojis"
+					placeholder={ kit.T(ctx, "Search") }
+					autocomplete="off"
+				/>
+				<div class="icon-picker-groups">
+					for _, g := range icons.EmojiGroups() {
+						<button type="button" class="ghost small" data-group={ g.Key }>{ cmp.Or(g.Labels[kit.Lang(ctx)], g.Labels["en"]) }</button>
+					}
+				</div>
+				<div class="icon-picker-box" data-box="emojis"></div>
+				<p class="text-light" data-empty hidden>{ kit.T(ctx, "No emoji match.") }</p>
+			</div>
+			<div role="tabpanel" hidden?={ tab != domain.IconCustom }>
+				<label class="button outline">
+					{ kit.T(ctx, "Upload image") }
+					<input type="file" name="icon_image" accept="image/png,image/jpeg,image/webp,image/gif"/>
+				</label>
+				<small class="text-light">{ kit.T(ctx, "PNG, JPEG, WebP or GIF up to %d KB, best square", domain.MaxIconImage>>10) }</small>
+			</div>
+		</ot-tabs>
+	</fieldset>
 }

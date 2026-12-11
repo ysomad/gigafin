@@ -134,6 +134,50 @@ paths:
                 $ref: "#/components/schemas/Category"
         default:
           $ref: "#/components/responses/Error"
+  /categories/icons:
+    get:
+      operationId: searchCategoryIcons
+      tags: [Categories]
+      summary: Search built-in category icons
+      description: Names of built-in icons (Tabler outline icons, https://tabler.io/icons) matching every word of q by name, tag or group, the best first. Without q returns icons of common expenses and income.
+      parameters:
+        - name: q
+          in: query
+          schema: {type: string, maxLength: 100, example: coffee}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 30}
+      responses:
+        "200":
+          description: Icon names, for value of a builtin icon
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryIconList"
+        default:
+          $ref: "#/components/responses/Error"
+  /categories/{id}/icon:
+    parameters:
+      - $ref: "#/components/parameters/ID"
+    put:
+      operationId: setCategoryIcon
+      tags: [Categories]
+      summary: Set the icon of a category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryIconInput"
+      responses:
+        "200":
+          description: Category with the icon
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        default:
+          $ref: "#/components/responses/Error"
   /operations:
     query:
       operationId: listOperations
@@ -601,6 +645,7 @@ components:
         kind: {$ref: "#/components/schemas/CategoryKind"}
         name: {type: string}
         is_archived: {type: boolean}
+        icon: {$ref: "#/components/schemas/CategoryIcon"}
         children:
           type: array
           items: {$ref: "#/components/schemas/Category"}
@@ -618,6 +663,48 @@ components:
         name: {type: string, minLength: 1, maxLength: 100}
         kind: {$ref: "#/components/schemas/CategoryKind"}
         parent_id: {type: integer, format: int64}
+        icon: {$ref: "#/components/schemas/CategoryIconInput"}
+    CategoryIcon:
+      type: object
+      description: Icon of a category; unset for none, shown as a default icon.
+      required: [kind, value]
+      properties:
+        kind: {type: string, enum: [builtin, emoji, custom]}
+        value:
+          type: string
+          description: Name of a builtin icon, the emoji, or for custom an id of the uploaded image that changes with it.
+        color:
+          type: string
+          description: Color of a builtin icon; unset for the text color.
+          example: "#3b82f6"
+    CategoryIconInput:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [none, builtin, emoji, custom]
+          description: none removes the icon.
+        value:
+          type: string
+          maxLength: 100
+          description: Name of a builtin icon, found with searchCategoryIcons, or the emoji.
+        color:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+          description: Color of a builtin icon; unset for the text color.
+          example: "#3b82f6"
+        image:
+          type: string
+          format: byte
+          description: Base64 PNG, JPEG, WebP or GIF of a custom icon, up to 256 KB; unset keeps the image of a custom icon.
+    CategoryIconList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {type: string}
     OperationType:
       type: string
       enum: [expense, income, transfer, adjustment]

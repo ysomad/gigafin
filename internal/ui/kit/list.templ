@@ -107,7 +107,7 @@ templ NewButton(href, label string, attrs templ.Attributes) {
 // SearchButton opens the dialog of SearchDialog.
 templ SearchButton() {
 	<button type="button" class="outline" commandfor="search" command="toggle-popover" aria-label={ T(ctx, "Search") }>
-		<svg width="16" height="16" aria-hidden="true"><use href="/static/img/icons.svg#search"></use></svg>
+		<svg width="16" height="16" aria-hidden="true"><use href={ Sprite + "search" }></use></svg>
 	</button>
 }
 
@@ -140,7 +140,7 @@ templ SearchDialog(action, query, placeholder string, oob ...string) {
 templ ResetButton(reset string) {
 	<span id="list-reset" hidden?={ reset == "" }>
 		if reset != "" {
-			<a class="button ghost" href={ reset } aria-label={ T(ctx, "Reset") } title={ T(ctx, "Reset") }><svg width="16" height="16" aria-hidden="true"><use href="/static/img/icons.svg#x"></use></svg></a>
+			<a class="button ghost" href={ reset } aria-label={ T(ctx, "Reset") } title={ T(ctx, "Reset") }><svg width="16" height="16" aria-hidden="true"><use href={ Sprite + "x" }></use></svg></a>
 		}
 	</span>
 }
@@ -149,7 +149,7 @@ templ ResetButton(reset string) {
 // showing how many filters, count, are set when any is.
 templ FilterButton(count int) {
 	<button type="button" class="outline" commandfor="filter-dialog" command="--show" aria-label={ T(ctx, "Filter") }>
-		<svg width="16" height="16" aria-hidden="true"><use href="/static/img/icons.svg#funnel"></use></svg>
+		<svg width="16" height="16" aria-hidden="true"><use href={ Sprite + "filter" }></use></svg>
 		if count > 0 {
 			<span class="filter-count">{ count }</span>
 		}
@@ -184,7 +184,7 @@ templ NoOperations() {
 // OpRows are the list items of operations by day, each titled with its net income, or
 // each with its date in a day of zero date, followed by the loader of moreURL, the
 // next page, if any.
-templ OpRows(days []DayGroup, catNames map[int64]string, accByID map[int64]domain.Account, moreURL string) {
+templ OpRows(days []DayGroup, cats map[int64]domain.Category, accByID map[int64]domain.Account, moreURL string) {
 	for _, day := range days {
 		if !day.Continued && !day.Date.IsZero() {
 			<li class="day text-light mt-4 hstack justify-between">
@@ -206,31 +206,37 @@ templ OpRows(days []DayGroup, catNames map[int64]string, accByID map[int64]domai
 			// data-op counts the rows loaded, which the list reloads through once an
 			// operation edited in the dialog of the layout is saved
 			<li class="card compact hstack justify-between" data-op>
-				<a href={ fmt.Sprintf("/operations/%d/edit", op.ID) } hx-get={ fmt.Sprintf("/operations/%d/edit", op.ID) } hx-target="#op-dialog" hx-swap="innerHTML">
-					<div class="hstack gap-1">
-						{ OpCategory(ctx, op, catNames) }
-						if op.IsSplit() {
-							<svg width="14" height="14" role="img" aria-label={ T(ctx, "Part of a split") }><title>{ T(ctx, "Part of a split") }</title><use href="/static/img/icons.svg#split"></use></svg>
-						}
+				// the icon of the category leads the row, large, beside all its text
+				<a class="flex items-center gap-2" href={ fmt.Sprintf("/operations/%d/edit", op.ID) } hx-get={ fmt.Sprintf("/operations/%d/edit", op.ID) } hx-target="#op-dialog" hx-swap="innerHTML">
+					<span class="op-icon">
+						@OpIcon(op, cats, 24)
+					</span>
+					<div>
+						<div class="hstack gap-1">
+							{ OpCategory(ctx, op, cats) }
+							if op.IsSplit() {
+								<svg width="14" height="14" role="img" aria-label={ T(ctx, "Part of a split") }><title>{ T(ctx, "Part of a split") }</title><use href={ Sprite + "arrows-split" }></use></svg>
+							}
+						</div>
+						<small class="flex flex-col text-light">
+							<span class="hstack gap-1">
+								<svg width="12" height="12" role="img" aria-label={ T(ctx, "Account") }><title>{ T(ctx, "Account") }</title><use href={ Sprite + "wallet" }></use></svg>
+								{ OpAccounts(op, accByID) }
+							</span>
+							if op.Payee != "" {
+								<span class="hstack gap-1">
+									<svg width="12" height="12" role="img" aria-label={ T(ctx, "Payee") }><title>{ T(ctx, "Payee") }</title><use href={ Sprite + "user" }></use></svg>
+									{ op.Payee }
+								</span>
+							}
+							if op.Note != "" {
+								<span class="hstack gap-1">
+									<svg width="12" height="12" role="img" aria-label={ T(ctx, "Note") }><title>{ T(ctx, "Note") }</title><use href={ Sprite + "message-circle" }></use></svg>
+									{ op.Note }
+								</span>
+							}
+						</small>
 					</div>
-					<small class="flex flex-col text-light">
-						<span class="hstack gap-1">
-							<svg width="12" height="12" role="img" aria-label={ T(ctx, "Account") }><title>{ T(ctx, "Account") }</title><use href="/static/img/icons.svg#wallet"></use></svg>
-							{ OpAccounts(op, accByID) }
-						</span>
-						if op.Payee != "" {
-							<span class="hstack gap-1">
-								<svg width="12" height="12" role="img" aria-label={ T(ctx, "Payee") }><title>{ T(ctx, "Payee") }</title><use href="/static/img/icons.svg#store"></use></svg>
-								{ op.Payee }
-							</span>
-						}
-						if op.Note != "" {
-							<span class="hstack gap-1">
-								<svg width="12" height="12" role="img" aria-label={ T(ctx, "Note") }><title>{ T(ctx, "Note") }</title><use href="/static/img/icons.svg#message-square"></use></svg>
-								{ op.Note }
-							</span>
-						}
-					</small>
 				</a>
 				<div class="align-right">
 					<span data-amount>{ OpAmount(ctx, op) } <span class="text-light">{ money.CurrencySymbol(op.Currency) }</span></span>

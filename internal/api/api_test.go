@@ -115,6 +115,39 @@ func TestAPI(t *testing.T) {
 		`{"name":"Groceries","parent_id":`+num(t, food["id"])+`}`)
 	require.Equal(t, http.StatusCreated, status, groceries)
 
+	status, pets := c.do(http.MethodPost, "/categories", writeKey,
+		`{"name":"Pets","kind":"expense","icon":{"kind":"builtin","value":"paw","color":"#22C55E"}}`)
+	require.Equal(t, http.StatusCreated, status, pets)
+	assert.Equal(t, map[string]any{"kind": "builtin", "value": "paw", "color": "#22c55e"}, pets["icon"])
+	assert.NotContains(t, food, "icon", "no icon is unset")
+
+	// a 1x1 PNG
+	png := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+	status, body = c.do(http.MethodPut, "/categories/"+num(t, groceries["id"])+"/icon", writeKey,
+		`{"kind":"custom","image":"`+png+`"}`)
+	require.Equal(t, http.StatusOK, status, body)
+	icon, ok := body["icon"].(map[string]any)
+	require.True(t, ok, body)
+	assert.Equal(t, "custom", icon["kind"])
+
+	status, body = c.do(http.MethodPut, "/categories/"+num(t, groceries["id"])+"/icon", writeKey,
+		`{"kind":"custom","image":"PHN2Zz4="}`)
+	assert.Equal(t, http.StatusBadRequest, status, "an svg is not an image")
+	assert.Equal(t, "bad_request", body["code"])
+
+	status, body = c.do(http.MethodPut, "/categories/"+num(t, groceries["id"])+"/icon", writeKey, `{"kind":"none"}`)
+	require.Equal(t, http.StatusOK, status, body)
+	assert.NotContains(t, body, "icon")
+
+	status, body = c.do(http.MethodPut, "/categories/"+num(t, groceries["id"])+"/icon", readKey, `{"kind":"none"}`)
+	assert.Equal(t, http.StatusForbidden, status, body)
+
+	status, body = c.do(http.MethodGet, "/categories/icons?q=dog&limit=3", readKey, "")
+	require.Equal(t, http.StatusOK, status, body)
+	items, ok := body["items"].([]any)
+	require.True(t, ok, body)
+	assert.Equal(t, "dog", items[0])
+
 	status, body = c.do(http.MethodPost, "/operations", writeKey, `{"type":"expense","account_id":`+num(t, acc["id"])+
 		`,"date":"2026-10-31","category_id":`+num(t, groceries["id"])+`,"amount":"10.123"}`)
 	assert.Equal(t, http.StatusBadRequest, status, body)

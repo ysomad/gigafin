@@ -220,6 +220,25 @@ func (UnimplementedHandler) RunRules(ctx context.Context, req *OperationFilter) 
 	return r, ht.ErrNotImplemented
 }
 
+// SearchCategoryIcons implements searchCategoryIcons operation.
+//
+// Names of built-in icons (Tabler outline icons, https://tabler.io/icons) matching every word of q by
+// name, tag or group, the best first. Without q returns icons of common expenses and income.
+//
+// GET /categories/icons
+func (UnimplementedHandler) SearchCategoryIcons(ctx context.Context, params SearchCategoryIconsParams) (r *CategoryIconList, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
+// SetCategoryIcon implements setCategoryIcon operation.
+//
+// Set the icon of a category.
+//
+// PUT /categories/{id}/icon
+func (UnimplementedHandler) SetCategoryIcon(ctx context.Context, req *CategoryIconInput, params SetCategoryIconParams) (r *Category, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // SetPlan implements setPlan operation.
 //
 // The latest repeating plan before a month is copied into it when the month starts. Amount must be

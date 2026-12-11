@@ -82,9 +82,9 @@ type ruleForm struct {
 
 type rulePreview struct {
 	// Total is how many operations the rule matches; Days hold the latest of them.
-	Total    int
-	Error    error
-	Days     []kit.DayGroup
-	CatNames map[int64]string
-	AccByID  map[int64]domain.Account
+	Total   int
+	Error   error
+	Days    []kit.DayGroup
+	Cats    map[int64]domain.Category
+	AccByID map[int64]domain.Account
 }

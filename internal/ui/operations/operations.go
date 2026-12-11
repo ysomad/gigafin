@@ -92,7 +92,7 @@ func (h *Handler) operations(w http.ResponseWriter, r *http.Request, user domain
 		Accounts:    accounts,
 		AccByID:     domain.AccountsByID(accounts),
 		Categories:  tree,
-		CatNames:    domain.CategoryShortNames(tree),
+		Cats:        domain.CategoriesByID(tree),
 		Changed:     -1,
 	}
 	// negative counts are not shown
@@ -112,7 +112,7 @@ func (h *Handler) operations(w http.ResponseWriter, r *http.Request, user domain
 		d.MoreURL = "/operations?" + q.Encode()
 	}
 	if !p.After.IsZero() && kit.IsHTMX(r) {
-		return h.app.Fragment(w, r, http.StatusOK, kit.OpRows(d.Days, d.CatNames, d.AccByID, d.MoreURL))
+		return h.app.Fragment(w, r, http.StatusOK, kit.OpRows(d.Days, d.Cats, d.AccByID, d.MoreURL))
 	}
 	if d.Tags, err = h.app.Svc.Operations.Tags(r.Context(), user.ID); err != nil {
 		return err
@@ -205,7 +205,7 @@ func (h *Handler) fillForm(r *http.Request, user domain.User, f *opForm) error {
 				return err
 			}
 			f.SplitParts = slices.DeleteFunc(parts, func(p domain.Operation) bool { return p.ID == f.ID })
-			f.CatNames, f.AccByID = domain.CategoryShortNames(tree), domain.AccountsByID(accounts)
+			f.Cats, f.AccByID = domain.CategoriesByID(tree), domain.AccountsByID(accounts)
 		}
 	}
 	return nil
@@ -458,7 +458,7 @@ func (h *Handler) renderSplit(
 	}
 	d := opSplit{
 		Op:         op,
-		CatNames:   domain.CategoryShortNames(tree),
+		Cats:       domain.CategoriesByID(tree),
 		AccByID:    domain.AccountsByID(accounts),
 		Amount:     amount,
 		Parts:      parts,
