@@ -1,7 +1,7 @@
 /* Icon picker of a category form, see categories.iconPicker and web/js/icon-picker.js:
    a preview of the icon, drawn in its --icon-color, beside the tabs of built-in icons, of emojis
    and of an upload. Icons and emojis are buttons in a grid in a scrolling box, of the
-   group pressed above it, colors round swatches. */
+   group picked above it, colors round swatches. */
 .icon-picker {
   min-width: 0;
   margin-inline: 0;
@@ -67,21 +67,13 @@
   }
 }
 
-/* The buttons of the groups scroll sideways on their own line, not the page, and only
-   sideways: overflow-x alone lets the line scroll up and down a little on phones. */
-.icon-picker-groups {
+/* The search and the select of the group, halves of a line. */
+.icon-picker-filter {
   display: flex;
-  gap: var(--space-1);
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  > button {
-    flex: none;
-    margin: 0;
-    &[aria-pressed="true"] {
-      background-color: var(--accent);
-    }
+  gap: var(--space-2);
+  > * {
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 

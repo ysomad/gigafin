@@ -1,6 +1,8 @@
 package categories
 
 import (
+	"cmp"
+	"context"
 	"net/url"
 	"strconv"
 
@@ -132,4 +134,13 @@ func (f iconForm) preview() domain.Category {
 		icon = domain.Icon{}
 	}
 	return domain.Category{ID: f.Category, Icon: icon}
+}
+
+func groupOptions(ctx context.Context, groups []icons.Group) []kit.SelectOption {
+	options := make([]kit.SelectOption, 0, 1+len(groups))
+	options = append(options, kit.SelectOption{Value: "", Label: kit.T(ctx, "All"), Empty: true})
+	for _, g := range groups {
+		options = append(options, kit.SelectOption{Value: g.Key, Label: cmp.Or(g.Labels[kit.Lang(ctx)], g.Labels["en"])})
+	}
+	return options
 }

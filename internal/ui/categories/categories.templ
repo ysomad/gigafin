@@ -275,47 +275,36 @@ templ iconPicker(f iconForm) {
 	</fieldset>
 }
 
-// iconBox is the search, the buttons of the groups and the box of the icons of tab,
-// icons or emojis, of groups. The box of the tab the form opens on has its first page
-// in the page; the other gets it as it shows, once its tab is opened.
+// iconBox is the search, the select of the group and the box of the icons of tab,
+// icons or emojis, of groups. Each sends the other, so a search finds in the group
+// picked. The box of the tab the form opens on has its first page in the page; the
+// other gets it as it shows, once its tab is opened.
 templ iconBox(f iconForm, tab string, groups []icons.Group, open bool) {
 	{{
 		box := "icon-box-" + tab
 		first := iconPage{Tab: tab}
 	}}
-	<input
-		type="search"
-		name="q"
-		placeholder={ kit.T(ctx, "Search") }
-		autocomplete="off"
-		data-search
-		hx-get={ first.url(0) }
-		hx-trigger="input changed delay:200ms, search"
-		hx-target={ "#" + box }
-		hx-swap="innerHTML"
-		hx-include="[name=icon_kind], [name=icon_value]"
-	/>
-	<div class="icon-picker-groups">
-		<button
-			type="button"
-			class="ghost small"
-			aria-pressed="true"
+	<div class="icon-picker-filter">
+		<input
+			type="search"
+			name="q"
+			placeholder={ kit.T(ctx, "Search") }
+			autocomplete="off"
+			data-search
 			hx-get={ first.url(0) }
+			hx-trigger="input changed delay:200ms, search"
 			hx-target={ "#" + box }
 			hx-swap="innerHTML"
-			hx-include="[name=icon_kind], [name=icon_value]"
-		>{ kit.T(ctx, "All") }</button>
-		for _, g := range groups {
-			<button
-				type="button"
-				class="ghost small"
-				aria-pressed="false"
-				hx-get={ iconPage{Tab: tab, Group: g.Key}.url(0) }
-				hx-target={ "#" + box }
-				hx-swap="innerHTML"
-				hx-include="[name=icon_kind], [name=icon_value]"
-			>{ cmp.Or(g.Labels[kit.Lang(ctx)], g.Labels["en"]) }</button>
-		}
+			hx-include="closest .icon-picker-filter, [name=icon_kind], [name=icon_value]"
+		/>
+		@kit.Select("group", groupOptions(ctx, groups), "", templ.Attributes{
+			"aria-label": kit.T(ctx, "Group"),
+			"hx-get":     first.url(0),
+			"hx-trigger": "change",
+			"hx-target":  "#" + box,
+			"hx-swap":    "innerHTML",
+			"hx-include": "closest .icon-picker-filter, [name=icon_kind], [name=icon_value]",
+		})
 	</div>
 	<div id={ box } class="icon-picker-box" data-box={ tab }>
 		if open {

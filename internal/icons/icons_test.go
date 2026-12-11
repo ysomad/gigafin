@@ -81,8 +81,13 @@ func TestIcons(t *testing.T) {
 	assert.Less(t, len(group), len(all))
 	assert.Equal(t, all[:len(group)], group, "the first group leads all of them")
 
-	found, _ := icons.Icons("car", icons.Groups()[1].Key, 0, 5)
-	assert.Equal(t, "car", found[0], "a query searches all groups")
+	found, _ := icons.Icons("car", "", 0, 5)
+	assert.Equal(t, "car", found[0], "a query without a group searches all of them")
+	inFood, _ := icons.Icons("car", icons.Groups()[1].Key, 0, 100000)
+	require.NotEmpty(t, inFood)
+	foodGroup, _ := icons.Icons("", icons.Groups()[1].Key, 0, 100000)
+	assert.Subset(t, foodGroup, inFood, "a query searches its group only")
+	assert.NotContains(t, inFood, "car")
 
 	none, more := icons.Icons("", "no such group", 0, 48)
 	assert.Empty(t, none)

@@ -2,8 +2,7 @@
 // built-in icon in a color, an emoji or an uploaded image, held in its hidden inputs
 // icon_kind and icon_value, its icon_color radios and its file input. A preview shows
 // the icon picked, its default one without. The server lists the icons and emojis, a
-// page at a time, and searches them; here a pick checks its button, and a search or the
-// button of a group, which htmx sends, marks which of them is shown.
+// page at a time, and searches them, which htmx sends; here a pick checks its button.
 (() => {
   // the image picked to upload as a data: URL, which the CSP lets show, unlike blob:
   const previews = new WeakMap();
@@ -60,11 +59,6 @@
   document.addEventListener('input', e => {
     const picker = pickerOf(e.target);
     if (!picker) return;
-    // a search lists all groups
-    if (e.target.matches('[data-search]')) {
-      pressGroup(e.target.closest('[role="tabpanel"]').querySelector('.icon-picker-groups > button'));
-      return;
-    }
     // a custom color is the value of its radio, picked with it
     if (e.target.matches('[data-custom-color]')) {
       const radio = e.target.parentElement.querySelector('input[type="radio"]');
@@ -147,19 +141,8 @@
     }
     if (e.target.closest('[data-upload]')) {
       field(picker, 'icon_image').click();
-      return;
-    }
-    // the button of a group lists its icons, all of them, not what was searched
-    const group = e.target.closest('.icon-picker-groups > button');
-    if (group) {
-      pressGroup(group);
-      group.closest('[role="tabpanel"]').querySelector('[data-search]').value = '';
     }
   });
-
-  function pressGroup(button) {
-    for (const g of button.parentElement.children) g.setAttribute('aria-pressed', String(g === button));
-  }
 
   // a new list, of a search or a group, shows from its top
   document.addEventListener('htmx:after:swap', e => {

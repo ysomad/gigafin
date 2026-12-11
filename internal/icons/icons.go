@@ -213,15 +213,13 @@ func Search(query string, limit int) []string {
 	return out
 }
 
-// Icons returns the page of the icon picker of up to limit icons from offset: those
-// matching every word of query, the best first, as Search ranks them, or without
-// one those of group, all of them without a group. more reports whether any follow.
+// Icons returns the page of the icon picker of up to limit icons of group, all of them
+// without a group, from offset: those matching every word of query, the best first, as
+// Search ranks them, or all without one. more reports whether any follow.
 func Icons(query, group string, offset, limit int) (names []string, more bool) {
-	var found []icon
+	found := inGroup(_load().icons, group, func(ic icon) string { return ic.group })
 	if ws := words(query); len(ws) > 0 {
-		found = rank(_load().icons, ws, score, func(ic icon) string { return ic.name })
-	} else {
-		found = inGroup(_load().icons, group, func(ic icon) string { return ic.group })
+		found = rank(found, ws, score, func(ic icon) string { return ic.name })
 	}
 	page, more := pageOf(found, offset, limit)
 	names = make([]string, len(page))
@@ -234,11 +232,9 @@ func Icons(query, group string, offset, limit int) (names []string, more bool) {
 // Emojis returns the page of the icon picker of up to limit emojis from offset, as
 // Icons does: by tag, then by the stem of a russian word.
 func Emojis(query, group string, offset, limit int) (emojis []Emoji, more bool) {
-	var found []Emoji
+	found := inGroup(_load().emojis, group, func(e Emoji) string { return e.group })
 	if ws := words(query); len(ws) > 0 {
-		found = rank(_load().emojis, ws, emojiScore, func(e Emoji) string { return e.Value })
-	} else {
-		found = inGroup(_load().emojis, group, func(e Emoji) string { return e.group })
+		found = rank(found, ws, emojiScore, func(e Emoji) string { return e.Value })
 	}
 	return pageOf(found, offset, limit)
 }
