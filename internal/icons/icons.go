@@ -1,7 +1,7 @@
 // Package icons finds the built-in category icons: the outline icons of Tabler 3.53.0
 // (MIT license, https://tabler.io/icons) and the emojis, which the icon picker of the UI
 // pages through and searches in english and russian here, on the server. cmd/icons
-// writes them from web/icons to web/dist/icons, see make bundle: icons.json lists the
+// writes them from web/icons to web/dist/icons on go generate: icons.json lists the
 // icons, emojis.json the emojis and tabler-sprite.svg draws the icons. None of them is
 // served, pages get the icons they show inline.
 package icons
@@ -70,7 +70,7 @@ var _popular = []string{
 }
 
 // load parses icons.json and emojis.json, which are embedded, so a failure is a build
-// defect: the binary was built without make bundle.
+// defect: the binary was built without make generate.
 func load() data {
 	var icons struct {
 		Groups []Group     `json:"groups"`
@@ -83,7 +83,7 @@ func load() data {
 	for name, v := range map[string]any{"icons.json": &icons, "emojis.json": &emojis} {
 		b, err := web.FS.ReadFile("dist/icons/" + name)
 		if err != nil {
-			panic("read " + name + ", run make bundle before go build: " + err.Error())
+			panic("read " + name + ", run make generate before go build: " + err.Error())
 		}
 		if err := json.Unmarshal(b, v); err != nil {
 			panic("parse " + name + ": " + err.Error())
@@ -170,7 +170,7 @@ var _svg = sync.OnceValue(loadSVG)
 func loadSVG() map[string]string {
 	b, err := web.FS.ReadFile("dist/icons/tabler-sprite.svg")
 	if err != nil {
-		panic("read tabler-sprite.svg, run make bundle before go build: " + err.Error())
+		panic("read tabler-sprite.svg, run make generate before go build: " + err.Error())
 	}
 	const open = `<symbol id="tabler-`
 	s := string(b)

@@ -1,6 +1,8 @@
 // Package web embeds locales and static assets of the UI.
 package web
 
+//go:generate go tool esbuild js/main.js css/main.css --bundle --minify --outdir=static/dist --entry-names=app.min
+
 import (
 	"crypto/sha256"
 	"embed"
@@ -10,7 +12,7 @@ import (
 
 // FS holds locales/*.json, static/* and dist/*, the data of the icon picker, which only
 // the server reads. The sources of the bundle, web/js, web/css and web/icons, and the
-// translations of web/locales/icons, which make bundle turns into static/dist and dist,
+// translations of web/locales/icons, which go generate turns into static/dist and dist,
 // are not in it.
 //
 //go:embed locales/*.json static dist

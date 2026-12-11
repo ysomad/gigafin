@@ -42,6 +42,8 @@ jobs:
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+      # web/dist and web/static/dist, which web embeds, are generated and not committed
+      - run: go generate ./...
       - uses: golangci/golangci-lint-action@v8
         with:
           version: latest

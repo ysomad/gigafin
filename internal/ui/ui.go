@@ -2,6 +2,8 @@
 // of its handlers and templates; kit holds what they share.
 package ui
 
+//go:generate go tool templ generate -path .
+
 import (
 	"encoding/json"
 	"fmt"

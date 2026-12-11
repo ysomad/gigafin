@@ -32,7 +32,7 @@ import (
 )
 
 // _out is under web/dist, embedded but not served, built and not committed, see make
-// bundle.
+// generate.
 const _out = "../../web/dist/icons/"
 
 // _in holds the source files it reads, _locales their translations: those of the

@@ -6,21 +6,15 @@ ADDR ?= $(or $(HTTP_ADDR),127.0.0.1:8080)
 TOOL = go tool
 GOOSE = $(TOOL) goose -dir migrations sqlite3 $(DB)
 
-.PHONY: generate bundle build run dev test lint vuln locales sql migrate-up migrate-down migrate-status migrate-create \
+.PHONY: generate build run dev test lint vuln locales sql migrate-up migrate-down migrate-status migrate-create \
 	user-add user-passwd user-role user-2fa-off clean
 
+# generate runs the go:generate directives: sqlc, ogen and templ code, committed, and
+# web/dist and web/static/dist, not committed, so it runs before every build
 generate:
-	$(TOOL) sqlc generate -f .sqlc.yaml
-	$(TOOL) ogen --config .ogen.yaml --target internal/gen/ogen --package ogen --clean api/openapi.yaml
-	$(TOOL) templ generate -path internal/ui
+	go generate ./...
 
-# bundle builds web/dist and web/static/dist, which are not committed, so it runs before
-# every build: the icons and emojis of the icon picker, then the scripts and styles
-bundle:
-	go generate ./internal/icons
-	$(TOOL) esbuild web/js/main.js web/css/main.css --bundle --minify --outdir=web/static/dist --entry-names=app.min
-
-build: bundle
+build: generate
 	go build -o bin/gigafin ./cmd/app
 
 run: build
@@ -30,8 +24,7 @@ dev:
 	$(DOTENV) DB_PATH=$(DB) HTTP_ADDR=$(ADDR) HTTP_STATIC_CACHE_TTL=0 $(TOOL) air | hl -P --config=.hl.yaml
 
 # vet runs in lint (golangci-lint govet)
-test:
-	go generate ./internal/icons
+test: generate
 	go test -race -vet=off ./...
 
 lint: vuln locales sql

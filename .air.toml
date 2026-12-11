@@ -2,7 +2,7 @@ root = "."
 tmp_dir = "bin/tmp"
 
 [build]
-cmd = "go tool templ generate -path internal/ui && make build && ./bin/fw-allow.sh"
+cmd = "make build && ./bin/fw-allow.sh"
 entrypoint = ["./bin/gigafin"]
 args_bin = ["serve"]
 include_ext = ["go", "templ", "css", "js", "sql", "yaml", "json"]

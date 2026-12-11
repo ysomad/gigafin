@@ -3,6 +3,8 @@
 // domain type, with amounts converted between decimals and minor units.
 package repository
 
+//go:generate go tool sqlc generate -f ../../.sqlc.yaml
+
 import (
 	"context"
 	"database/sql"
