@@ -18,12 +18,17 @@ jobs:
       - name: generated code is up to date
         run: make generate && git diff --exit-code
       - run: make build
-      - run: go test -v -race -vet=off -covermode=atomic -coverprofile=cover.out ./...
+      # coverpkg counts code a package's tests reach in other packages: repository via
+      # service tests, ui/<feature> via ui tests; go tool cover merges the repeated blocks.
+      # Left out: entrypoints, cli wiring, generated code, test helpers, embed glue.
+      - run: |
+          pkgs=$(go list ./... | grep -vE '/cmd/|/internal/gen/|/internal/cli$|/repotest$|/web$' | paste -sd, -)
+          go test -v -race -vet=off -covermode=atomic -coverpkg="$pkgs" -coverprofile=cover.out ./...
       - run: go tool govulncheck ./...
       - name: coverage badge
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          grep -vE '/internal/gen/|_templ\.go:' cover.out > cover.filtered.out
+          grep -v '_templ\.go:' cover.out > cover.filtered.out
           pct=$(go tool cover -func=cover.filtered.out | awk '/^total:/ {sub("%", "", $3); print $3}')
           color=$(awk -v p="$pct" 'BEGIN { print (p >= 80 ? "brightgreen" : p >= 60 ? "green" : p >= 40 ? "yellow" : "red") }')
           git config user.name github-actions
