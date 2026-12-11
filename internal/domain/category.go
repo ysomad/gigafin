@@ -240,8 +240,9 @@ func IconColors() []string {
 	}
 }
 
-// MaxIconImage limits the size of an uploaded icon image, in bytes.
-const MaxIconImage = 256 << 10
+// MaxIconImage limits the size of an uploaded icon image, in bytes: enough for an icon,
+// which the icon picker shrinks to 128 pixels before upload.
+const MaxIconImage = 32 << 10
 
 // Icon is the icon of a category, none when Kind is empty. Value is the icon name of a
 // built-in one, the emoji, or a hash of the image of a custom one, which changes with

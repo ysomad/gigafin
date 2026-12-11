@@ -221,7 +221,6 @@ templ iconPicker(f iconForm) {
 		data-default={ icons.Default }
 		data-emojis={ "/static/dist/icons/emojis.json?v=" + web.Version }
 		data-image={ image }
-		style={ "--icon-color:" + cmp.Or(f.Color, "currentColor") }
 	>
 		<legend>{ kit.T(ctx, "Icon") }</legend>
 		<input type="hidden" name="icon_kind" value={ string(f.Kind) }/>
@@ -229,7 +228,9 @@ templ iconPicker(f iconForm) {
 		<ot-tabs>
 			// the preview leads the line of the tabs, so the picker takes less height
 			<div class="hstack gap-1">
-				<span class="icon-picker-preview" data-preview>
+				// only the preview takes the color: the thousands of icons of the grid
+				// would be drawn anew on every change of it
+				<span class="icon-picker-preview" data-preview style={ "--icon-color:" + cmp.Or(f.Color, "currentColor") }>
 					@kit.CategoryIcon(f.preview(), 32)
 				</span>
 				<button type="button" class="ghost small" data-clear hidden?={ f.Kind == "" } aria-label={ kit.T(ctx, "Remove icon") } title={ kit.T(ctx, "Remove icon") }><svg width="16" height="16" aria-hidden="true"><use href={ kit.Sprite + "x" }></use></svg></button>
@@ -280,11 +281,12 @@ templ iconPicker(f iconForm) {
 				<p class="text-light" data-empty hidden>{ kit.T(ctx, "No emoji match.") }</p>
 			</div>
 			<div role="tabpanel" hidden?={ tab != domain.IconCustom }>
-				<label class="button outline">
-					{ kit.T(ctx, "Upload image") }
-					<input type="file" name="icon_image" accept="image/png,image/jpeg,image/webp,image/gif"/>
-				</label>
-				<small class="text-light">{ kit.T(ctx, "PNG, JPEG, WebP or GIF up to %d KB, best square", domain.MaxIconImage>>10) }</small>
+				// the button opens the file input, which shows only the name of a file
+				<div class="hstack">
+					<button type="button" class="outline" data-upload>{ kit.T(ctx, "Upload image") }</button>
+					<input type="file" name="icon_image" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" hidden/>
+				</div>
+				<small class="text-light">{ kit.T(ctx, "PNG, JPEG, WebP, GIF or SVG, cut to a square") }</small>
 			</div>
 		</ot-tabs>
 	</fieldset>

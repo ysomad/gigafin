@@ -1029,8 +1029,8 @@ type CategoryIconInput struct {
 	Value OptString `json:"value"`
 	// Color of a builtin icon; unset for the text color.
 	Color OptString `json:"color"`
-	// Base64 PNG, JPEG, WebP or GIF of a custom icon, up to 256 KB; unset keeps the image of a custom
-	// icon.
+	// Base64 PNG, JPEG, WebP or GIF of a custom icon, up to 32 KB, best 128 pixels square; unset keeps the
+	// image of a custom icon.
 	Image []byte `json:"image"`
 }
 

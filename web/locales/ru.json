@@ -52,7 +52,7 @@
     "No emoji match.": "Эмодзи не найдены.",
     "No icons match.": "Иконки не найдены.",
     "None": "Нет",
-    "PNG, JPEG, WebP or GIF up to %d KB, best square": "PNG, JPEG, WebP или GIF до %d КБ, лучше квадратная",
+    "PNG, JPEG, WebP, GIF or SVG, cut to a square": "PNG, JPEG, WebP, GIF или SVG, обрежется до квадрата",
     "Parent category": "Родительская категория",
     "Remove icon": "Убрать иконку",
     "Upload image": "Загрузить картинку"

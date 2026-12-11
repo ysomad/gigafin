@@ -257,7 +257,7 @@
       const radio = e.target.parentElement.querySelector('input[type="radio"]');
       radio.value = e.target.value;
       radio.checked = true;
-      picker.style.setProperty('--icon-color', radio.value);
+      picker.querySelector('[data-preview]').style.setProperty('--icon-color', radio.value);
     }
   });
 
@@ -265,20 +265,55 @@
     const picker = pickerOf(e.target);
     if (!picker) return;
     if (e.target.name === 'icon_color') {
-      picker.style.setProperty('--icon-color', e.target.value || 'currentColor');
+      picker.querySelector('[data-preview]').style.setProperty('--icon-color', e.target.value || 'currentColor');
       return;
     }
     if (e.target.name === 'icon_image') {
       const f = e.target.files[0];
-      if (!f) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        previews.set(picker, reader.result);
-        pick(picker, 'custom', '');
-      };
-      reader.readAsDataURL(f);
+      if (f) shrink(picker, e.target, f);
     }
   });
+
+  const dataURL = f =>
+    new Promise((res, rej) => {
+      const reader = new FileReader();
+      reader.onload = () => res(reader.result);
+      reader.onerror = () => rej(reader.error);
+      reader.readAsDataURL(f);
+    });
+
+  // shrink puts in input, in place of the image f picked, the middle square of it
+  // iconSize pixels wide, as WebP, or PNG where the browser does not write WebP: a
+  // photo of any size fits domain.MaxIconImage, and an SVG, which the server does not
+  // take, as it may hold scripts, becomes a picture. It keeps the file as picked when
+  // the browser cannot draw it, for the server to judge.
+  const iconSize = 128;
+  async function shrink(picker, input, f) {
+    let file = f;
+    try {
+      // an <img> of a data: URL, as the CSP allows, draws an SVG too, unlike createImageBitmap
+      const img = new Image();
+      img.src = await dataURL(f);
+      await img.decode();
+      // an SVG without its own size draws at the size asked for
+      const w = img.naturalWidth || iconSize;
+      const h = img.naturalHeight || iconSize;
+      const side = Math.min(w, h);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = Math.min(iconSize, side);
+      canvas.getContext('2d').drawImage(img, (w - side) / 2, (h - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise(res => canvas.toBlob(res, 'image/webp', 0.9));
+      const ext = blob.type === 'image/webp' ? 'webp' : 'png';
+      file = new File([blob], `icon.${ext}`, { type: blob.type });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+    } catch (err) {
+      console.error('icon picker: shrink image', err);
+    }
+    previews.set(picker, await dataURL(file));
+    pick(picker, 'custom', '');
+  }
 
   // Enter in a search would send the form.
   document.addEventListener('keydown', e => {
@@ -295,6 +330,10 @@
     const b = e.target.closest('[data-box] [role="radio"]');
     if (b) {
       pick(picker, b.closest('[data-box]').dataset.box === 'icons' ? 'builtin' : 'emoji', b.dataset.value);
+      return;
+    }
+    if (e.target.closest('[data-upload]')) {
+      field(picker, 'icon_image').click();
       return;
     }
     const chip = e.target.closest('.icon-picker-groups [data-group]');

@@ -1,5 +1,5 @@
 /* Icon picker of a category form, see categories.iconPicker and web/js/icon-picker.js:
-   a preview of the icon beside the tabs of built-in icons drawn in --icon-color, of emojis
+   a preview of the icon, drawn in its --icon-color, beside the tabs of built-in icons, of emojis
    and of an upload. Icons and emojis are buttons in grids by group in a scrolling box,
    colors round swatches. */
 .icon-picker {
@@ -115,7 +115,7 @@
     padding: 0;
     font-size: 24px;
     line-height: 1;
-    color: var(--icon-color);
+    color: inherit;
     background: none;
     border: 2px solid transparent;
     border-radius: var(--radius-large);
@@ -192,21 +192,5 @@
         opacity: 0;
       }
     }
-  }
-}
-
-/* The upload is a button, its file input kept for the keyboard but out of sight. */
-.icon-picker label.button {
-  justify-self: start;
-  margin: 0;
-  > input[type="file"] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    opacity: 0;
-  }
-  &:has(:focus-visible) {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
   }
 }

@@ -697,7 +697,7 @@ components:
         image:
           type: string
           format: byte
-          description: Base64 PNG, JPEG, WebP or GIF of a custom icon, up to 256 KB; unset keeps the image of a custom icon.
+          description: Base64 PNG, JPEG, WebP or GIF of a custom icon, up to 32 KB, best 128 pixels square; unset keeps the image of a custom icon.
     CategoryIconList:
       type: object
       required: [items]
