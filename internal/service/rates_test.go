@@ -2,7 +2,6 @@ package service_test
 
 import (
 	"context"
-	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -49,11 +48,10 @@ func TestRates(t *testing.T) {
 	fetcher := &fakeFetcher{}
 	// Sunday 2026-10-11
 	clock := timex.Fixed(time.Date(2026, 10, 11, 12, 0, 0, 0, time.UTC))
-	svc, err := service.New(store, clock, slog.New(slog.DiscardHandler), service.Options{
+	svc := newServices(t, store, clock, service.Options{
 		Session:      domain.SessionLifetime{Max: time.Hour, Idle: time.Hour},
 		RateFetchers: map[domain.RateSource]service.RateFetcher{domain.RateSourceCBR: fetcher},
 	})
-	require.NoError(t, err)
 	ctx := t.Context()
 
 	userID := newUser(t, store)
@@ -124,16 +122,15 @@ func TestRatesPerUser(t *testing.T) {
 	store := repotest.New(t)
 	fetcher := &fakeFetcher{}
 	clock := timex.Fixed(time.Date(2026, 10, 11, 12, 0, 0, 0, time.UTC))
-	svc, err := service.New(store, clock, slog.New(slog.DiscardHandler), service.Options{
+	svc := newServices(t, store, clock, service.Options{
 		Session:      domain.SessionLifetime{Max: time.Hour, Idle: time.Hour},
 		RateFetchers: map[domain.RateSource]service.RateFetcher{domain.RateSourceCBR: fetcher},
 	})
-	require.NoError(t, err)
 	ctx := t.Context()
 
 	alice, bob := newUser(t, store), newUser(t, store)
 	for _, id := range []int64{alice, bob} {
-		err = svc.Settings.Set(ctx, id, domain.Settings{RateSource: domain.RateSourceCBR, PrimaryCurrency: "USD"})
+		err := svc.Settings.Set(ctx, id, domain.Settings{RateSource: domain.RateSourceCBR, PrimaryCurrency: "USD"})
 		require.NoError(t, err)
 	}
 

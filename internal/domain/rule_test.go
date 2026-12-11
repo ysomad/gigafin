@@ -43,38 +43,52 @@ func TestConditionMatch(t *testing.T) {
 		MCC:         "5411",
 	}
 	tests := []struct {
+		name string
 		give domain.Condition
 		want bool
 	}{
-		{give: cond(domain.RuleFieldPayee, domain.CondIs, "пятерочка 123"), want: true},
-		{give: cond(domain.RuleFieldPayee, domain.CondIs, "Пятёрочка")},
-		{give: cond(domain.RuleFieldPayee, domain.CondIsNot, "Магнит"), want: true},
-		{give: cond(domain.RuleFieldPayee, domain.CondContains, "ПЯТЁР"), want: true},
-		{give: cond(domain.RuleFieldPayee, domain.CondNotContains, "пятер")},
-		{give: cond(domain.RuleFieldSourcePayee, domain.CondOneOf, "x", "pyaterochka 123 moscow"), want: true},
-		{give: cond(domain.RuleFieldSourcePayee, domain.CondNotOneOf, "x", "y"), want: true},
-		{give: cond(domain.RuleFieldSourcePayee, domain.CondMatches, `^pyaterochka \d+`), want: true},
+		{name: "payee is ignores case and ё", give: cond(domain.RuleFieldPayee, domain.CondIs, "пятерочка 123"), want: true},
+		{name: "payee is needs the whole value", give: cond(domain.RuleFieldPayee, domain.CondIs, "Пятёрочка")},
+		{name: "payee is not", give: cond(domain.RuleFieldPayee, domain.CondIsNot, "Магнит"), want: true},
+		{name: "payee contains ignores case", give: cond(domain.RuleFieldPayee, domain.CondContains, "ПЯТЁР"), want: true},
+		{name: "payee not contains ignores ё", give: cond(domain.RuleFieldPayee, domain.CondNotContains, "пятер")},
 		{
+			name: "source payee one of",
+			give: cond(domain.RuleFieldSourcePayee, domain.CondOneOf, "x", "pyaterochka 123 moscow"),
+			want: true,
+		},
+		{name: "source payee not one of", give: cond(domain.RuleFieldSourcePayee, domain.CondNotOneOf, "x", "y"), want: true},
+		{
+			name: "source payee matches ignoring case",
+			give: cond(domain.RuleFieldSourcePayee, domain.CondMatches, `^pyaterochka \d+`),
+			want: true,
+		},
+		{
+			name: "source payee matches a class",
 			give: domain.Condition{Field: domain.RuleFieldSourcePayee, Op: domain.CondMatches, Values: []string{`\D{3}$`}},
 			want: true,
 		},
-		{give: cond(domain.RuleFieldNote, domain.CondContains, "LUN"), want: true},
-		{give: cond(domain.RuleFieldMCC, domain.CondOneOf, "5411", "5812"), want: true},
-		{give: cond(domain.RuleFieldAmount, domain.CondIs, "100,00"), want: true},
-		{give: cond(domain.RuleFieldAmount, domain.CondApprox, "107"), want: true},
-		{give: cond(domain.RuleFieldAmount, domain.CondApprox, "109")},
-		{give: cond(domain.RuleFieldAmount, domain.CondBetween, "50", "100"), want: true},
-		{give: cond(domain.RuleFieldAmount, domain.CondGt, "100")},
-		{give: cond(domain.RuleFieldAmount, domain.CondGte, "100"), want: true},
-		{give: cond(domain.RuleFieldAmount, domain.CondLt, "100.01"), want: true},
-		{give: cond(domain.RuleFieldAmount, domain.CondLte, "99")},
-		{give: cond(domain.RuleFieldAccount, domain.CondIs, "1"), want: true},
-		{give: cond(domain.RuleFieldCategory, domain.CondNotOneOf, "11", "20"), want: true},
-		{give: cond(domain.RuleFieldCategory, domain.CondIsNot, "10")},
-		{give: cond(domain.RuleFieldType, domain.CondIs, "income")},
+		{name: "note contains ignores case", give: cond(domain.RuleFieldNote, domain.CondContains, "LUN"), want: true},
+		{name: "mcc one of", give: cond(domain.RuleFieldMCC, domain.CondOneOf, "5411", "5812"), want: true},
+		{name: "amount is takes a comma", give: cond(domain.RuleFieldAmount, domain.CondIs, "100,00"), want: true},
+		{name: "amount approx near", give: cond(domain.RuleFieldAmount, domain.CondApprox, "107"), want: true},
+		{name: "amount approx too far", give: cond(domain.RuleFieldAmount, domain.CondApprox, "109")},
+		{
+			name: "amount between is inclusive",
+			give: cond(domain.RuleFieldAmount, domain.CondBetween, "50", "100"),
+			want: true,
+		},
+		{name: "amount gt is strict", give: cond(domain.RuleFieldAmount, domain.CondGt, "100")},
+		{name: "amount gte", give: cond(domain.RuleFieldAmount, domain.CondGte, "100"), want: true},
+		{name: "amount lt", give: cond(domain.RuleFieldAmount, domain.CondLt, "100.01"), want: true},
+		{name: "amount lte", give: cond(domain.RuleFieldAmount, domain.CondLte, "99")},
+		{name: "account is", give: cond(domain.RuleFieldAccount, domain.CondIs, "1"), want: true},
+		{name: "category not one of", give: cond(domain.RuleFieldCategory, domain.CondNotOneOf, "11", "20"), want: true},
+		{name: "category is not", give: cond(domain.RuleFieldCategory, domain.CondIsNot, "10")},
+		{name: "type is", give: cond(domain.RuleFieldType, domain.CondIs, "income")},
 	}
 	for _, tt := range tests {
-		t.Run(string(tt.give.Field)+" "+string(tt.give.Op)+" "+tt.give.Values[0], func(t *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
 			rule := domain.Rule{

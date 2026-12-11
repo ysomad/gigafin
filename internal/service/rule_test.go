@@ -13,6 +13,8 @@ import (
 	"github.com/ysomad/gigafin/internal/errors"
 	"github.com/ysomad/gigafin/internal/pagination"
 	"github.com/ysomad/gigafin/internal/repository/repotest"
+	"github.com/ysomad/gigafin/internal/service"
+	"github.com/ysomad/gigafin/internal/timex"
 )
 
 // payeeRule returns a rule setting the category with catID when the payee matches
@@ -356,7 +358,7 @@ func TestRulesRun(t *testing.T) {
 func TestRulesInvalidStoredRuleSkipped(t *testing.T) {
 	t.Parallel()
 	d := repotest.New(t)
-	svc := newServices(t, d)
+	svc := newServices(t, d, timex.System{}, service.Options{})
 	uid := newUser(t, d)
 	ctx := t.Context()
 

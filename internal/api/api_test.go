@@ -21,6 +21,23 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
+var _session = domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour}
+
+// newClient serves the API over fresh services.
+func newClient(t *testing.T) (*service.Services, client) {
+	t.Helper()
+	svc, err := service.New(repotest.New(t), timex.System{}, slog.New(slog.DiscardHandler),
+		service.Options{Session: _session})
+	require.NoError(t, err)
+	h, err := api.New(svc, slog.New(slog.DiscardHandler))
+	require.NoError(t, err)
+	mux := http.NewServeMux()
+	mux.Handle(api.PathPrefix+"/", h)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return svc, client{t: t, srv: srv}
+}
+
 type client struct {
 	t   *testing.T
 	srv *httptest.Server
@@ -55,18 +72,8 @@ func (c client) do(method, path, token, body string) (int, map[string]any) {
 
 func TestAPI(t *testing.T) {
 	t.Parallel()
-	svc, err := service.New(repotest.New(t), timex.System{}, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
-	})
-	require.NoError(t, err)
+	svc, c := newClient(t)
 	a := svc.Auth
-	h, err := api.New(svc, slog.New(slog.DiscardHandler))
-	require.NoError(t, err)
-	mux := http.NewServeMux()
-	mux.Handle(api.PathPrefix+"/", h)
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	c := client{t: t, srv: srv}
 	ctx := t.Context()
 
 	u, err := a.CreateUser(ctx, "alice", "password1234", "UTC", "user")
@@ -95,7 +102,7 @@ func TestAPI(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			c := client{t: t, srv: srv}
+			c := client{t: t, srv: c.srv}
 			status, body := c.do(tt.giveMethod, "/accounts", tt.giveToken, `{"name":"Card","currency":"RUB"}`)
 			assert.Equal(t, tt.wantStatus, status)
 			assert.Equal(t, tt.wantCode, body["code"])
@@ -286,17 +293,7 @@ func num(t *testing.T, v any) string {
 
 func TestAPIRules(t *testing.T) {
 	t.Parallel()
-	svc, err := service.New(repotest.New(t), timex.System{}, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
-	})
-	require.NoError(t, err)
-	h, err := api.New(svc, slog.New(slog.DiscardHandler))
-	require.NoError(t, err)
-	mux := http.NewServeMux()
-	mux.Handle(api.PathPrefix+"/", h)
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	c := client{t: t, srv: srv}
+	svc, c := newClient(t)
 	ctx := t.Context()
 
 	u, err := svc.Auth.CreateUser(ctx, "alice", "password1234", "UTC", "user")

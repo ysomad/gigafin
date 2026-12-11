@@ -9,12 +9,14 @@ import (
 	"github.com/ysomad/gigafin/internal/domain"
 	"github.com/ysomad/gigafin/internal/errors"
 	"github.com/ysomad/gigafin/internal/repository/repotest"
+	"github.com/ysomad/gigafin/internal/service"
+	"github.com/ysomad/gigafin/internal/timex"
 )
 
 func TestSettings(t *testing.T) {
 	t.Parallel()
 
-	svc := newServices(t, repotest.New(t))
+	svc := newServices(t, repotest.New(t), timex.System{}, service.Options{})
 	ctx := t.Context()
 	u, err := svc.Auth.CreateUser(ctx, "alice", "password1234", "UTC", "user")
 	require.NoError(t, err)

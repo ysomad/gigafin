@@ -53,38 +53,50 @@ func TestRateGaps(t *testing.T) {
 
 	today := rateDay("2026-11-04")
 	tests := []struct {
-		name   string
-		first  time.Time
-		stored domain.DateRange
-		want   []domain.DateRange
+		name       string
+		giveFirst  time.Time
+		giveStored domain.DateRange
+		want       []domain.DateRange
 	}{
 		{
-			"none stored", rateDay("2026-01-01"),
-			domain.DateRange{},
-			[]domain.DateRange{{From: rateDay("2026-01-01"), To: today}},
-		},
-		{"up to date", rateDay("2026-01-01"), domain.DateRange{From: rateDay("2026-01-01"), To: today}, nil},
-		{
-			"older operations", rateDay("2025-12-01"),
-			domain.DateRange{From: rateDay("2026-01-01"), To: today},
-			[]domain.DateRange{{From: rateDay("2025-12-01"), To: rateDay("2025-12-31")}},
+			name:       "none stored",
+			giveFirst:  rateDay("2026-01-01"),
+			giveStored: domain.DateRange{},
+			want:       []domain.DateRange{{From: rateDay("2026-01-01"), To: today}},
 		},
 		{
-			"behind, refetches the last week", rateDay("2026-01-01"),
-			domain.DateRange{From: rateDay("2026-01-01"), To: rateDay("2026-11-01")},
-			[]domain.DateRange{{From: rateDay("2026-10-25"), To: today}},
+			name:       "up to date",
+			giveFirst:  rateDay("2026-01-01"),
+			giveStored: domain.DateRange{From: rateDay("2026-01-01"), To: today},
 		},
 		{
-			"refetch stays in stored", rateDay("2026-11-01"),
-			domain.DateRange{From: rateDay("2026-11-01"), To: rateDay("2026-11-02")},
-			[]domain.DateRange{{From: rateDay("2026-11-01"), To: today}},
+			name:       "older operations",
+			giveFirst:  rateDay("2025-12-01"),
+			giveStored: domain.DateRange{From: rateDay("2026-01-01"), To: today},
+			want:       []domain.DateRange{{From: rateDay("2025-12-01"), To: rateDay("2025-12-31")}},
 		},
-		{"first in the future", rateDay("2026-12-01"), domain.DateRange{}, nil},
+		{
+			name:       "behind, refetches the last week",
+			giveFirst:  rateDay("2026-01-01"),
+			giveStored: domain.DateRange{From: rateDay("2026-01-01"), To: rateDay("2026-11-01")},
+			want:       []domain.DateRange{{From: rateDay("2026-10-25"), To: today}},
+		},
+		{
+			name:       "refetch stays in stored",
+			giveFirst:  rateDay("2026-11-01"),
+			giveStored: domain.DateRange{From: rateDay("2026-11-01"), To: rateDay("2026-11-02")},
+			want:       []domain.DateRange{{From: rateDay("2026-11-01"), To: today}},
+		},
+		{
+			name:       "first in the future",
+			giveFirst:  rateDay("2026-12-01"),
+			giveStored: domain.DateRange{},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.want, domain.RateGaps(tt.first, today, tt.stored))
+			assert.Equal(t, tt.want, domain.RateGaps(tt.giveFirst, today, tt.giveStored))
 		})
 	}
 }

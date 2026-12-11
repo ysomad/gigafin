@@ -67,42 +67,42 @@ func TestCarryPlans(t *testing.T) {
 	}
 
 	tests := []struct {
-		name   string
-		in     []domain.Plan
-		to     string
-		expect []domain.Plan
+		name      string
+		give      []domain.Plan
+		giveMonth string
+		want      []domain.Plan
 	}{
 		{
-			name:   "latest repeating wins",
-			in:     []domain.Plan{plan(1, "2026-10", "RUB", 100, true), plan(1, "2026-11", "RUB", 200, true)},
-			to:     "2026-12",
-			expect: []domain.Plan{plan(1, "2026-12", "RUB", 200, true)},
+			name:      "latest repeating wins",
+			give:      []domain.Plan{plan(1, "2026-10", "RUB", 100, true), plan(1, "2026-11", "RUB", 200, true)},
+			giveMonth: "2026-12",
+			want:      []domain.Plan{plan(1, "2026-12", "RUB", 200, true)},
 		},
 		{
-			name:   "one month change is not carried",
-			in:     []domain.Plan{plan(1, "2026-10", "RUB", 100, true), plan(1, "2026-11", "RUB", 200, false)},
-			to:     "2026-12",
-			expect: []domain.Plan{plan(1, "2026-12", "RUB", 100, true)},
+			name:      "one month change is not carried",
+			give:      []domain.Plan{plan(1, "2026-10", "RUB", 100, true), plan(1, "2026-11", "RUB", 200, false)},
+			giveMonth: "2026-12",
+			want:      []domain.Plan{plan(1, "2026-12", "RUB", 100, true)},
 		},
 		{
-			name: "currencies carry separately",
-			in:   []domain.Plan{plan(1, "2026-10", "RUB", 100, true), plan(1, "2026-11", "USD", 5, true)},
-			to:   "2026-12",
-			expect: []domain.Plan{
+			name:      "currencies carry separately",
+			give:      []domain.Plan{plan(1, "2026-10", "RUB", 100, true), plan(1, "2026-11", "USD", 5, true)},
+			giveMonth: "2026-12",
+			want: []domain.Plan{
 				plan(1, "2026-12", "RUB", 100, true), plan(1, "2026-12", "USD", 5, true),
 			},
 		},
 		{
-			name:   "plans of month and later are ignored",
-			in:     []domain.Plan{plan(1, "2026-12", "RUB", 100, true), plan(2, "2027-01", "RUB", 5, true)},
-			to:     "2026-12",
-			expect: []domain.Plan{},
+			name:      "plans of month and later are ignored",
+			give:      []domain.Plan{plan(1, "2026-12", "RUB", 100, true), plan(2, "2027-01", "RUB", 5, true)},
+			giveMonth: "2026-12",
+			want:      []domain.Plan{},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			assert.Equal(t, tt.expect, domain.CarryPlans(tt.in, month(tt.to)))
+			assert.Equal(t, tt.want, domain.CarryPlans(tt.give, month(tt.giveMonth)))
 		})
 	}
 }

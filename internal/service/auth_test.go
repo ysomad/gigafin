@@ -2,7 +2,6 @@ package service_test
 
 import (
 	"bytes"
-	"log/slog"
 	"strings"
 	"sync"
 	"testing"
@@ -19,10 +18,10 @@ import (
 	"github.com/ysomad/gigafin/internal/totp"
 )
 
-func TestLoginSessions(t *testing.T) {
+func TestCreateUser_Validation(t *testing.T) {
 	t.Parallel()
 
-	svc := newServices(t, repotest.New(t)).Auth
+	svc := newServices(t, repotest.New(t), timex.System{}, service.Options{}).Auth
 	ctx := t.Context()
 
 	_, err := svc.CreateUser(ctx, "alice", "short", "UTC", "user")
@@ -30,10 +29,19 @@ func TestLoginSessions(t *testing.T) {
 	_, err = svc.CreateUser(ctx, "alice", "password1234", "Mars/Olympus", "user")
 	require.ErrorIs(t, err, errors.ErrInvalid)
 
-	u, err := svc.CreateUser(ctx, "alice", "password1234", "Europe/Moscow", "user")
+	_, err = svc.CreateUser(ctx, "alice", "password1234", "Europe/Moscow", "user")
 	require.NoError(t, err)
 	_, err = svc.CreateUser(ctx, "alice", "password1234", "UTC", "user")
 	require.ErrorIs(t, err, errors.ErrExists)
+}
+
+func TestLogin(t *testing.T) {
+	t.Parallel()
+
+	svc := newServices(t, repotest.New(t), timex.System{}, service.Options{}).Auth
+	ctx := t.Context()
+	u, err := svc.CreateUser(ctx, "alice", "password1234", "Europe/Moscow", "user")
+	require.NoError(t, err)
 
 	_, err = svc.Login(ctx, "alice", "password5678", "Firefox")
 	require.ErrorIs(t, err, errors.ErrUnauthorized)
@@ -52,48 +60,76 @@ func TestLoginSessions(t *testing.T) {
 	got, err := svc.SessionUser(ctx, in.Token)
 	require.NoError(t, err)
 	assert.Equal(t, u.ID, got.ID)
-	token := in.Token
+}
+
+func TestSetPasswordByLogin_EndsSessions(t *testing.T) {
+	t.Parallel()
+
+	svc := newServices(t, repotest.New(t), timex.System{}, service.Options{}).Auth
+	ctx := t.Context()
+	_, err := svc.CreateUser(ctx, "alice", "password1234", "UTC", "user")
+	require.NoError(t, err)
+	in, err := svc.Login(ctx, "alice", "password1234", "Firefox")
+	require.NoError(t, err)
 
 	require.NoError(t, svc.SetPasswordByLogin(ctx, "alice", "password5678", false))
-	_, err = svc.SessionUser(ctx, token)
+	_, err = svc.SessionUser(ctx, in.Token)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "password change ends sessions")
-
-	in, err = svc.Login(ctx, "alice", "password5678", "Firefox")
+	_, err = svc.Login(ctx, "alice", "password5678", "Firefox")
 	require.NoError(t, err)
-	token = in.Token
-	_, err = svc.ChangePassword(ctx, u.ID, "password1234", "password9012", "Firefox", false)
+}
+
+func TestChangePassword_EndsOtherSessions(t *testing.T) {
+	t.Parallel()
+
+	svc := newServices(t, repotest.New(t), timex.System{}, service.Options{}).Auth
+	ctx := t.Context()
+	u, err := svc.CreateUser(ctx, "alice", "password1234", "UTC", "user")
+	require.NoError(t, err)
+	in, err := svc.Login(ctx, "alice", "password1234", "Firefox")
+	require.NoError(t, err)
+	token := in.Token
+
+	_, err = svc.ChangePassword(ctx, u.ID, "password5678", "password9012", "Firefox", false)
 	require.ErrorIs(t, err, errors.ErrUnauthorized)
-	_, err = svc.ChangePassword(ctx, u.ID, "password5678", "short", "Firefox", false)
+	_, err = svc.ChangePassword(ctx, u.ID, "password1234", "short", "Firefox", false)
 	require.ErrorIs(t, err, errors.ErrInvalid)
 	_, err = svc.SessionUser(ctx, token)
 	require.NoError(t, err, "failed change keeps sessions")
 
-	newToken, err := svc.ChangePassword(ctx, u.ID, "password5678", "password9012", "Firefox", false)
+	newToken, err := svc.ChangePassword(ctx, u.ID, "password1234", "password9012", "Firefox", false)
 	require.NoError(t, err)
 	_, err = svc.SessionUser(ctx, token)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "password change ends other sessions")
-	got, err = svc.SessionUser(ctx, newToken)
+	got, err := svc.SessionUser(ctx, newToken)
 	require.NoError(t, err)
 	assert.Equal(t, u.ID, got.ID)
-
-	in, err = svc.Login(ctx, "alice", "password9012", "Firefox")
+	_, err = svc.Login(ctx, "alice", "password9012", "Firefox")
 	require.NoError(t, err)
-	token = in.Token
-	require.NoError(t, svc.Logout(ctx, token))
-	_, err = svc.SessionUser(ctx, token)
+}
+
+func TestLogout(t *testing.T) {
+	t.Parallel()
+
+	svc := newServices(t, repotest.New(t), timex.System{}, service.Options{}).Auth
+	ctx := t.Context()
+	_, err := svc.CreateUser(ctx, "alice", "password1234", "UTC", "user")
+	require.NoError(t, err)
+	in, err := svc.Login(ctx, "alice", "password1234", "Firefox")
+	require.NoError(t, err)
+
+	require.NoError(t, svc.Logout(ctx, in.Token))
+	_, err = svc.SessionUser(ctx, in.Token)
 	require.ErrorIs(t, err, errors.ErrUnauthorized)
 }
 
 func TestSessionIdleExpiry(t *testing.T) {
 	t.Parallel()
 
-	clock := new(timex.Fixed(time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)))
-	svc, err := service.New(repotest.New(t), clock, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
-	})
-	require.NoError(t, err)
+	clock := &fakeClock{now: time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)}
+	svc := newServices(t, repotest.New(t), clock, service.Options{})
 	a, ctx := svc.Auth, t.Context()
-	_, err = a.CreateUser(ctx, "alice", "password1234", "UTC", "user")
+	_, err := a.CreateUser(ctx, "alice", "password1234", "UTC", "user")
 	require.NoError(t, err)
 	in, err := a.Login(ctx, "alice", "password1234", "")
 	require.NoError(t, err)
@@ -101,11 +137,11 @@ func TestSessionIdleExpiry(t *testing.T) {
 
 	// used every 6 days the session lives past the idle limit
 	for range 3 {
-		*clock = timex.Fixed(clock.Now().Add(6 * 24 * time.Hour))
+		clock.add(6 * 24 * time.Hour)
 		_, err = a.SessionUser(ctx, token)
 		require.NoError(t, err)
 	}
-	*clock = timex.Fixed(clock.Now().Add(7 * 24 * time.Hour))
+	clock.add(7 * 24 * time.Hour)
 	_, err = a.SessionUser(ctx, token)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "idle too long")
 }
@@ -113,7 +149,7 @@ func TestSessionIdleExpiry(t *testing.T) {
 func TestAPIKeys(t *testing.T) {
 	t.Parallel()
 
-	svc := newServices(t, repotest.New(t)).Auth
+	svc := newServices(t, repotest.New(t), timex.System{}, service.Options{}).Auth
 	ctx := t.Context()
 
 	u, err := svc.CreateUser(ctx, "alice", "password1234", "UTC", "user")
@@ -168,7 +204,7 @@ func TestAPIKeys(t *testing.T) {
 func TestPasswordChangeRevokesAPIKeys(t *testing.T) {
 	t.Parallel()
 
-	svc := newServices(t, repotest.New(t)).Auth
+	svc := newServices(t, repotest.New(t), timex.System{}, service.Options{}).Auth
 	ctx := t.Context()
 
 	u, err := svc.CreateUser(ctx, "alice", "password1234", "UTC", "user")
@@ -200,11 +236,8 @@ func TestPasswordChangeRevokesAPIKeys(t *testing.T) {
 func TestListRevokeSessions(t *testing.T) {
 	t.Parallel()
 
-	clock := new(timex.Fixed(time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)))
-	svc, err := service.New(repotest.New(t), clock, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
-	})
-	require.NoError(t, err)
+	clock := &fakeClock{now: time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)}
+	svc := newServices(t, repotest.New(t), clock, service.Options{})
 	a, ctx := svc.Auth, t.Context()
 	u, err := a.CreateUser(ctx, "alice", "password1234", "UTC", "user")
 	require.NoError(t, err)
@@ -214,7 +247,7 @@ func TestListRevokeSessions(t *testing.T) {
 	in, err := a.Login(ctx, "alice", "password1234", "Old/1.0")
 	require.NoError(t, err)
 	old := in.Token
-	*clock = timex.Fixed(clock.Now().Add(7 * 24 * time.Hour))
+	clock.add(7 * 24 * time.Hour)
 	in, err = a.Login(ctx, "alice", "password1234", "  Phone/2.0 ")
 	require.NoError(t, err)
 	phone := in.Token
@@ -248,11 +281,8 @@ func TestListRevokeSessions(t *testing.T) {
 func TestAPIKeyExpiry(t *testing.T) {
 	t.Parallel()
 
-	clock := new(timex.Fixed(time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)))
-	svc, err := service.New(repotest.New(t), clock, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
-	})
-	require.NoError(t, err)
+	clock := &fakeClock{now: time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)}
+	svc := newServices(t, repotest.New(t), clock, service.Options{})
 	a, ctx := svc.Auth, t.Context()
 	u, err := a.CreateUser(ctx, "alice", "password1234", "UTC", "user")
 	require.NoError(t, err)
@@ -267,15 +297,15 @@ func TestAPIKeyExpiry(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, foreverKey.ExpiresAt.IsZero())
 
-	*clock = timex.Fixed(clock.Now().Add(7*24*time.Hour - time.Second))
+	clock.add(7*24*time.Hour - time.Second)
 	_, err = a.AuthenticateAPIKey(ctx, week, domain.ScopeRead)
 	require.NoError(t, err)
 
-	*clock = timex.Fixed(clock.Now().Add(time.Second))
+	clock.add(time.Second)
 	_, err = a.AuthenticateAPIKey(ctx, week, domain.ScopeRead)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "expired")
 
-	*clock = timex.Fixed(clock.Now().Add(10 * 365 * 24 * time.Hour))
+	clock.add(10 * 365 * 24 * time.Hour)
 	_, err = a.AuthenticateAPIKey(ctx, forever, domain.ScopeRead)
 	require.NoError(t, err)
 
@@ -289,12 +319,10 @@ func TestAPIKeyExpiry(t *testing.T) {
 func TestTwoFactor(t *testing.T) {
 	t.Parallel()
 
-	clock := new(timex.Fixed(time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)))
-	svc, err := service.New(repotest.New(t), clock, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
+	clock := &fakeClock{now: time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC)}
+	svc := newServices(t, repotest.New(t), clock, service.Options{
 		TOTPKey: bytes.Repeat([]byte{7}, 32),
 	})
-	require.NoError(t, err)
 	a, ctx := svc.Auth, t.Context()
 	u, err := a.CreateUser(ctx, "alice", "password1234", "UTC", "user")
 	require.NoError(t, err)
@@ -305,7 +333,7 @@ func TestTwoFactor(t *testing.T) {
 		return c
 	}
 	// next moves the clock to the next TOTP step, since a code works once
-	next := func() { *clock = timex.Fixed(clock.Now().Add(totp.Period)) }
+	next := func() { clock.add(totp.Period) }
 
 	in, err := a.Login(ctx, "alice", "password1234", "Old")
 	require.NoError(t, err)
@@ -408,7 +436,7 @@ func TestTwoFactor(t *testing.T) {
 	{
 		in, err := a.Login(ctx, "alice", "password1234", "Firefox")
 		require.NoError(t, err)
-		*clock = timex.Fixed(clock.Now().Add(domain.LoginChallengeTTL))
+		clock.add(domain.LoginChallengeTTL)
 		_, err = a.LoginTwoFactor(ctx, in.Token, code(secret))
 		require.ErrorIs(t, err, domain.ErrLoginExpired)
 	}
@@ -470,7 +498,7 @@ func TestTwoFactor(t *testing.T) {
 func TestTwoFactorWithoutKey(t *testing.T) {
 	t.Parallel()
 
-	a, ctx := newServices(t, repotest.New(t)).Auth, t.Context()
+	a, ctx := newServices(t, repotest.New(t), timex.System{}, service.Options{}).Auth, t.Context()
 	u, err := a.CreateUser(ctx, "alice", "password1234", "UTC", "user")
 	require.NoError(t, err)
 

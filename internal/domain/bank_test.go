@@ -15,29 +15,31 @@ func TestNormalizePhone(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		in   string
+		give string
 		want string
 	}{
-		{in: "+79991234567", want: "+79991234567"},
-		{in: "+7 (999) 123-45-67", want: "+79991234567"},
-		{in: "89991234567", want: "+79991234567"},
-		{in: "79991234567", want: "+79991234567"},
-		{in: "+375291234567", want: "+375291234567"},
-		{in: "9991234567"},
-		{in: ""},
-		{in: "+7999123456789012"},
+		{give: "+79991234567", want: "+79991234567"},
+		{give: "+7 (999) 123-45-67", want: "+79991234567"},
+		{give: "89991234567", want: "+79991234567"},
+		{give: "79991234567", want: "+79991234567"},
+		{give: "+375291234567", want: "+375291234567"},
 	}
 	for _, tt := range tests {
-		t.Run(tt.in, func(t *testing.T) {
+		t.Run(tt.give, func(t *testing.T) {
 			t.Parallel()
-			got, err := domain.NormalizePhone(tt.in)
-			if tt.want == "" {
-				require.ErrorIs(t, err, errors.ErrInvalid)
-				return
-			}
+			got, err := domain.NormalizePhone(tt.give)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
 		})
+	}
+}
+
+func TestNormalizePhone_Invalid(t *testing.T) {
+	t.Parallel()
+
+	for _, give := range []string{"9991234567", "", "+7999123456789012"} {
+		_, err := domain.NormalizePhone(give)
+		require.ErrorIs(t, err, errors.ErrInvalid, give)
 	}
 }
 

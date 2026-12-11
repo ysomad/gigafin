@@ -15,29 +15,30 @@ func TestParse(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		give    string
-		want    string
-		wantErr bool
+		give string
+		want string
 	}{
 		{give: "1040", want: "1040"},
 		{give: "-1 040,50", want: "-1040.5"},
 		{give: "1\u00a0234.05", want: "1234.05"},
 		{give: " 0,1 ", want: "0.1"},
-		{give: "", wantErr: true},
-		{give: "abc", wantErr: true},
-		{give: "1e2000000000", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.give, func(t *testing.T) {
 			t.Parallel()
 			got, err := money.Parse(tt.give)
-			if tt.wantErr {
-				require.ErrorIs(t, err, errors.ErrInvalid)
-				return
-			}
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got.String())
 		})
+	}
+}
+
+func TestParse_Invalid(t *testing.T) {
+	t.Parallel()
+
+	for _, give := range []string{"", "abc", "1e2000000000"} {
+		_, err := money.Parse(give)
+		require.ErrorIs(t, err, errors.ErrInvalid, give)
 	}
 }
 
@@ -45,30 +46,43 @@ func TestToMinor(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name     string
-		give     string
-		currency string
-		want     int64
-		wantErr  error
+		name         string
+		give         string
+		giveCurrency string
+		want         int64
 	}{
-		{name: "rub", give: "1040.5", currency: "RUB", want: 104050},
-		{name: "negative", give: "-0.01", currency: "USD", want: -1},
-		{name: "jpy", give: "1500", currency: "JPY", want: 1500},
-		{name: "kwd", give: "1.234", currency: "KWD", want: 1234},
-		{name: "too precise", give: "1.001", currency: "RUB", wantErr: errors.ErrInvalid},
-		{name: "jpy fraction", give: "1.5", currency: "JPY", wantErr: errors.ErrInvalid},
-		{name: "unknown", give: "1", currency: "XXX", wantErr: errors.ErrInvalid},
+		{name: "rub", give: "1040.5", giveCurrency: "RUB", want: 104050},
+		{name: "negative", give: "-0.01", giveCurrency: "USD", want: -1},
+		{name: "jpy", give: "1500", giveCurrency: "JPY", want: 1500},
+		{name: "kwd", give: "1.234", giveCurrency: "KWD", want: 1234},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got, err := money.MustParse(tt.give).ToMinor(tt.currency)
-			if tt.wantErr != nil {
-				require.ErrorIs(t, err, tt.wantErr)
-				return
-			}
+			got, err := money.MustParse(tt.give).ToMinor(tt.giveCurrency)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+func TestToMinor_Invalid(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		give         string
+		giveCurrency string
+	}{
+		{name: "too precise", give: "1.001", giveCurrency: "RUB"},
+		{name: "jpy fraction", give: "1.5", giveCurrency: "JPY"},
+		{name: "unknown currency", give: "1", giveCurrency: "XXX"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := money.MustParse(tt.give).ToMinor(tt.giveCurrency)
+			require.ErrorIs(t, err, errors.ErrInvalid)
 		})
 	}
 }

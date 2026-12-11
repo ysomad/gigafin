@@ -2,7 +2,6 @@ package service_test
 
 import (
 	"context"
-	"log/slog"
 	"strconv"
 	"sync"
 	"testing"
@@ -18,24 +17,6 @@ import (
 	"github.com/ysomad/gigafin/internal/repository/repotest"
 	"github.com/ysomad/gigafin/internal/service"
 )
-
-// clock is a clock tests move.
-type clock struct {
-	mu  sync.Mutex
-	now time.Time
-}
-
-func (c *clock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
-}
-
-func (c *clock) add(d time.Duration) {
-	c.mu.Lock()
-	c.now = c.now.Add(d)
-	c.mu.Unlock()
-}
 
 type fakeLogin struct{ step string }
 
@@ -132,7 +113,7 @@ type bankFixture struct {
 	store  *repository.Store
 	svc    *service.Services
 	bank   *fakeBank
-	clock  *clock
+	clock  *fakeClock
 	userID int64
 	black  domain.Account
 }
@@ -151,15 +132,13 @@ func newBankFixture(t *testing.T) bankFixture {
 		},
 		records: make(map[string][]domain.Record),
 	}
-	c := &clock{now: time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)}
-	svc, err := service.New(store, c, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
+	c := &fakeClock{now: time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)}
+	svc := newServices(t, store, c, service.Options{
 		Banks: service.BankOptions{
 			Clients: map[domain.Bank]service.BankClient{domain.BankTBank: bank},
 			Key:     make([]byte, 32), SyncInterval: 15 * time.Minute, SyncOverlap: 14 * 24 * time.Hour,
 		},
 	})
-	require.NoError(t, err)
 	f := bankFixture{store: store, svc: svc, bank: bank, clock: c, userID: newUser(t, store)}
 	ctx := t.Context()
 

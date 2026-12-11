@@ -33,12 +33,13 @@ func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
+var _session = domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour}
+
 func TestMCP(t *testing.T) {
 	t.Parallel()
 
-	svc, err := service.New(repotest.New(t), timex.System{}, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
-	})
+	svc, err := service.New(repotest.New(t), timex.System{}, slog.New(slog.DiscardHandler),
+		service.Options{Session: _session})
 	require.NoError(t, err)
 	log := slog.New(slog.DiscardHandler)
 	apiHandler, err := api.New(svc, log)

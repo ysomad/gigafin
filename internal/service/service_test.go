@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -25,44 +24,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-var _logins atomic.Int64
-
-func newUser(t *testing.T, store *repository.Store) int64 {
-	t.Helper()
-	login := "user" + strconv.FormatInt(_logins.Add(1), 10)
-	u, err := store.Write().Users.Create(t.Context(), login, "x", "UTC", domain.RoleUser, time.Now())
-	require.NoError(t, err)
-	return u.ID
-}
-
-func newServices(t *testing.T, store *repository.Store) *service.Services {
-	t.Helper()
-	s, err := service.New(store, timex.System{}, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
-		Import:  service.ImportOptions{LoanPattern: `(?i)loan`, CreditPattern: `(?i)credit`},
-	})
-	require.NoError(t, err)
-	return s
-}
-
-func dec(s string) money.Amount {
-	return money.MustParse(s)
-}
-
-func day(t *testing.T, s string) time.Time {
-	t.Helper()
-	d, err := timex.ParseDate(s)
-	require.NoError(t, err)
-	return d
-}
-
-func month(t *testing.T, s string) timex.Month {
-	t.Helper()
-	m, err := timex.ParseMonth(s)
-	require.NoError(t, err)
-	return m
-}
-
 type fixture struct {
 	svc       *service.Services
 	userID    int64
@@ -77,7 +38,7 @@ type fixture struct {
 func newFixture(t *testing.T) fixture {
 	t.Helper()
 	d := repotest.New(t)
-	svc := newServices(t, d)
+	svc := newServices(t, d, timex.System{}, service.Options{})
 	uid := newUser(t, d)
 	ctx := t.Context()
 
@@ -759,12 +720,9 @@ func TestPlanReport(t *testing.T) {
 func TestPlanCarry(t *testing.T) {
 	t.Parallel()
 
-	clock := new(timex.Fixed(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)))
+	clock := &fakeClock{now: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)}
 	store := repotest.New(t)
-	svc, err := service.New(store, clock, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
-	})
-	require.NoError(t, err)
+	svc := newServices(t, store, clock, service.Options{})
 	uid := newUser(t, store)
 	ctx := t.Context()
 	food, err := svc.Categories.Create(ctx, uid, 0, domain.KindExpense, "Food", domain.IconInput{})
@@ -810,7 +768,7 @@ func TestPlanCarry(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), n)
 
-	*clock = timex.Fixed(time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC))
+	clock.add(30*24*time.Hour + 12*time.Hour) // 2027-01-01 00:00
 	n, err = svc.Plans.CarryAll(ctx)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), n)
@@ -1063,7 +1021,7 @@ func TestUserIsolation(t *testing.T) {
 	t.Parallel()
 
 	d := repotest.New(t)
-	svc := newServices(t, d)
+	svc := newServices(t, d, timex.System{}, service.Options{})
 	ctx := t.Context()
 	u, err := svc.Auth.CreateUser(ctx, "alice", "password1234", "UTC", "user")
 	require.NoError(t, err)
@@ -1104,7 +1062,7 @@ func TestDeleteAllData(t *testing.T) {
 	t.Parallel()
 
 	d := repotest.New(t)
-	svc := newServices(t, d)
+	svc := newServices(t, d, timex.System{}, service.Options{})
 	imp := svc.Imports
 	ctx := t.Context()
 	u, err := svc.Auth.CreateUser(ctx, "alice", "password1234", "UTC", "user")
@@ -1186,7 +1144,7 @@ func TestAccountKinds(t *testing.T) {
 	t.Parallel()
 
 	d := repotest.New(t)
-	svc := newServices(t, d)
+	svc := newServices(t, d, timex.System{}, service.Options{})
 	ctx := t.Context()
 	uid := newUser(t, d)
 
@@ -1256,7 +1214,7 @@ func TestBadImportPattern(t *testing.T) {
 	t.Parallel()
 
 	_, err := service.New(repotest.New(t), timex.System{}, slog.New(slog.DiscardHandler), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
+		Session: _session,
 		Import:  service.ImportOptions{LoanPattern: `(`},
 	})
 	require.ErrorContains(t, err, "loan account pattern")
@@ -1266,7 +1224,7 @@ func TestDataBackup(t *testing.T) {
 	t.Parallel()
 
 	d := repotest.New(t)
-	svc := newServices(t, d)
+	svc := newServices(t, d, timex.System{}, service.Options{})
 	ctx := t.Context()
 	alice, err := svc.Auth.CreateUser(ctx, "alice", "password1234", "UTC", "admin")
 	require.NoError(t, err)
@@ -1318,7 +1276,7 @@ func TestSumMatchesList(t *testing.T) {
 	t.Parallel()
 
 	store := repotest.New(t)
-	svc := newServices(t, store)
+	svc := newServices(t, store, timex.System{}, service.Options{})
 	uid := newUser(t, store)
 	ctx := t.Context()
 

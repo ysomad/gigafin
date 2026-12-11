@@ -152,45 +152,44 @@ func TestSplitOperation(t *testing.T) {
 	assert.Equal(t, int64(7), parts[1].OriginID)
 
 	half := money.MustParse("50.25")
-	tests := map[string]struct {
-		op    func(domain.Operation) domain.Operation
-		parts []domain.SplitPart
-	}{
-		"one part": {parts: []domain.SplitPart{{CategoryID: 10, Amount: op.Amount}}},
-		"sum differs": {parts: []domain.SplitPart{
-			{CategoryID: 10, Amount: half}, {CategoryID: 11, Amount: money.FromInt(1)},
-		}},
-		"unknown category": {parts: []domain.SplitPart{{CategoryID: 10, Amount: half}, {CategoryID: 99, Amount: half}}},
-		"wrong kind":       {parts: []domain.SplitPart{{CategoryID: 10, Amount: half}, {CategoryID: 20, Amount: half}}},
-		"too precise": {parts: []domain.SplitPart{
+	tests := map[string][]domain.SplitPart{
+		"one part":         {{CategoryID: 10, Amount: op.Amount}},
+		"sum differs":      {{CategoryID: 10, Amount: half}, {CategoryID: 11, Amount: money.FromInt(1)}},
+		"unknown category": {{CategoryID: 10, Amount: half}, {CategoryID: 99, Amount: half}},
+		"wrong kind":       {{CategoryID: 10, Amount: half}, {CategoryID: 20, Amount: half}},
+		"too precise": {
 			{CategoryID: 10, Amount: money.MustParse("50.245")},
 			{CategoryID: 11, Amount: money.MustParse("50.255")},
-		}},
-		"negative part": {parts: []domain.SplitPart{
-			{
-				CategoryID: 10,
-				Amount:     money.MustParse("101.50"),
-			}, {CategoryID: 11, Amount: money.FromInt(-1)},
-		}},
-		"transfer": {
-			op: func(op domain.Operation) domain.Operation {
-				op.Type, op.CategoryID = domain.OpTransfer, 0
-				return op
-			},
-			parts: []domain.SplitPart{{CategoryID: 10, Amount: half}, {CategoryID: 11, Amount: half}},
+		},
+		"negative part": {
+			{CategoryID: 10, Amount: money.MustParse("101.50")},
+			{CategoryID: 11, Amount: money.FromInt(-1)},
 		},
 	}
-	for name, tt := range tests {
+	for name, give := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			o := op
-			if tt.op != nil {
-				o = tt.op(o)
-			}
-			_, err := domain.SplitOperation(o, tt.parts, cats)
+			_, err := domain.SplitOperation(op, give, cats)
 			require.ErrorIs(t, err, errors.ErrInvalid)
 		})
 	}
+}
+
+func TestSplitOperation_Transfer(t *testing.T) {
+	t.Parallel()
+
+	cats := map[int64]domain.Category{
+		10: {ID: 10, Kind: domain.KindExpense, Name: "Food"},
+		11: {ID: 11, Kind: domain.KindExpense, Name: "Home"},
+	}
+	op := domain.Operation{
+		ID: 7, Type: domain.OpTransfer, AccountID: 1, Currency: "RUB", Amount: money.MustParse("100.50"),
+	}
+	half := money.MustParse("50.25")
+	_, err := domain.SplitOperation(op, []domain.SplitPart{
+		{CategoryID: 10, Amount: half}, {CategoryID: 11, Amount: half},
+	}, cats)
+	require.ErrorIs(t, err, errors.ErrInvalid, "a transfer is not split")
 }
 
 func TestUnsplitOperation(t *testing.T) {

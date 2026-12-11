@@ -42,7 +42,7 @@ type env struct {
 func newEnv(t *testing.T) env {
 	t.Helper()
 	d := repotest.New(t)
-	f := newServices(t, d)
+	f := newServices(t, d, timex.System{}, service.Options{})
 	return env{imp: f.Imports, fin: f, userID: newUser(t, d)}
 }
 
@@ -381,7 +381,7 @@ func TestImportLogs(t *testing.T) {
 	d := repotest.New(t)
 	var buf bytes.Buffer
 	svc, err := service.New(d, timex.System{}, slog.New(slog.NewJSONHandler(&buf, nil)), service.Options{
-		Session: domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour},
+		Session: _session,
 	})
 	require.NoError(t, err)
 	userID := newUser(t, d)
