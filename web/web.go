@@ -8,11 +8,12 @@ import (
 	"io/fs"
 )
 
-// FS holds locales/*.json and static/*. The sources of the bundle, web/js, web/css and
-// web/icons, and the translations of web/locales/icons, which make bundle turns into
-// static/dist, are not in it.
+// FS holds locales/*.json, static/* and dist/*, the data of the icon picker, which only
+// the server reads. The sources of the bundle, web/js, web/css and web/icons, and the
+// translations of web/locales/icons, which make bundle turns into static/dist and dist,
+// are not in it.
 //
-//go:embed locales/*.json static
+//go:embed locales/*.json static dist
 var FS embed.FS
 
 // Version is a hash of the static files. Pages add it to asset URLs as ?v= so browsers,

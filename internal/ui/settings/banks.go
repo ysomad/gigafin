@@ -183,7 +183,7 @@ func (h *Handler) syncReply(w http.ResponseWriter, r *http.Request, user domain.
 // r to the accounts chosen for them, 0 for a new one. An account may be chosen once.
 func bankPicks(r *http.Request, bank domain.Bank, bankAccounts []domain.BankAccount) ([]domain.BankLink, error) {
 	var picks []domain.BankLink
-	chosen := make(map[int64]bool)
+	chosen := make(map[int64]struct{})
 	for _, t := range bankAccounts {
 		id := strconv.FormatInt(t.ID, 10)
 		if t.Bank != bank || t.IsLinked() {
@@ -195,10 +195,10 @@ func bankPicks(r *http.Request, bank domain.Bank, bankAccounts []domain.BankAcco
 			if accountID, err = strconv.ParseInt(choice, 10, 64); err != nil {
 				return nil, domain.NewError(errors.ErrInvalid, "invalid form")
 			}
-			if chosen[accountID] {
+			if _, ok := chosen[accountID]; ok {
 				return nil, domain.NewError(errors.ErrInvalid, "an account can sync with one bank account only")
 			}
-			chosen[accountID] = true
+			chosen[accountID] = struct{}{}
 		}
 		picks = append(picks, domain.BankLink{AccountID: accountID, BankAccountID: t.ID})
 	}

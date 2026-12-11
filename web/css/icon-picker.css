@@ -1,7 +1,7 @@
 /* Icon picker of a category form, see categories.iconPicker and web/js/icon-picker.js:
    a preview of the icon, drawn in its --icon-color, beside the tabs of built-in icons, of emojis
-   and of an upload. Icons and emojis are buttons in grids by group in a scrolling box,
-   colors round swatches. */
+   and of an upload. Icons and emojis are buttons in a grid in a scrolling box, of the
+   group pressed above it, colors round swatches. */
 .icon-picker {
   min-width: 0;
   margin-inline: 0;
@@ -13,17 +13,22 @@
     font-size: var(--text-7);
     font-weight: var(--font-medium);
   }
-  /* the preview, then the tabs on its line, the panels below */
+  /* the preview, the tabs and the colors on a line, wrapping on a phone, the panels below */
   > ot-tabs {
-    display: grid;
-    grid-template-columns: auto 1fr;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    column-gap: var(--space-2);
-    > [role="tablist"] {
-      justify-self: start;
+    gap: var(--space-2);
+    /* the preview keeps its button removing it by it */
+    > .hstack {
+      flex-wrap: nowrap;
     }
     > [role="tabpanel"] {
-      grid-column: 1 / -1;
+      flex-basis: 100%;
+    }
+    /* the color is of a built-in icon, the first tab */
+    &:has(> [role="tablist"] > :first-child[aria-selected="false"]) > .icon-picker-colors {
+      display: none;
     }
   }
   [role="tabpanel"] {
@@ -45,8 +50,12 @@
   height: var(--space-14);
   font-size: 32px;
   line-height: 1;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-large);
+  /* the round badge of an operation's icon, see .op-icon, larger */
+  border-radius: var(--radius-full);
+  background-color: var(--muted);
+  > * {
+    display: grid;
+  }
   > svg {
     color: var(--icon-color);
   }
@@ -58,20 +67,25 @@
   }
 }
 
-/* The buttons of the groups scroll sideways on their own line, not the page. */
+/* The buttons of the groups scroll sideways on their own line, not the page, and only
+   sideways: overflow-x alone lets the line scroll up and down a little on phones. */
 .icon-picker-groups {
   display: flex;
   gap: var(--space-1);
   overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   scrollbar-width: thin;
   > button {
     flex: none;
     margin: 0;
+    &[aria-pressed="true"] {
+      background-color: var(--accent);
+    }
   }
 }
 
-/* All the icons or emojis scroll in a box of a set height, so the page keeps its own;
-   the name of the group scrolled through stays at its top. */
+/* The icons or emojis scroll in a box of a set height, so the page keeps its own. */
 .icon-picker-box {
   position: relative;
   height: 18rem;
@@ -80,18 +94,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-large);
   padding: 0 var(--space-2) var(--space-2);
-  h4 {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: 0;
-    padding: var(--space-2) 0 var(--space-1);
-    font-size: var(--text-8);
-    font-weight: var(--font-medium);
-    color: var(--muted-foreground);
-    background-color: var(--background);
-  }
-  > .icon-picker-grid:only-child {
+  > :only-child {
     padding-block-start: var(--space-2);
   }
 }
@@ -100,6 +103,12 @@
   .icon-picker-box {
     height: 45vh;
   }
+}
+
+/* The loader of the next page takes a row of its own at the end of the grid. */
+.icon-picker-more {
+  grid-column: 1 / -1;
+  height: 1px;
 }
 
 .icon-picker-grid {
@@ -156,7 +165,7 @@
   > label:has(:checked) > input[type="color"] {
     box-shadow: 0 0 0 2px var(--foreground);
   }
-  /* no color: the text color, crossed out as in most pickers */
+  /* no color: muted gray, crossed out as in most pickers */
   > input[value=""] {
     background: linear-gradient(135deg, transparent 45%, var(--muted-foreground) 45% 55%, transparent 55%), var(--background);
   }

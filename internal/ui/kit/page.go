@@ -63,7 +63,7 @@ type FormErrors struct {
 	Msg      string
 	Toast    string
 	// read are the fields Get was asked for, see Unread
-	read map[string]bool
+	read map[string]struct{}
 }
 
 func (e *FormErrors) Get(field string) string {
@@ -71,9 +71,9 @@ func (e *FormErrors) Get(field string) string {
 		return ""
 	}
 	if e.read == nil {
-		e.read = make(map[string]bool)
+		e.read = make(map[string]struct{})
 	}
-	e.read[field] = true
+	e.read[field] = struct{}{}
 	return e.Fields[field]
 }
 
@@ -85,7 +85,7 @@ func (e *FormErrors) Unread() []string {
 	}
 	var msgs []string
 	for _, k := range slices.Sorted(maps.Keys(e.Fields)) {
-		if !e.read[k] {
+		if _, ok := e.read[k]; !ok {
 			msgs = append(msgs, e.Fields[k])
 		}
 	}

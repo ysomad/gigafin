@@ -34,33 +34,55 @@ templ plansPage(v kit.Page, d plansData) {
 				<section class="mb-6">
 					<h2 class="kind">{ kit.KindLabel(ctx, sec.Kind) }</h2>
 					for _, tot := range sec.Totals {
-						<div class="card p-4 vstack gap-2 mb-2">
-							<div class="hstack justify-between">
-								<strong>{ kit.T(ctx, "Total") }</strong>
-								<span class="text-light">{ kit.T(ctx, "%d%% of plan", tot.Percent()) }</span>
+						if inc {
+							<div class="card p-4 vstack gap-2 mb-2">
+								<div class="hstack justify-between">
+									<strong>{ kit.T(ctx, "Total") }</strong>
+									<span class="text-light">{ kit.T(ctx, "%d%% of plan", tot.Percent()) }</span>
+								</div>
+								@planProgress(tot, inc, money.CurrencySymbol(tot.Currency))
 							</div>
-							@planProgress(tot, inc, money.CurrencySymbol(tot.Currency))
-						</div>
+						} else {
+							@planSummary(tot, d.DaysLeft)
+						}
 					}
-					for _, it := range sec.Planned {
-						<details open?={ d.Open == fmt.Sprintf("%d:%s", it.Row.Category.ID, it.Row.Currency) }>
-							<summary>
-								<span class="vstack gap-2 w-100">
-									<span class="hstack gap-1">
-										if it.Parent != "" {
-											<span class="text-light">{ it.Parent } ›</span>
-										}
-										@kit.CategoryIcon(it.Row.Category, 16)
-										{ it.Row.Category.Name }
-										if it.Row.Repeating {
-											<svg width="12" height="12" class="text-light" role="img" aria-label={ kit.T(ctx, "Repeat every month") }><title>{ kit.T(ctx, "Repeat every month") }</title><use href={ kit.Sprite + "repeat" }></use></svg>
+					for _, row := range sec.Planned {
+						{{ id := fmt.Sprintf("plan-%d-%s", row.Category.ID, row.Currency) }}
+						<button type="button" class="plan mb-2" commandfor={ id } command="--show">
+							<span class="vstack gap-1 w-100">
+								<span class="plan-line">
+									<span class="plan-name">
+										<span class="plan-icon">
+											@kit.CategoryIcon(row.Category, 16)
+										</span>
+										<span>{ row.Category.Name }</span>
+										if row.Repeating {
+											<svg width="12" height="12" class="text-light" role="img" aria-label={ kit.T(ctx, "Repeat every month") }><title>{ kit.T(ctx, "Repeat every month") }</title>@kit.TablerIcon("repeat")</svg>
 										}
 									</span>
-									@planProgress(it.Row, inc, money.CurrencySymbol(it.Row.Currency))
+									<small>
+										<span data-amount>{ kit.Money(ctx, row.Left().Abs(), row.Currency) }</span>
+										<span class="text-light">
+											switch  {
+												case row.IsOver() && inc:
+													{ kit.T(ctx, "above plan") }
+												case row.IsOver():
+													{ kit.T(ctx, "over") }
+												case inc:
+													{ kit.T(ctx, "to go") }
+												default:
+													{ kit.T(ctx, "left") }
+											}
+										</span>
+									</small>
 								</span>
-							</summary>
-							@planRowForm(it.Row, d, v.Errors)
-						</details>
+								<span class="plan-line">
+									@planMeter(row, inc)
+									<small><span data-amount>{ kit.Money(ctx, row.Spent, row.Currency) }</span> <span class="text-light">{ kit.T(ctx, "of") } <span data-amount>{ kit.Money(ctx, row.Plan, row.Currency) } { money.CurrencySymbol(row.Currency) }</span></span></small>
+								</span>
+							</span>
+						</button>
+						@planDialog(id, row, d, v.Errors)
 					}
 					if len(sec.Planned) == 0 {
 						<p class="text-light">{ kit.T(ctx, "No plans this month.") }</p>
@@ -77,7 +99,7 @@ templ fillButton(month timex.Month, labeled bool) {
 	<form method="post" action="/plans/fill">
 		<input type="hidden" name="month" value={ month.String() }/>
 		<button type="submit" class="outline" title={ kit.T(ctx, "Copy repeating plans from previous months") } aria-label={ kit.T(ctx, "Repeat plans") }>
-			<svg width="16" height="16" aria-hidden="true"><use href={ kit.Sprite + "copy" }></use></svg>
+			<svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("copy")</svg>
 			if labeled {
 				{ kit.T(ctx, "Repeat plans") }
 			}
@@ -85,30 +107,42 @@ templ fillButton(month timex.Month, labeled bool) {
 	</form>
 }
 
-// planProgress is the meter of row against its plan, colored by how it goes for an
-// expense, or for an income if inc, and the amounts under it, the plan followed by
-// symbol, if any.
-templ planProgress(row domain.PlanRow, inc bool, symbol string) {
-	{{
-		left := row.Left()
-		pct := row.Percent()
-	}}
-	// clamp only the graphic; the label keeps the actual percentage. An expense turns
-	// yellow near its plan and red over it, an income green once it reaches it. Over the
-	// plan, the bar is as long as the amount, and a tick marks where the plan ends.
-	if pct > 100 {
-		<div class="over-plan" style={ fmt.Sprintf("--plan: %.2f%%", 10000/float64(pct)) }>
-			if inc {
-				<meter value="1" max="1" low="0.5" high="0.5" optimum="1" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
-			} else {
-				<meter value="1" max="1" low="0.5" high="0.5" optimum="0" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
+// planSummary is the expense total of the month in one currency: spent, left or over,
+// and, with daysLeft, the left spread over them.
+templ planSummary(tot domain.PlanRow, daysLeft int) {
+	{{ symbol := money.CurrencySymbol(tot.Currency) }}
+	<div class="card p-4 vstack gap-2 mb-2 plan-summary">
+		<div class="hstack justify-between">
+			<div class="vstack gap-1">
+				<small class="text-light">{ kit.T(ctx, "Spent") }</small>
+				<strong data-amount>{ kit.Money(ctx, tot.Spent, tot.Currency) } { symbol }</strong>
+			</div>
+			<div class="vstack gap-1">
+				if tot.IsOver() {
+					<small class="text-light">{ kit.T(ctx, "Over") }</small>
+				} else {
+					<small class="text-light">{ kit.T(ctx, "Left") }</small>
+				}
+				<strong data-amount>{ kit.Money(ctx, tot.Left().Abs(), tot.Currency) } { symbol }</strong>
+			</div>
+			// only the current month has days to spread what is left over
+			if daysLeft > 0 && !tot.IsOver() {
+				<div class="vstack gap-1">
+					<small class="text-light">{ kit.T(ctx, "Per day") }</small>
+					<strong data-amount>{ kit.Money(ctx, tot.Left().Div(int64(daysLeft)), tot.Currency) } { symbol }</strong>
+				</div>
 			}
 		</div>
-	} else if inc {
-		<meter value={ min(max(row.Percent(), 0), 100) } max="100" low="0" high="99" optimum="100" aria-label={ kit.T(ctx, "%d%% of plan", row.Percent()) }>{ row.Percent() }%</meter>
-	} else {
-		<meter value={ min(max(row.Percent(), 0), 101) } max="101" low="80" high="100" optimum="0" aria-label={ kit.T(ctx, "%d%% of plan", row.Percent()) }>{ row.Percent() }%</meter>
-	}
+		@planMeter(tot, false)
+		<small class="text-light">{ kit.T(ctx, "%d%% of plan", tot.Percent()) } <span data-amount>{ kit.Money(ctx, tot.Plan, tot.Currency) } { symbol }</span></small>
+	</div>
+}
+
+// planProgress is the meter of row against its plan and the amounts under it, the plan
+// followed by symbol, if any.
+templ planProgress(row domain.PlanRow, inc bool, symbol string) {
+	{{ left := row.Left() }}
+	@planMeter(row, inc)
 	<small class="hstack justify-between">
 		<span><span data-amount>{ kit.Money(ctx, row.Spent, row.Currency) }</span> <span class="text-light">{ kit.T(ctx, "of") } <span data-amount>{ kit.Money(ctx, row.Plan, row.Currency) } { symbol }</span></span></span>
 		<span>
@@ -127,6 +161,28 @@ templ planProgress(row domain.PlanRow, inc bool, symbol string) {
 			</span>
 		</span>
 	</small>
+}
+
+// planMeter is the meter of row against its plan, colored by how it goes for an
+// expense, or for an income if inc.
+templ planMeter(row domain.PlanRow, inc bool) {
+	{{ pct := row.Percent() }}
+	// clamp only the graphic; the label keeps the actual percentage. An expense turns
+	// yellow near its plan and red over it, an income green once it reaches it. Over the
+	// plan, the bar is as long as the amount, and a tick marks where the plan ends.
+	if pct > 100 {
+		<span class="over-plan" style={ fmt.Sprintf("--plan: %.2f%%", 10000/float64(pct)) }>
+			if inc {
+				<meter value="1" max="1" low="0.5" high="0.5" optimum="1" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
+			} else {
+				<meter value="1" max="1" low="0.5" high="0.5" optimum="0" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
+			}
+		</span>
+	} else if inc {
+		<meter value={ min(max(pct, 0), 100) } max="100" low="0" high="99" optimum="100" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
+	} else {
+		<meter value={ min(max(pct, 0), 101) } max="101" low="80" high="100" optimum="0" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
+	}
 }
 
 templ newPlanPage(v kit.Page, d planFormData) {
@@ -170,59 +226,63 @@ templ newPlanPage(v kit.Page, d planFormData) {
 	}
 }
 
-// planRowForm sets the plan of row for the month of d, saving on change. A failed
-// post re-renders the page with the errs of the form.
-templ planRowForm(row domain.PlanRow, d plansData, errs *kit.FormErrors) {
+// planDialog sets the plan of row for the month of d in the dialog of id, opened from
+// its row. A failed post re-renders the page with it open and the errs of the form.
+templ planDialog(id string, row domain.PlanRow, d plansData, errs *kit.FormErrors) {
 	{{ e := errs.Get(planKey(row.Category.ID, row.Currency)) }}
-	<form method="post" action="/plans" class="form-compact" hx-post="/plans" hx-trigger="change" hx-target="main" hx-select="main" hx-swap="outerHTML">
+	<form method="post" action="/plans" hx-post="/plans" hx-target="main" hx-select="main" hx-swap="outerHTML">
 		<input type="hidden" name="month" value={ d.Month.String() }/>
 		<input type="hidden" name="category" value={ row.Category.ID }/>
 		<input type="hidden" name="currency" value={ row.Currency }/>
-		<div class="hstack justify-between">
-			<span class="hstack">
-				@kit.Field("", "", e, "", nil) {
-					<input
-						name="amount"
-						inputmode="decimal"
-						autocomplete="off"
-						size="8"
-						if e != "" {
-							value={ kit.AmountInput(ctx, d.Posted.Amount) }
-						} else {
-							value={ kit.AmountInput(ctx, row.Plan.Fixed(row.Currency)) }
-						}
-						placeholder={ kit.T(ctx, "Amount") }
-						aria-label={ kit.T(ctx, "Plan for %s", row.Category.Name) }
-						{ kit.Invalid(e, "")... }
-					/>
-				}
-				<label title={ kit.T(ctx, "Repeat every month") }><input type="checkbox" role="switch" name="repeating" value="true" checked?={ row.Repeating } aria-label={ kit.T(ctx, "Repeat every month") }/> <svg width="14" height="14" aria-hidden="true"><use href={ kit.Sprite + "repeat" }></use></svg></label>
-			</span>
-			<span class="hstack gap-1">
-				{{
-					// the plan of a cat1 covers its cat2 too
-					ops := url.Values{"cat": {strconv.FormatInt(row.Category.ID, 10)}, "from": {d.From}, "to": {d.To}}
-					for _, c := range row.Category.Children {
-						ops.Add("cat", strconv.FormatInt(c.ID, 10))
+		<dialog id={ id } aria-label={ kit.T(ctx, "Plan for %s", row.Category.Name) } closedby="any" autofocus open?={ d.Open == fmt.Sprintf("%d:%s", row.Category.ID, row.Currency) }>
+			@kit.DialogHeader(id, row.Category.Name, "")
+			<div class="form-compact">
+				<div class="row">
+					@kit.Field("col-12", kit.T(ctx, "Amount"), e, "", nil) {
+						<input
+							name="amount"
+							inputmode="decimal"
+							autocomplete="off"
+							if e != "" {
+								value={ kit.AmountInput(ctx, d.Posted.Amount) }
+							} else {
+								value={ kit.AmountInput(ctx, row.Plan.Fixed(row.Currency)) }
+							}
+							{ kit.Invalid(e, "")... }
+						/>
 					}
-				}}
-				<a class="button outline small" href={ "/operations?" + ops.Encode() } aria-label={ kit.T(ctx, "Operations") } title={ kit.T(ctx, "Operations") }><svg width="14" height="1lh" aria-hidden="true"><use href={ kit.Sprite + "filter" }></use></svg></a>
-				<button
-					type="button"
-					class="outline small"
-					data-variant="danger"
-					hx-delete={ "/plans?" + url.Values{"month": {d.Month.String()}, "category": {strconv.FormatInt(row.Category.ID, 10)}, "currency": {row.Currency}}.Encode() }
-					hx-confirm={ kit.T(ctx, "Delete the plan for %s this month?", row.Category.Name) }
-					hx-target="main"
-					hx-select="main"
-					hx-swap="outerHTML"
-					aria-label={ kit.T(ctx, "Delete") }
-					title={ kit.T(ctx, "Delete") }
-				><svg width="14" height="1lh" aria-hidden="true"><use href={ kit.Sprite + "trash" }></use></svg></button>
-			</span>
-		</div>
-		if row.Repeating {
-			<small class="text-light">{ kit.T(ctx, "Repeats every month") }</small>
-		}
+					@kit.Field("col-12", "", "", "", nil) {
+						<input type="checkbox" role="switch" name="repeating" value="true" checked?={ row.Repeating }/> { kit.T(ctx, "Repeat every month") }
+					}
+				</div>
+			</div>
+			<footer>
+				<div class="hstack justify-between w-100">
+					<span class="hstack gap-1">
+						{{
+							// the plan of a cat1 covers its cat2 too
+							ops := url.Values{"cat": {strconv.FormatInt(row.Category.ID, 10)}, "from": {d.From}, "to": {d.To}}
+							for _, c := range row.Category.Children {
+								ops.Add("cat", strconv.FormatInt(c.ID, 10))
+							}
+						}}
+						<a class="button outline" href={ "/operations?" + ops.Encode() } aria-label={ kit.T(ctx, "Operations") } title={ kit.T(ctx, "Operations") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("filter")</svg></a>
+						<button
+							type="button"
+							class="outline"
+							data-variant="danger"
+							hx-delete={ "/plans?" + url.Values{"month": {d.Month.String()}, "category": {strconv.FormatInt(row.Category.ID, 10)}, "currency": {row.Currency}}.Encode() }
+							hx-confirm={ kit.T(ctx, "Delete the plan for %s this month?", row.Category.Name) }
+							hx-target="main"
+							hx-select="main"
+							hx-swap="outerHTML"
+							aria-label={ kit.T(ctx, "Delete") }
+							title={ kit.T(ctx, "Delete") }
+						><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("trash")</svg></button>
+					</span>
+					<button type="submit">{ kit.T(ctx, "Save") }</button>
+				</div>
+			</footer>
+		</dialog>
 	</form>
 }

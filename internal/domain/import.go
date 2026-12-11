@@ -231,12 +231,12 @@ func StageImportRows(
 	im Import,
 	rows, skipped []Record,
 	hashes []string,
-	imported map[string]bool,
+	imported map[string]struct{},
 ) (Import, []ImportRow) {
 	staged := make([]ImportRow, len(rows)+len(skipped))
 	for i, rec := range rows {
 		row := ImportRow{Hash: hashes[i], Row: rec, Status: ImportRowNew}
-		if imported[row.Hash] {
+		if _, ok := imported[row.Hash]; ok {
 			row.Status = ImportRowDuplicate
 			im.RowsDup++
 		}
@@ -266,10 +266,11 @@ func PairTransfers(rows []ImportRow) [][2]int64 {
 	sorted := slices.Clone(rows)
 	slices.SortStableFunc(sorted, func(a, b ImportRow) int { return a.Row.Time.Compare(b.Row.Time) })
 
-	used := make(map[int64]bool, len(rows))
+	used := make(map[int64]struct{}, len(rows))
 	var pairs [][2]int64
 	pairable := func(r ImportRow) bool {
-		return r.Status == ImportRowNew && !used[r.ID] && !r.Row.IsTransfer() && r.Row.Group == "" &&
+		_, isUsed := used[r.ID]
+		return r.Status == ImportRowNew && !isUsed && !r.Row.IsTransfer() && r.Row.Group == "" &&
 			!r.Row.DateOnly
 	}
 	for _, out := range sorted {
@@ -295,7 +296,7 @@ func PairTransfers(rows []ImportRow) [][2]int64 {
 			}
 		}
 		if best >= 0 {
-			used[out.ID], used[sorted[best].ID] = true, true
+			used[out.ID], used[sorted[best].ID] = struct{}{}, struct{}{}
 			pairs = append(pairs, [2]int64{out.ID, sorted[best].ID})
 		}
 	}
@@ -525,14 +526,16 @@ type RowCommit struct {
 // A transfer is created once, from its outgoing side. Dates and times are converted to
 // loc. It fails with errors.ErrConflict when a row is not mapped or the incoming side
 // of a transfer was imported since, so its outgoing side would be lost.
-func CommitRows(rows []ImportRow, imported map[string]bool, m ImportMapping, loc *time.Location) ([]RowCommit, error) {
+func CommitRows(
+	rows []ImportRow, imported map[string]struct{}, m ImportMapping, loc *time.Location,
+) ([]RowCommit, error) {
 	byID := make(map[int64]ImportRow, len(rows))
 	for _, row := range rows {
 		byID[row.ID] = row
 	}
 	var commits []RowCommit
 	for _, row := range rows {
-		if row.Status != ImportRowNew || imported[row.Hash] {
+		if _, ok := imported[row.Hash]; row.Status != ImportRowNew || ok {
 			continue
 		}
 		c := RowCommit{Row: row}
@@ -540,7 +543,7 @@ func CommitRows(rows []ImportRow, imported map[string]bool, m ImportMapping, loc
 			if row.Row.Amount.IsPositive() {
 				continue // created with its outgoing side
 			}
-			if imported[p.Hash] {
+			if _, ok := imported[p.Hash]; ok {
 				return nil, NewError(
 					errors.ErrConflict,
 					"line %d: the other side of the transfer was imported since, unpair it",

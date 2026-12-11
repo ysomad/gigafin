@@ -310,13 +310,15 @@ type NetWorthTrend struct {
 // currency. Liabilities have negative balances, so the sum is net of debts as in
 // Total.Net. Currencies that stay at zero are left out.
 func NewNetWorth(accounts []Account, changes []BalanceChange, from, to timex.Month) []NetWorthTrend {
-	active := make(map[int64]bool, len(accounts))
+	active := make(map[int64]struct{}, len(accounts))
 	for _, a := range accounts {
-		active[a.ID] = !a.Archived
+		if !a.Archived {
+			active[a.ID] = struct{}{}
+		}
 	}
 	byCur := make(map[string]map[string]money.Amount)
 	for _, c := range changes {
-		if !active[c.AccountID] {
+		if _, ok := active[c.AccountID]; !ok {
 			continue
 		}
 		m, ok := byCur[c.Currency]

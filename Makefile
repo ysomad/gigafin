@@ -14,8 +14,8 @@ generate:
 	$(TOOL) ogen --config .ogen.yaml --target internal/gen/ogen --package ogen --clean api/openapi.yaml
 	$(TOOL) templ generate -path internal/ui
 
-# bundle builds web/static/dist, which is not committed, so it runs before every build:
-# the icons and emojis of the icon picker, then the scripts and styles
+# bundle builds web/dist and web/static/dist, which are not committed, so it runs before
+# every build: the icons and emojis of the icon picker, then the scripts and styles
 bundle:
 	go generate ./internal/icons
 	$(TOOL) esbuild web/js/main.js web/css/main.css --bundle --minify --outdir=web/static/dist --entry-names=app.min

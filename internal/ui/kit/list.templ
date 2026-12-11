@@ -105,7 +105,7 @@ templ NewButton(href, label string, attrs templ.Attributes) {
 
 templ SearchButton() {
 	<button type="button" class="outline" commandfor="search" command="toggle-popover" aria-label={ T(ctx, "Search") }>
-		<svg width="16" height="16" aria-hidden="true"><use href={ Sprite + "search" }></use></svg>
+		<svg width="16" height="16" aria-hidden="true">@TablerIcon("search")</svg>
 	</button>
 }
 
@@ -138,7 +138,7 @@ templ SearchDialog(action, query, placeholder string, oob ...string) {
 templ ResetButton(reset string) {
 	<span id="list-reset" hidden?={ reset == "" }>
 		if reset != "" {
-			<a class="button ghost" href={ reset } aria-label={ T(ctx, "Reset") } title={ T(ctx, "Reset") }><svg width="16" height="16" aria-hidden="true"><use href={ Sprite + "x" }></use></svg></a>
+			<a class="button ghost" href={ reset } aria-label={ T(ctx, "Reset") } title={ T(ctx, "Reset") }><svg width="16" height="16" aria-hidden="true">@TablerIcon("x")</svg></a>
 		}
 	</span>
 }
@@ -147,7 +147,7 @@ templ ResetButton(reset string) {
 // showing how many filters, count, are set when any is.
 templ FilterButton(count int) {
 	<button type="button" class="outline" commandfor="filter-dialog" command="--show" aria-label={ T(ctx, "Filter") }>
-		<svg width="16" height="16" aria-hidden="true"><use href={ Sprite + "filter" }></use></svg>
+		<svg width="16" height="16" aria-hidden="true">@TablerIcon("filter")</svg>
 		if count > 0 {
 			<span class="filter-count">{ count }</span>
 		}
@@ -213,23 +213,23 @@ templ OpRows(days []DayGroup, cats map[int64]domain.Category, accByID map[int64]
 						<div class="hstack gap-1">
 							{ OpCategory(ctx, op, cats) }
 							if op.IsSplit() {
-								<svg width="14" height="14" role="img" aria-label={ T(ctx, "Part of a split") }><title>{ T(ctx, "Part of a split") }</title><use href={ Sprite + "arrows-split" }></use></svg>
+								<svg width="14" height="14" role="img" aria-label={ T(ctx, "Part of a split") }><title>{ T(ctx, "Part of a split") }</title>@TablerIcon("arrows-split")</svg>
 							}
 						</div>
 						<small class="flex flex-col text-light">
 							<span class="hstack gap-1">
-								<svg width="12" height="12" role="img" aria-label={ T(ctx, "Account") }><title>{ T(ctx, "Account") }</title><use href={ Sprite + "wallet" }></use></svg>
+								<svg width="12" height="12" role="img" aria-label={ T(ctx, "Account") }><title>{ T(ctx, "Account") }</title>@TablerIcon("wallet")</svg>
 								{ OpAccounts(op, accByID) }
 							</span>
 							if op.Payee != "" {
 								<span class="hstack gap-1">
-									<svg width="12" height="12" role="img" aria-label={ T(ctx, "Payee") }><title>{ T(ctx, "Payee") }</title><use href={ Sprite + "user" }></use></svg>
+									<svg width="12" height="12" role="img" aria-label={ T(ctx, "Payee") }><title>{ T(ctx, "Payee") }</title>@TablerIcon("user")</svg>
 									{ op.Payee }
 								</span>
 							}
 							if op.Note != "" {
 								<span class="hstack gap-1">
-									<svg width="12" height="12" role="img" aria-label={ T(ctx, "Note") }><title>{ T(ctx, "Note") }</title><use href={ Sprite + "message-circle" }></use></svg>
+									<svg width="12" height="12" role="img" aria-label={ T(ctx, "Note") }><title>{ T(ctx, "Note") }</title>@TablerIcon("message-circle")</svg>
 									{ op.Note }
 								</span>
 							}

@@ -496,9 +496,9 @@ meter {
   --success: var(--primary);
 }
 
-/* Oat hovers a summary with the color of a progress or meter track, as on plan rows;
-   keep the track visible. */
-summary:hover :is(progress, meter) {
+/* Oat hovers a summary or a ghost button with the color of a progress or meter track,
+   as on plan rows; keep the track visible. */
+:is(summary, button.plan):hover :is(progress, meter) {
   background-color: var(--border);
   &::-webkit-progress-bar,
   &::-webkit-meter-bar {
@@ -522,6 +522,65 @@ summary:hover :is(progress, meter) {
     border-radius: var(--radius-full);
     background-color: var(--foreground);
   }
+}
+
+/* A plan row is two lines, its name with what is left, then its meter with the
+   amounts, so more of them fit on a screen. It is a button opening the dialog of the
+   plan, drawn as Oat draws a details row, not as its centered one-line button. */
+button.plan {
+  display: flex;
+  width: 100%;
+  padding: var(--space-2) var(--space-4);
+  font-size: inherit;
+  font-weight: var(--font-medium);
+  text-align: start;
+  white-space: normal;
+  color: var(--foreground);
+  background-color: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+  box-shadow: none;
+  &:hover {
+    background-color: var(--muted);
+  }
+}
+.plan-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  > small {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  > :is(meter, .over-plan) {
+    flex: 1;
+    min-width: 0;
+  }
+}
+/* a long name is cut, not wrapped under its icon */
+.plan-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  > :not(:nth-child(2)) {
+    flex-shrink: 0;
+  }
+  > :nth-child(2) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+/* the icon, or the span muting it, as high as itself, not a line of text, so it is
+   centered on the name */
+.plan-icon,
+.plan-icon > * {
+  display: grid;
+}
+.plan-summary strong {
+  font-size: var(--text-4);
 }
 
 /* uPlot's legend is a table: no Oat row lines or hover between its series. */

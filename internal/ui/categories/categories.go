@@ -32,6 +32,7 @@ func (h *Handler) Routes() map[string]kit.Handler {
 		"GET /categories":               h.categories,
 		"GET /categories/new":           h.newCategory,
 		"GET /categories/{id}/icon":     h.iconImage,
+		"GET /categories/icons":         h.iconOptions,
 		"POST /categories":              h.createCategory,
 		"GET /categories/{id}":          h.category,
 		"POST /categories/{id}":         h.updateCategory,
@@ -279,6 +280,25 @@ func (h *Handler) decodeCategoryForm(r *http.Request, v any, icon *iconForm) ([]
 
 // iconImage serves the image of the custom icon of a category. Its URL changes with
 // the image, so browsers keep it for good.
+// iconOptions is a page of the icon picker, see iconPage. The picked icon comes as the
+// hidden inputs of the form, icon_kind and icon_value.
+func (h *Handler) iconOptions(w http.ResponseWriter, r *http.Request, _ domain.User) error {
+	q := r.URL.Query()
+	p := iconPage{Tab: q.Get("tab"), Query: q.Get("q"), Group: q.Get("group")}
+	p.Page, _ = strconv.Atoi(q.Get("page")) //nolint:errcheck // the first page when not a number
+	kind := domain.IconBuiltin
+	if p.Tab == "emojis" {
+		kind = domain.IconEmoji
+	} else {
+		p.Tab = "icons"
+	}
+	if domain.IconKind(q.Get("icon_kind")) == kind {
+		p.Picked = q.Get("icon_value")
+	}
+	p.load()
+	return kit.Render(h.app, w, r, http.StatusOK, iconOptionsPage, kit.Page{}, p, kit.Failure{})
+}
+
 func (h *Handler) iconImage(w http.ResponseWriter, r *http.Request, user domain.User) error {
 	id, err := kit.PathID(r, "id")
 	if err != nil {

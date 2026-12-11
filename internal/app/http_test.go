@@ -2,16 +2,20 @@ package app
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/ysomad/gigafin/internal/logger"
+	"github.com/ysomad/gigafin/internal/mcp"
 )
 
 func TestProtect(t *testing.T) {
@@ -112,4 +116,51 @@ func TestLogRequests_Panic(t *testing.T) {
 	assert.Equal(t, "boom", panicLine["panic"])
 	assert.Equal(t, id, panicLine["request_id"])
 	assert.InDelta(t, http.StatusInternalServerError, accessLine["status"], 0)
+}
+
+func TestGzipped(t *testing.T) {
+	t.Parallel()
+
+	page := strings.Repeat("<p>hello</p>", 100)
+	h, err := gzipped(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/img" {
+			w.Header().Set("Content-Type", "image/png")
+		}
+		if r.Header.Get("Range") != "" {
+			w.Header().Set("Content-Range", "bytes 0-9/1200")
+			w.WriteHeader(http.StatusPartialContent)
+		}
+		_, err := w.Write([]byte(page))
+		assert.NoError(t, err)
+	}))
+	require.NoError(t, err)
+	get := func(path string, header ...string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+		for i := 0; i < len(header); i += 2 {
+			req.Header.Set(header[i], header[i+1])
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec
+	}
+
+	rec := get("/", "Accept-Encoding", "gzip, br")
+	assert.Equal(t, "gzip", rec.Header().Get("Content-Encoding"))
+	assert.Equal(t, "Accept-Encoding", rec.Header().Get("Vary"))
+	assert.Less(t, rec.Body.Len(), len(page))
+	zr, err := gzip.NewReader(rec.Body)
+	require.NoError(t, err)
+	body, err := io.ReadAll(zr)
+	require.NoError(t, err)
+	assert.Equal(t, page, string(body))
+
+	for name, rec := range map[string]*httptest.ResponseRecorder{
+		"no gzip accepted": get("/"),
+		"not text":         get("/img", "Accept-Encoding", "gzip"),
+		"a range":          get("/", "Accept-Encoding", "gzip", "Range", "bytes=0-9"),
+		"mcp":              get(mcp.Path, "Accept-Encoding", "gzip"),
+	} {
+		assert.Empty(t, rec.Header().Get("Content-Encoding"), name)
+		assert.Equal(t, page, rec.Body.String(), name)
+	}
 }

@@ -65,18 +65,18 @@ templ splitOp(d opSplit) {
 					}
 				</span>
 				<span class="hstack gap-1">
-					<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Account") }><title>{ kit.T(ctx, "Account") }</title><use href={ kit.Sprite + "wallet" }></use></svg>
+					<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Account") }><title>{ kit.T(ctx, "Account") }</title>@kit.TablerIcon("wallet")</svg>
 					{ kit.OpAccounts(d.Op, d.AccByID) }
 				</span>
 				if d.Op.Payee != "" {
 					<span class="hstack gap-1">
-						<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Payee") }><title>{ kit.T(ctx, "Payee") }</title><use href={ kit.Sprite + "user" }></use></svg>
+						<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Payee") }><title>{ kit.T(ctx, "Payee") }</title>@kit.TablerIcon("user")</svg>
 						{ d.Op.Payee }
 					</span>
 				}
 				if d.Op.Note != "" {
 					<span class="hstack gap-1">
-						<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Note") }><title>{ kit.T(ctx, "Note") }</title><use href={ kit.Sprite + "message-circle" }></use></svg>
+						<svg width="12" height="12" role="img" aria-label={ kit.T(ctx, "Note") }><title>{ kit.T(ctx, "Note") }</title>@kit.TablerIcon("message-circle")</svg>
 						{ d.Op.Note }
 					</span>
 				}

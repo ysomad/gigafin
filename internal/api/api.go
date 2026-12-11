@@ -36,21 +36,21 @@ var (
 
 // _readOps need only the read scope; every other operation needs write, so a new
 // endpoint is not writable with a read key by accident.
-var _readOps = map[ogen.OperationName]bool{
-	ogen.ListAccountsOperation:        true,
-	ogen.GetAccountOperation:          true,
-	ogen.ListCategoriesOperation:      true,
-	ogen.SearchCategoryIconsOperation: true,
-	ogen.ListOperationsOperation:      true,
-	ogen.GetOperationOperation:        true,
-	ogen.ListPlansOperation:           true,
-	ogen.ListRulesOperation:           true,
-	ogen.GetRuleOperation:             true,
-	ogen.GetRuleSettingsOperation:     true,
-	ogen.ListImportsOperation:         true,
-	ogen.ListBankAccountsOperation:    true,
+var _readOps = map[ogen.OperationName]struct{}{
+	ogen.ListAccountsOperation:        {},
+	ogen.GetAccountOperation:          {},
+	ogen.ListCategoriesOperation:      {},
+	ogen.SearchCategoryIconsOperation: {},
+	ogen.ListOperationsOperation:      {},
+	ogen.GetOperationOperation:        {},
+	ogen.ListPlansOperation:           {},
+	ogen.ListRulesOperation:           {},
+	ogen.GetRuleOperation:             {},
+	ogen.GetRuleSettingsOperation:     {},
+	ogen.ListImportsOperation:         {},
+	ogen.ListBankAccountsOperation:    {},
 	// reads the bank and stores its refreshed session, but imports nothing
-	ogen.InspectBankOperation: true,
+	ogen.InspectBankOperation: {},
 }
 
 type keyCtx struct{}
@@ -95,7 +95,7 @@ func (h *Handler) HandleBearerAuth(
 	ctx context.Context, op ogen.OperationName, t ogen.BearerAuth,
 ) (context.Context, error) {
 	want := domain.ScopeWrite
-	if _readOps[op] {
+	if _, ok := _readOps[op]; ok {
 		want = domain.ScopeRead
 	}
 	if key, ok := ctx.Value(keyCtx{}).(domain.APIKey); ok {

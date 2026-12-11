@@ -1,9 +1,64 @@
 package categories
 
 import (
+	"net/url"
+	"strconv"
+
 	"github.com/ysomad/gigafin/internal/domain"
+	"github.com/ysomad/gigafin/internal/icons"
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
+
+// iconPageSize is the icons of a page of the icon picker, about a screen of a phone:
+// drawing thousands at once stalls one.
+const iconPageSize = 48
+
+// iconPage is a page of the icon picker: the icons of Tab, icons or emojis, that Query
+// finds, or without one those of Group, all without a group, Page of them from 0. Picked is
+// the icon or emoji picked, checked when listed.
+type iconPage struct {
+	Tab    string
+	Query  string
+	Group  string
+	Page   int
+	Picked string
+	Icons  []string
+	Emojis []icons.Emoji
+	More   bool
+}
+
+// url is the URL of page n of the icons of p.
+// load lists the icons of p. The first page is four long, so it fills the box up to a
+// screen 1280 wide: a box not full shows the loader of the next page, which then loads
+// at once.
+func (p *iconPage) load() {
+	const firstPages = 4
+	offset, limit := 0, firstPages*iconPageSize
+	if p.Page > 0 {
+		offset, limit = (p.Page+firstPages-1)*iconPageSize, iconPageSize
+	}
+	if p.Tab == "emojis" {
+		p.Emojis, p.More = icons.Emojis(p.Query, p.Group, offset, limit)
+	} else {
+		p.Icons, p.More = icons.Icons(p.Query, p.Group, offset, limit)
+	}
+}
+
+// firstPage is the first page of tab, icons or emojis, f opens on.
+func (f iconForm) firstPage(tab string) iconPage {
+	p := iconPage{Tab: tab}
+	if f.Kind == domain.IconEmoji && tab == "emojis" || f.Kind == domain.IconBuiltin && tab == "icons" {
+		p.Picked = f.Value
+	}
+	p.load()
+	return p
+}
+
+func (p iconPage) url(n int) string {
+	return "/categories/icons?" + url.Values{
+		"tab": {p.Tab}, "q": {p.Query}, "group": {p.Group}, "page": {strconv.Itoa(n)},
+	}.Encode()
+}
 
 // listData is the categories page: the categories of Groups, filtered by Kind, all
 // when empty, Query and Status.

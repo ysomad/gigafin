@@ -20,8 +20,11 @@ type plansData struct {
 	Sections []planSection
 	// Posted are the values of a plan form post that failed, to fill its inputs again.
 	Posted planPost
-	// Open is the "category:currency" of the plan row posted last, kept open.
+	// Open is the "category:currency" of the plan whose post failed, its dialog kept open.
 	Open string
+	// DaysLeft are the days of Month from today on, today included, or 0 when Month is
+	// not the current one.
+	DaysLeft int
 }
 
 // planPost is a posted plan form: the new plan form, with New set, or the form of a
@@ -39,13 +42,7 @@ type planPost struct {
 type planSection struct {
 	Kind    domain.Kind
 	Totals  []domain.PlanRow
-	Planned []planItem
-}
-
-// planItem is a plan row as shown, under its cat1 Parent for a cat2.
-type planItem struct {
-	Row    domain.PlanRow
-	Parent string
+	Planned []domain.PlanRow
 }
 
 // planFormData is the new plan page: the form values of Posted, with Month parsed from

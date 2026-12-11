@@ -14,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/klauspost/compress/gzhttp"
+
 	apispec "github.com/ysomad/gigafin/api"
 	"github.com/ysomad/gigafin/certs"
 	"github.com/ysomad/gigafin/internal/api"
@@ -27,8 +29,12 @@ import (
 
 func newServer(cfg config.Config, svc *service.Services, log *slog.Logger) (*http.Server, error) {
 	web, err := ui.New(ui.Config{
-		Services: svc, Log: log, SecureCookies: cfg.HTTP.SecureCookies,
-		SessionTTL: cfg.Session.TTL, MaxUploadSize: cfg.HTTP.MaxUploadBytes, StaticCacheTTL: cfg.HTTP.StaticCacheTTL,
+		Services:       svc,
+		Log:            log,
+		SecureCookies:  cfg.HTTP.SecureCookies,
+		SessionTTL:     cfg.Session.TTL,
+		MaxUploadSize:  cfg.HTTP.MaxUploadBytes,
+		StaticCacheTTL: cfg.HTTP.StaticCacheTTL,
 	})
 	if err != nil {
 		return nil, err
@@ -66,12 +72,16 @@ func newServer(cfg config.Config, svc *service.Services, log *slog.Logger) (*htt
 	if err := web.Register(mux); err != nil {
 		return nil, err
 	}
+	handler, err := gzipped(mux)
+	if err != nil {
+		return nil, err
+	}
 
 	// timeouts are the HashiCorp Vault listener defaults; no write timeout, as request
 	// bodies are bounded by the handlers instead
 	return &http.Server{
 		Addr:              cfg.HTTP.Addr,
-		Handler:           logRequests(protect(mux, cfg.HTTP.SecureCookies), log),
+		Handler:           logRequests(protect(handler, cfg.HTTP.SecureCookies), log),
 		ErrorLog:          slog.NewLogLogger(log.Handler(), slog.LevelWarn),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
@@ -98,6 +108,28 @@ func protect(next http.Handler, https bool) http.Handler {
 		}
 		protected.ServeHTTP(w, r)
 	})
+}
+
+// gzipped wraps the whole server: a response of text, a page, a static file or JSON, is
+// compressed for a client that takes it, as no proxy before the app does; gzhttp leaves
+// small and ranged ones alone. Images are not: gzip only grows a PNG or WebP. Nor is MCP:
+// it may stream server-sent events, which compression would hold back.
+func gzipped(next http.Handler) (http.Handler, error) {
+	gz, err := gzhttp.NewWrapper(gzhttp.ContentTypes([]string{
+		"text/html", "text/css", "text/javascript", "text/plain", "application/javascript",
+		"application/json", "application/yaml", "image/svg+xml",
+	}))
+	if err != nil {
+		return nil, fmt.Errorf("gzip: %w", err)
+	}
+	compressed := gz(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == mcp.Path {
+			next.ServeHTTP(w, r)
+			return
+		}
+		compressed.ServeHTTP(w, r)
+	}), nil
 }
 
 // logRequests wraps the whole server: it gives every request an ID, returned in the

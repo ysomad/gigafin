@@ -51,14 +51,14 @@ func (h Handler) Handle(ctx context.Context, rec slog.Record) error {
 	if !ok {
 		return h.Handler.Handle(ctx, rec)
 	}
-	has := make(map[string]bool, rec.NumAttrs())
+	has := make(map[string]struct{}, rec.NumAttrs())
 	rec.Attrs(func(a slog.Attr) bool {
-		has[a.Key] = true
+		has[a.Key] = struct{}{}
 		return true
 	})
 	r.mu.Lock()
 	for _, a := range r.list {
-		if !has[a.Key] {
+		if _, ok := has[a.Key]; !ok {
 			rec.AddAttrs(a)
 		}
 	}

@@ -9,7 +9,6 @@ import (
 	"github.com/ysomad/gigafin/internal/domain"
 	"github.com/ysomad/gigafin/internal/icons"
 	"github.com/ysomad/gigafin/internal/ui/kit"
-	"github.com/ysomad/gigafin/web"
 )
 
 templ categoriesPage(v kit.Page, d listData) {
@@ -146,7 +145,7 @@ templ categoryPage(v kit.Page, d categoryData) {
 		@kit.ArchiveDeleteForms("category", base, c.Archived, kit.T(ctx, "Delete category %s?", c.Name))
 		<div class="hstack justify-between">
 			<h2>{ kit.T(ctx, "Operations") }</h2>
-			<a class="button outline" href={ fmt.Sprintf("/operations?cat=%d", c.ID) } aria-label={ kit.T(ctx, "Filter") }><svg width="16" height="16" aria-hidden="true"><use href={ kit.Sprite + "filter" }></use></svg></a>
+			<a class="button outline" href={ fmt.Sprintf("/operations?cat=%d", c.ID) } aria-label={ kit.T(ctx, "Filter") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("filter")</svg></a>
 		</div>
 		if len(d.Days) > 0 {
 			<ul class="unstyled vstack gap-1">
@@ -160,7 +159,11 @@ templ categoryPage(v kit.Page, d categoryData) {
 
 templ newCategoryPage(v kit.Page, d categoriesData) {
 	@kit.Layout(v, false, nil) {
-		<h1>{ kit.T(ctx, "New category") }</h1>
+		// Create is by the title, not under the icon picker, which is a screen high on a phone
+		<div class="hstack justify-between mb-4">
+			<h1>{ kit.T(ctx, "New category") }</h1>
+			<button type="submit" form="form-category">{ kit.T(ctx, "Create") }</button>
+		</div>
 		<form id="form-category" class="form-compact" method="post" action="/categories" enctype="multipart/form-data">
 			@kit.FormError(v.Errors.Form("category"), "")
 			<fieldset class="row mb-4" aria-label={ kit.T(ctx, "Category") }>
@@ -188,20 +191,22 @@ templ newCategoryPage(v kit.Page, d categoriesData) {
 				}
 			</fieldset>
 			@iconPicker(d.Icon)
-			<div class="hstack justify-end">
-				<button type="submit">{ kit.T(ctx, "Create") }</button>
-			</div>
 		</form>
 	}
 }
 
 // iconPicker is the icon of a category form, f: a preview of it, a button removing it,
 // and the tabs to pick a built-in icon in a color, an emoji, or to upload an image. The
-// icons and emojis are listed by group in a box that scrolls, jumped to with the buttons
-// of the groups above it: web/js/icon-picker.js fetches and lists them as their tab
-// shows, searches them and keeps the inputs and the preview in step.
+// server lists the icons and emojis a page at a time in a box that scrolls, the next
+// page as the end of the box shows, those of a group with its button or those a search
+// finds, see iconOptions; web/js/icon-picker.js keeps the inputs and the preview in
+// step.
 templ iconPicker(f iconForm) {
 	{{
+		def := domain.DefaultIcon()
+		if f.Kind == "" {
+			f.Kind, f.Value = def.Kind, def.Value
+		}
 		tab := cmp.Or(f.Kind, domain.IconBuiltin)
 		image := ""
 		if f.Current != "" {
@@ -216,69 +221,47 @@ templ iconPicker(f iconForm) {
 	<fieldset
 		class="icon-picker mb-4"
 		data-icon-picker
-		data-icons={ "/static/dist/icons/icons.json?v=" + web.Version }
-		data-sprite={ kit.Sprite }
-		data-default={ icons.Default }
-		data-emojis={ "/static/dist/icons/emojis.json?v=" + web.Version }
 		data-image={ image }
+		data-default-icon={ def.Value }
 	>
 		<legend>{ kit.T(ctx, "Icon") }</legend>
 		<input type="hidden" name="icon_kind" value={ string(f.Kind) }/>
 		<input type="hidden" name="icon_value" value={ f.Value }/>
 		<ot-tabs>
-			// the preview leads the line of the tabs, so the picker takes less height
+			// the preview, the tabs and the colors share a line, so the picker takes less height
 			<div class="hstack gap-1">
-				// only the preview takes the color: the thousands of icons of the grid
-				// would be drawn anew on every change of it
-				<span class="icon-picker-preview" data-preview style={ "--icon-color:" + cmp.Or(f.Color, "currentColor") }>
+				// only the preview takes the color: the icons of the grid would be drawn
+				// anew on every change of it
+				<span class="icon-picker-preview" data-preview style={ "--icon-color:" + cmp.Or(f.Color, "var(--muted-foreground)") }>
 					@kit.CategoryIcon(f.preview(), 32)
 				</span>
-				<button type="button" class="ghost small" data-clear hidden?={ f.Kind == "" } aria-label={ kit.T(ctx, "Remove icon") } title={ kit.T(ctx, "Remove icon") }><svg width="16" height="16" aria-hidden="true"><use href={ kit.Sprite + "x" }></use></svg></button>
+				// shown in the preview once the icon is removed
+				<template data-default>
+					@kit.BuiltinIcon(def.Value, "", 32)
+				</template>
+				<button type="button" class="ghost small" data-clear hidden?={ f.Kind == def.Kind && f.Value == def.Value } aria-label={ kit.T(ctx, "Remove icon") } title={ kit.T(ctx, "Remove icon") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("x")</svg></button>
 			</div>
 			<div role="tablist" aria-label={ kit.T(ctx, "Icon") }>
 				<button type="button" role="tab" aria-selected={ strconv.FormatBool(tab == domain.IconBuiltin) }>{ kit.T(ctx, "Icons") }</button>
 				<button type="button" role="tab" aria-selected={ strconv.FormatBool(tab == domain.IconEmoji) }>{ kit.T(ctx, "Emoji") }</button>
 				<button type="button" role="tab" aria-selected={ strconv.FormatBool(tab == domain.IconCustom) }>{ kit.T(ctx, "Custom") }</button>
 			</div>
+			// the color is of a built-in icon only, so it hides on the other tabs, see icon-picker.css
+			<div class="icon-picker-colors" role="radiogroup" aria-label={ kit.T(ctx, "Color") }>
+				<input type="radio" name="icon_color" value="" checked?={ f.Color == "" } aria-label={ kit.T(ctx, "No color") } title={ kit.T(ctx, "No color") }/>
+				for _, c := range domain.IconColors() {
+					<input type="radio" name="icon_color" value={ c } checked?={ f.Color == c } style={ "--swatch:" + c } aria-label={ c } title={ c }/>
+				}
+				<label title={ kit.T(ctx, "Custom color") }>
+					<input type="radio" name="icon_color" value={ custom } checked?={ customColor } aria-label={ kit.T(ctx, "Custom color") }/>
+					<input type="color" value={ custom } data-custom-color aria-label={ kit.T(ctx, "Custom color") }/>
+				</label>
+			</div>
 			<div role="tabpanel" hidden?={ tab != domain.IconBuiltin }>
-				<div class="icon-picker-colors" role="radiogroup" aria-label={ kit.T(ctx, "Color") }>
-					<input type="radio" name="icon_color" value="" checked?={ f.Color == "" } aria-label={ kit.T(ctx, "No color") } title={ kit.T(ctx, "No color") }/>
-					for _, c := range domain.IconColors() {
-						<input type="radio" name="icon_color" value={ c } checked?={ f.Color == c } style={ "--swatch:" + c } aria-label={ c } title={ c }/>
-					}
-					<label title={ kit.T(ctx, "Custom color") }>
-						<input type="radio" name="icon_color" value={ custom } checked?={ customColor } aria-label={ kit.T(ctx, "Custom color") }/>
-						<input type="color" value={ custom } data-custom-color aria-label={ kit.T(ctx, "Custom color") }/>
-					</label>
-				</div>
-				<input
-					type="search"
-					data-search="icons"
-					placeholder={ kit.T(ctx, "Search") }
-					autocomplete="off"
-				/>
-				<div class="icon-picker-groups">
-					for _, g := range icons.Groups() {
-						<button type="button" class="ghost small" data-group={ g.Key }>{ cmp.Or(g.Labels[kit.Lang(ctx)], g.Labels["en"]) }</button>
-					}
-				</div>
-				<div class="icon-picker-box" data-box="icons"></div>
-				<p class="text-light" data-empty hidden>{ kit.T(ctx, "No icons match.") }</p>
+				@iconBox(f, "icons", icons.Groups(), tab == domain.IconBuiltin)
 			</div>
 			<div role="tabpanel" hidden?={ tab != domain.IconEmoji }>
-				<input
-					type="search"
-					data-search="emojis"
-					placeholder={ kit.T(ctx, "Search") }
-					autocomplete="off"
-				/>
-				<div class="icon-picker-groups">
-					for _, g := range icons.EmojiGroups() {
-						<button type="button" class="ghost small" data-group={ g.Key }>{ cmp.Or(g.Labels[kit.Lang(ctx)], g.Labels["en"]) }</button>
-					}
-				</div>
-				<div class="icon-picker-box" data-box="emojis"></div>
-				<p class="text-light" data-empty hidden>{ kit.T(ctx, "No emoji match.") }</p>
+				@iconBox(f, "emojis", icons.EmojiGroups(), tab == domain.IconEmoji)
 			</div>
 			<div role="tabpanel" hidden?={ tab != domain.IconCustom }>
 				// the button opens the file input, which shows only the name of a file
@@ -290,4 +273,94 @@ templ iconPicker(f iconForm) {
 			</div>
 		</ot-tabs>
 	</fieldset>
+}
+
+// iconBox is the search, the buttons of the groups and the box of the icons of tab,
+// icons or emojis, of groups. The box of the tab the form opens on has its first page
+// in the page; the other gets it as it shows, once its tab is opened.
+templ iconBox(f iconForm, tab string, groups []icons.Group, open bool) {
+	{{
+		box := "icon-box-" + tab
+		first := iconPage{Tab: tab}
+	}}
+	<input
+		type="search"
+		name="q"
+		placeholder={ kit.T(ctx, "Search") }
+		autocomplete="off"
+		data-search
+		hx-get={ first.url(0) }
+		hx-trigger="input changed delay:200ms, search"
+		hx-target={ "#" + box }
+		hx-swap="innerHTML"
+		hx-include="[name=icon_kind], [name=icon_value]"
+	/>
+	<div class="icon-picker-groups">
+		<button
+			type="button"
+			class="ghost small"
+			aria-pressed="true"
+			hx-get={ first.url(0) }
+			hx-target={ "#" + box }
+			hx-swap="innerHTML"
+			hx-include="[name=icon_kind], [name=icon_value]"
+		>{ kit.T(ctx, "All") }</button>
+		for _, g := range groups {
+			<button
+				type="button"
+				class="ghost small"
+				aria-pressed="false"
+				hx-get={ iconPage{Tab: tab, Group: g.Key}.url(0) }
+				hx-target={ "#" + box }
+				hx-swap="innerHTML"
+				hx-include="[name=icon_kind], [name=icon_value]"
+			>{ cmp.Or(g.Labels[kit.Lang(ctx)], g.Labels["en"]) }</button>
+		}
+	</div>
+	<div id={ box } class="icon-picker-box" data-box={ tab }>
+		if open {
+			@iconOptionsPage(kit.Page{}, f.firstPage(tab))
+		} else {
+			@iconMore(first.url(0))
+		}
+	</div>
+}
+
+// iconOptionsPage is page p of the icon picker: the grid of its icons for the first page,
+// which replaces what the box held, else the icons to add to it.
+templ iconOptionsPage(_ kit.Page, p iconPage) {
+	if p.Page > 0 {
+		@iconOptions(p)
+	} else if len(p.Icons) == 0 && len(p.Emojis) == 0 && p.Tab == "emojis" {
+		<p class="text-light">{ kit.T(ctx, "No emoji match.") }</p>
+	} else if len(p.Icons) == 0 && len(p.Emojis) == 0 {
+		<p class="text-light">{ kit.T(ctx, "No icons match.") }</p>
+	} else {
+		<div class="icon-picker-grid" role="radiogroup" aria-label={ cmp.Or(p.Query, kit.T(ctx, "Icon")) }>
+			@iconOptions(p)
+		</div>
+	}
+}
+
+// iconOptions is the buttons of the icons of p, then the loader of the next page, if any.
+templ iconOptions(p iconPage) {
+	for _, name := range p.Icons {
+		<button type="button" role="radio" data-value={ name } aria-checked={ strconv.FormatBool(name == p.Picked) } aria-label={ name } title={ name }>
+			<svg width="24" height="24" aria-hidden="true">
+				@kit.TablerIcon(name)
+			</svg>
+		</button>
+	}
+	for _, e := range p.Emojis {
+		{{ label := cmp.Or(e.Labels[kit.Lang(ctx)], e.Labels["en"]) }}
+		<button type="button" role="radio" data-value={ e.Value } aria-checked={ strconv.FormatBool(e.Value == p.Picked) } aria-label={ label } title={ label }>{ e.Value }</button>
+	}
+	if p.More {
+		@iconMore(p.url(p.Page + 1))
+	}
+}
+
+// iconMore gets the page of url in its place once it scrolls into view.
+templ iconMore(url string) {
+	<span class="icon-picker-more" hx-get={ url } hx-trigger="revealed" hx-swap="outerHTML" hx-include="[name=icon_kind], [name=icon_value]"></span>
 }

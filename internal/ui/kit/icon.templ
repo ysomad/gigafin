@@ -1,32 +1,35 @@
 package kit
 
 import (
+	"cmp"
 	"fmt"
 
 	"github.com/ysomad/gigafin/internal/domain"
 	"github.com/ysomad/gigafin/internal/icons"
-	"github.com/ysomad/gigafin/web"
 )
 
-// Sprite is the URL of the Tabler sprite with its version, put before an icon name:
-// <use href={ kit.Sprite + "x" }>. web/js/icon-picker.js takes it from data-sprite.
-var Sprite = "/static/lib/tabler-sprite.svg?v=" + web.Version + "#tabler-"
+// TablerIcon is the paths of the Tabler icon name in an <svg> of their own, filling the
+// <svg> it is put in, which sets the size and the color. Icons are inlined so a page
+// loads only those it shows: a <use> of the sprite would load all of its thousands.
+templ TablerIcon(name string) {
+	// the sprite is ours, embedded
+	<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">@templ.Raw(icons.SVG(name))</svg>
+}
 
-// BuiltinIcon is the built-in icon name, size pixels square, in color, the text color
-// when empty.
+// BuiltinIcon is the built-in icon name, size pixels square, in color, muted gray when
+// empty, or the --icon-color of the icon picker's preview.
 templ BuiltinIcon(name, color string, size int) {
 	<svg
 		width={ size }
 		height={ size }
 		aria-hidden="true"
-		if color != "" {
-			style={ "color:" + color }
-		}
-	><use href={ Sprite + name }></use></svg>
+		style={ "color:" + cmp.Or(color, "var(--icon-color, var(--muted-foreground))") }
+	>
+		@TablerIcon(name)
+	</svg>
 }
 
-// CategoryIcon is the icon of c, size pixels square, or a muted default icon when it
-// has none.
+// CategoryIcon is the icon of c, size pixels square, or the default icon when it has none.
 templ CategoryIcon(c domain.Category, size int) {
 	switch c.Icon.Kind {
 		case domain.IconBuiltin:
@@ -42,9 +45,7 @@ templ CategoryIcon(c domain.Category, size int) {
 				style="object-fit:cover;border-radius:20%"
 			/>
 		default:
-			<span class="text-light">
-				@BuiltinIcon(icons.Default, "", size)
-			</span>
+			@BuiltinIcon(domain.DefaultIcon().Value, "", size)
 	}
 }
 
@@ -53,13 +54,9 @@ templ CategoryIcon(c domain.Category, size int) {
 templ OpIcon(op domain.Operation, cats map[int64]domain.Category, size int) {
 	switch op.Type {
 		case domain.OpTransfer:
-			<span class="text-light">
-				@BuiltinIcon("arrows-right-left", "", size)
-			</span>
+			@BuiltinIcon("arrows-right-left", "", size)
 		case domain.OpAdjustment:
-			<span class="text-light">
-				@BuiltinIcon("adjustments-horizontal", "", size)
-			</span>
+			@BuiltinIcon("adjustments-horizontal", "", size)
 		default:
 			@CategoryIcon(cats[op.CategoryID], size)
 	}

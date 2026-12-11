@@ -137,10 +137,12 @@ func (r *Imports) SetOperation(ctx context.Context, id, opID int64) error {
 
 // ImportedHashes returns which of hashes belong to new rows of committed imports. A
 // row stays imported after its operation is deleted, so it does not come back.
-func (r *Imports) ImportedHashes(ctx context.Context, userID int64, hashes []string) (map[string]bool, error) {
+func (r *Imports) ImportedHashes(
+	ctx context.Context, userID int64, hashes []string,
+) (map[string]struct{}, error) {
 	// keeps IN lists below SQLite's variable limit
 	const chunkSize = 500
-	out := make(map[string]bool, len(hashes))
+	out := make(map[string]struct{}, len(hashes))
 	for chunk := range slices.Chunk(hashes, chunkSize) {
 		found, err := r.q.ListImportedHashes(ctx, sqlc.ListImportedHashesParams{
 			UserID:       userID,
@@ -152,7 +154,7 @@ func (r *Imports) ImportedHashes(ctx context.Context, userID int64, hashes []str
 			return nil, fmt.Errorf("list imported hashes: %w", err)
 		}
 		for _, h := range found {
-			out[h] = true
+			out[h] = struct{}{}
 		}
 	}
 	return out, nil
@@ -162,9 +164,9 @@ func (r *Imports) ImportedHashes(ctx context.Context, userID int64, hashes []str
 // new rows of committed imports of src.
 func (r *Imports) ImportedExternalIDs(
 	ctx context.Context, userID int64, src domain.ImportSource, ids []string,
-) (map[string]bool, error) {
+) (map[string]struct{}, error) {
 	const chunkSize = 500
-	out := make(map[string]bool, len(ids))
+	out := make(map[string]struct{}, len(ids))
 	for chunk := range slices.Chunk(ids, chunkSize) {
 		params := sqlc.ListImportedExternalIDsParams{
 			UserID:       userID,
@@ -181,7 +183,7 @@ func (r *Imports) ImportedExternalIDs(
 			return nil, fmt.Errorf("list imported external ids: %w", err)
 		}
 		for _, id := range found {
-			out[id.String] = true
+			out[id.String] = struct{}{}
 		}
 	}
 	return out, nil

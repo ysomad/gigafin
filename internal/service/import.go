@@ -110,8 +110,8 @@ func (s *Imports) stage(
 		// a row with the id of an imported one is that row, though the source changed
 		// its payee or time since
 		for i, rec := range res.Rows {
-			if importedIDs[rec.ExternalID] {
-				imported[hashes[i]] = true
+			if _, ok := importedIDs[rec.ExternalID]; ok {
+				imported[hashes[i]] = struct{}{}
 			}
 		}
 		if im, err = r.Imports.Create(ctx, userID, src, filename, s.clock.Now()); err != nil {

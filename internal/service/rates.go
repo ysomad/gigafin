@@ -68,7 +68,7 @@ func (s *Rates) sync(ctx context.Context, users []repository.RateUser) (int, err
 	}
 	// users with the same history miss the same days, so each gap is fetched once
 	fetched := make(map[key][]domain.Rate)
-	failed := make(map[key]bool)
+	failed := make(map[key]struct{})
 	var (
 		stored int
 		errs   []error
@@ -91,7 +91,7 @@ func (s *Rates) sync(ctx context.Context, users []repository.RateUser) (int, err
 			}
 			for _, gap := range domain.RateGaps(start, today, bounds) {
 				k := key{source: src, currency: c, gap: gap}
-				if failed[k] {
+				if _, ok := failed[k]; ok {
 					break
 				}
 				published, ok := fetched[k]
@@ -101,7 +101,7 @@ func (s *Rates) sync(ctx context.Context, users []repository.RateUser) (int, err
 						return stored, ctx.Err()
 					}
 					if err != nil {
-						failed[k] = true
+						failed[k] = struct{}{}
 						errs = append(errs, err)
 						break
 					}

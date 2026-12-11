@@ -1,10 +1,12 @@
-// Command icons writes web/static/dist/icons/icons.json and emojis.json, the icons and emojis
-// of the icon picker of a category, searched in english and russian. Run by go generate
+// Command icons writes web/dist/icons/icons.json and emojis.json, the icons and emojis
+// of the icon picker of a category, which the server searches in english and russian,
+// and tabler-sprite.svg, which it takes the icons it inlines in pages from. Run by go generate
 // in internal/icons, from the files of web/icons and the translations of
 // web/locales/icons:
 //
 //   - tabler.json: the Tabler icons as [name, category, tags], from icons.json of
 //     @tabler/icons 3.53.0 (MIT license, https://tabler.io/icons);
+//   - tabler-sprite.svg: their outline icons as <symbol id="tabler-name">, copied as is;
 //   - web/locales/icons/ru.json: the russian names of the categories, the russian words of the
 //     words of the icon names, and more russian words of some icons;
 //   - emojibase: compact.json and messages.json of emojibase-data 18.0.0 for en and ru
@@ -29,8 +31,9 @@ import (
 	"unicode"
 )
 
-// _out is under web/static/dist, built and not committed, see make bundle.
-const _out = "../../web/static/dist/icons/"
+// _out is under web/dist, embedded but not served, built and not committed, see make
+// bundle.
+const _out = "../../web/dist/icons/"
 
 // _in holds the source files it reads, _locales their translations: those of the
 // emojis come with emojibase, so they stay in _in.
@@ -58,6 +61,13 @@ func main() {
 		log.Fatal(err)
 	}
 	if err := writeEmojis(); err != nil {
+		log.Fatal(err)
+	}
+	sprite, err := os.ReadFile(_in + "tabler-sprite.svg")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := writeFile("tabler-sprite.svg", sprite); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -220,7 +230,10 @@ func writeJSON(name string, v any) error {
 	if err != nil {
 		return fmt.Errorf("marshal %s: %w", name, err)
 	}
-	b = append(b, '\n')
+	return writeFile(name, append(b, '\n'))
+}
+
+func writeFile(name string, b []byte) error {
 	// an unchanged file is left alone: no rebuild by a watcher, no write to a dist
 	// another user owns
 	if old, err := os.ReadFile(_out + name); err == nil && bytes.Equal(old, b) { //nolint:gosec // our own output

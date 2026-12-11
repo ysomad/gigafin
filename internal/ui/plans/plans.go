@@ -61,11 +61,15 @@ func (h *Handler) renderPlans(
 		To:     timex.FormatDate(month.Last()),
 		Posted: f,
 	}
-	if f.Category != 0 && !f.New {
+	// a saved plan closes its dialog, a failed one keeps it open
+	if f.Category != 0 && !f.New && viewErr != nil {
 		d.Open = strconv.FormatInt(f.Category, 10) + ":" + f.Currency
 	}
 	// months is a contiguous range, latest first, always holding month
 	d.Prev, d.Next = timex.Neighbors(months, month)
+	if month.String() == timex.MonthOf(today).String() {
+		d.DaysLeft = month.Last().Day() - today.Day() + 1
+	}
 	reports, err := h.app.Svc.Plans.Report(r.Context(), user.ID, month)
 	if err != nil {
 		return err
@@ -73,20 +77,10 @@ func (h *Handler) renderPlans(
 	for _, kind := range []domain.Kind{domain.KindExpense, domain.KindIncome} {
 		rows := reports[kind]
 		sec := planSection{Kind: kind, Totals: domain.PlanTotals(rows)}
-		// rows are groups of a cat1 followed by its cat2
-		parent := ""
 		for _, row := range rows {
-			if row.Level == 1 {
-				parent = row.Category.Name
+			if row.HasPlan {
+				sec.Planned = append(sec.Planned, row)
 			}
-			if !row.HasPlan {
-				continue
-			}
-			it := planItem{Row: row}
-			if row.Level == 2 {
-				it.Parent = parent
-			}
-			sec.Planned = append(sec.Planned, it)
 		}
 		d.Sections = append(d.Sections, sec)
 	}
@@ -178,7 +172,7 @@ func (h *Handler) setPlan(w http.ResponseWriter, r *http.Request, user domain.Us
 		kit.Redirect(w, r, "/plans?"+url.Values{"month": {f.Month}}.Encode())
 		return nil
 	}
-	// a plan row saved in place stays open, as a redirect would close it; setting it
+	// the page is rendered in place, without a redirect, so htmx swaps it in; setting it
 	// again on a resubmit is harmless
 	return h.renderPlans(w, r, user, http.StatusOK, f, nil)
 }

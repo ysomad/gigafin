@@ -1,9 +1,9 @@
 // Package icons finds the built-in category icons: the outline icons of Tabler 3.53.0
-// (MIT license, https://tabler.io/icons), drawn from web/static/lib/tabler-sprite.svg,
-// and the emojis. web/static/dist/icons/icons.json lists the icons, and emojis.json the
-// emojis, for the icon picker of the UI, searched in english and russian; cmd/icons
-// writes both from web/icons, see make bundle. Search ranks the icons as
-// web/js/icon-picker.js does, keep the two in step.
+// (MIT license, https://tabler.io/icons) and the emojis, which the icon picker of the UI
+// pages through and searches in english and russian here, on the server. cmd/icons
+// writes them from web/icons to web/dist/icons, see make bundle: icons.json lists the
+// icons, emojis.json the emojis and tabler-sprite.svg draws the icons. None of them is
+// served, pages get the icons they show inline.
 package icons
 
 //go:generate go run ../../cmd/icons
@@ -29,16 +29,26 @@ type Group struct {
 
 type icon struct {
 	name     string
+	group    string
 	parts    []string // the words of its name
 	category []string // the words of the names of its group in all languages
 	tags     []string
 }
 
+// Emoji is an emoji of the icon picker, named by Labels in the languages of the UI.
+type Emoji struct {
+	Value  string
+	Labels map[string]string
+	group  string
+	tags   []string
+}
+
 type data struct {
-	icons       []icon
+	icons       []icon // in the order of their groups, as the picker lists them
 	byName      map[string]int
 	groups      []Group
-	emojis      map[string]bool // without U+FE0F, see HasEmoji
+	emojis      []Emoji             // in the order of Unicode
+	hasEmoji    map[string]struct{} // without U+FE0F, see HasEmoji
 	emojiGroups []Group
 }
 
@@ -71,7 +81,7 @@ func load() data {
 		Emojis [][]any `json:"emojis"`
 	}
 	for name, v := range map[string]any{"icons.json": &icons, "emojis.json": &emojis} {
-		b, err := web.FS.ReadFile("static/dist/icons/" + name)
+		b, err := web.FS.ReadFile("dist/icons/" + name)
 		if err != nil {
 			panic("read " + name + ", run make bundle before go build: " + err.Error())
 		}
@@ -80,10 +90,11 @@ func load() data {
 		}
 	}
 	d := data{
-		icons:       make([]icon, len(icons.Icons)),
+		icons:       make([]icon, 0, len(icons.Icons)),
 		byName:      make(map[string]int, len(icons.Icons)),
 		groups:      icons.Groups,
-		emojis:      make(map[string]bool, len(emojis.Emojis)),
+		emojis:      make([]Emoji, 0, len(emojis.Emojis)),
+		hasEmoji:    make(map[string]struct{}, len(emojis.Emojis)),
 		emojiGroups: emojis.Groups,
 	}
 	category := make(map[string][]string, len(icons.Groups))
@@ -94,18 +105,32 @@ func load() data {
 		}
 		category[g.Key] = words(strings.Join(names, " "))
 	}
-	for i, r := range icons.Icons {
-		d.icons[i] = icon{
-			name: r[0], parts: strings.Split(r[0], "-"), category: category[r[1]], tags: strings.Fields(r[2]),
+	for _, g := range icons.Groups {
+		for _, r := range icons.Icons {
+			if r[1] != g.Key {
+				continue
+			}
+			d.byName[r[0]] = len(d.icons)
+			d.icons = append(d.icons, icon{
+				name: r[0], group: r[1], parts: strings.Split(r[0], "-"), category: category[r[1]],
+				tags: strings.Fields(r[2]),
+			})
 		}
-		d.byName[r[0]] = i
 	}
 	for _, e := range emojis.Emojis {
-		s, ok := e[0].(string)
-		if !ok {
-			panic("parse emojis.json: an emoji is no string")
+		value, ok1 := e[0].(string)
+		group, ok2 := e[1].(string)
+		names, ok3 := e[2].(map[string]any)
+		tags, ok4 := e[3].(string)
+		if len(e) != 4 || !ok1 || !ok2 || !ok3 || !ok4 {
+			panic("parse emojis.json: an emoji is not [emoji, group, {lang: name}, words]")
 		}
-		d.emojis[strings.ReplaceAll(s, "\uFE0F", "")] = true
+		labels := make(map[string]string, len(names))
+		for lang, n := range names {
+			labels[lang], _ = n.(string) //nolint:errcheck // a name is a string, cmd/icons writes it
+		}
+		d.emojis = append(d.emojis, Emoji{Value: value, Labels: labels, group: group, tags: strings.Fields(tags)})
+		d.hasEmoji[strings.ReplaceAll(value, "\uFE0F", "")] = struct{}{}
 	}
 	return d
 }
@@ -133,7 +158,43 @@ func Has(name string) bool {
 // HasEmoji reports whether s is an emoji of the icon picker, with or without its
 // variation selectors U+FE0F.
 func HasEmoji(s string) bool {
-	return _load().emojis[strings.ReplaceAll(s, "\uFE0F", "")]
+	_, ok := _load().hasEmoji[strings.ReplaceAll(s, "\uFE0F", "")]
+	return ok
+}
+
+// _svg reads the sprite once an icon is first drawn, not as the app starts.
+var _svg = sync.OnceValue(loadSVG)
+
+// loadSVG maps the name of every icon of the sprite to the markup inside its
+// <symbol>. The sprite is embedded, so a failure is a build defect, as in load.
+func loadSVG() map[string]string {
+	b, err := web.FS.ReadFile("dist/icons/tabler-sprite.svg")
+	if err != nil {
+		panic("read tabler-sprite.svg, run make bundle before go build: " + err.Error())
+	}
+	const open = `<symbol id="tabler-`
+	s := string(b)
+	m := make(map[string]string, strings.Count(s, open))
+	for {
+		_, after, ok := strings.Cut(s, open)
+		if !ok {
+			return m
+		}
+		name, rest, _ := strings.Cut(after, `"`)
+		_, rest, _ = strings.Cut(rest, ">")
+		body, rest, ok := strings.Cut(rest, "</symbol>")
+		if !ok {
+			panic("parse tabler-sprite.svg: symbol " + name + " is not closed")
+		}
+		m[name] = body
+		s = rest
+	}
+}
+
+// SVG returns the paths of icon name, drawn in a 24x24 viewBox with a 2 wide round
+// stroke of currentColor and no fill, or "" for an unknown name.
+func SVG(name string) string {
+	return _svg()[name]
 }
 
 // Search returns up to limit icons matching every word of query, the best first: by
@@ -144,15 +205,56 @@ func Search(query string, limit int) []string {
 	if len(ws) == 0 {
 		return slices.Clone(_popular[:min(limit, len(_popular))])
 	}
+	names := rank(_load().icons, ws, score, func(ic icon) string { return ic.name })
+	out := make([]string, 0, min(limit, len(names)))
+	for _, ic := range names[:min(limit, len(names))] {
+		out = append(out, ic.name)
+	}
+	return out
+}
+
+// Icons returns the page of the icon picker of up to limit icons from offset: those
+// matching every word of query, the best first, as Search ranks them, or without
+// one those of group, all of them without a group. more reports whether any follow.
+func Icons(query, group string, offset, limit int) (names []string, more bool) {
+	var found []icon
+	if ws := words(query); len(ws) > 0 {
+		found = rank(_load().icons, ws, score, func(ic icon) string { return ic.name })
+	} else {
+		found = inGroup(_load().icons, group, func(ic icon) string { return ic.group })
+	}
+	page, more := pageOf(found, offset, limit)
+	names = make([]string, len(page))
+	for i, ic := range page {
+		names[i] = ic.name
+	}
+	return names, more
+}
+
+// Emojis returns the page of the icon picker of up to limit emojis from offset, as
+// Icons does: by tag, then by the stem of a russian word.
+func Emojis(query, group string, offset, limit int) (emojis []Emoji, more bool) {
+	var found []Emoji
+	if ws := words(query); len(ws) > 0 {
+		found = rank(_load().emojis, ws, emojiScore, func(e Emoji) string { return e.Value })
+	} else {
+		found = inGroup(_load().emojis, group, func(e Emoji) string { return e.group })
+	}
+	return pageOf(found, offset, limit)
+}
+
+// rank returns the items matching every word of ws by their total score, the best first,
+// the shorter key first among equal scores: "car" before "car-crash".
+func rank[T any](items []T, ws []string, score func(T, string) int, key func(T) string) []T {
 	type hit struct {
-		name  string
+		item  T
 		score int
 	}
 	var hits []hit
-	for _, ic := range _load().icons {
+	for _, it := range items {
 		total := 0
 		for _, w := range ws {
-			s := score(ic, w)
+			s := score(it, w)
 			if s == 0 {
 				total = 0
 				break
@@ -160,21 +262,40 @@ func Search(query string, limit int) []string {
 			total += s
 		}
 		if total > 0 {
-			hits = append(hits, hit{ic.name, total})
+			hits = append(hits, hit{it, total})
 		}
 	}
-	// the shorter name first among equal scores: "car" before "car-crash"
 	slices.SortStableFunc(hits, func(a, b hit) int {
 		if a.score != b.score {
 			return b.score - a.score
 		}
-		return len(a.name) - len(b.name)
+		return len(key(a.item)) - len(key(b.item))
 	})
-	out := make([]string, 0, min(limit, len(hits)))
-	for _, h := range hits[:min(limit, len(hits))] {
-		out = append(out, h.name)
+	out := make([]T, len(hits))
+	for i, h := range hits {
+		out[i] = h.item
 	}
 	return out
+}
+
+// inGroup returns the items of group, all of them for an empty one.
+func inGroup[T any](items []T, group string, of func(T) string) []T {
+	if group == "" {
+		return items
+	}
+	var out []T
+	for _, it := range items {
+		if of(it) == group {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+func pageOf[T any](items []T, offset, limit int) (page []T, more bool) {
+	offset = min(max(offset, 0), len(items))
+	end := min(offset+limit, len(items))
+	return items[offset:end], end < len(items)
 }
 
 // score rates how well ic matches word w, 0 when it does not.
@@ -196,6 +317,23 @@ func score(ic icon, w string) int {
 		return 10
 	}
 	if st := stem(w); st != w && slices.ContainsFunc(ic.tags, func(t string) bool { return strings.HasPrefix(t, st) }) {
+		return 5
+	}
+	return 0
+}
+
+// emojiScore rates how well e matches word w, 0 when it does not: the emoji itself, typed
+// or pasted, then a tag.
+func emojiScore(e Emoji, w string) int {
+	switch {
+	case strings.ReplaceAll(e.Value, "\uFE0F", "") == strings.ReplaceAll(w, "\uFE0F", ""):
+		return 100
+	case slices.Contains(e.tags, w):
+		return 30
+	case slices.ContainsFunc(e.tags, func(t string) bool { return strings.HasPrefix(t, w) }):
+		return 10
+	}
+	if st := stem(w); st != w && slices.ContainsFunc(e.tags, func(t string) bool { return strings.HasPrefix(t, st) }) {
 		return 5
 	}
 	return 0

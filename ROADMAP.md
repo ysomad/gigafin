@@ -63,9 +63,10 @@
 - [x] fix double modal operations scroll and interaction
 - [x] offline pwa
 - [x] plan vs expense chart in analytics
+- [x] remove useless slop comments
+- [x] refactor tests
+- [x] mobile web
 - [ ] alfa sync
-- [ ] remove useless slop comments
-- [ ] refactor tests
 - [ ] first release
 - [ ] sber sync
 - [ ] raiifaizen sync
@@ -78,5 +79,4 @@
 - [ ] AI integration for categorization rules
 - [ ] zero-based "ready to assign" pool from income, carryover of unspent or overspent amounts, and moving money between categories. This is the main feature of YNAB and Actual.
 - [ ] custom themes per user
-- [ ] mobile web
-- [ ] Rules history
+- [ ] rules history

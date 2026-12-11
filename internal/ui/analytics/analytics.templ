@@ -134,7 +134,7 @@ templ analyticsPage(v kit.Page, d analyticsData) {
 					<tbody>
 						for _, ct := range group {
 							<tr>
-								<td><span class="hstack gap-1">@kit.CategoryIcon(ct.Category, 16){ ct.Category.Name }</span></td>
+								<td><span class="hstack gap-1">@kit.CategoryIcon(ct.Category, 16)<span>{ ct.Category.Name }</span></span></td>
 								for i, amount := range ct.Months {
 									<td class="align-right">
 										if amount.IsZero() {

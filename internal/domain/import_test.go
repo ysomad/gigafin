@@ -50,7 +50,7 @@ func TestStageRows(t *testing.T) {
 	hashes := domain.HashRows(domain.ImportSourceTBank, rows)
 
 	b, staged := domain.StageImportRows(domain.Import{Source: domain.ImportSourceTBank}, rows, skipped, hashes,
-		map[string]bool{hashes[1]: true})
+		map[string]struct{}{hashes[1]: {}})
 
 	assert.Equal(t, int64(2), b.RowsTotal)
 	assert.Equal(t, int64(1), b.RowsNew)
@@ -98,7 +98,7 @@ func TestCommitRows(t *testing.T) {
 		},
 	}
 
-	commits, err := domain.CommitRows(rows, map[string]bool{"done": true}, m, time.UTC)
+	commits, err := domain.CommitRows(rows, map[string]struct{}{"done": {}}, m, time.UTC)
 	require.NoError(t, err)
 	require.Len(t, commits, 2)
 	assert.Equal(t, domain.OpTransfer, commits[0].Op.Type)
@@ -332,7 +332,7 @@ func TestCommitRowsPairImportedSince(t *testing.T) {
 			Row: domain.Record{Account: "Savings", Time: at, Amount: money.FromInt(50), Currency: "RUB"},
 		},
 	}
-	_, err := domain.CommitRows(rows, map[string]bool{"in": true}, m, time.UTC)
+	_, err := domain.CommitRows(rows, map[string]struct{}{"in": {}}, m, time.UTC)
 	require.ErrorIs(t, err, errors.ErrConflict, "the outgoing side is not lost")
 
 	_, err = domain.CommitRows(rows, nil, domain.ImportMapping{}, time.UTC)

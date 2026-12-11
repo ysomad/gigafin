@@ -60,7 +60,17 @@ func TestNewIcon(t *testing.T) {
 
 	icon, _, err = domain.NewIcon(domain.IconInput{Kind: domain.IconBuiltin, Value: "pizza"}, domain.Icon{})
 	require.NoError(t, err)
-	assert.Empty(t, icon.Color, "no color is the text color")
+	assert.Empty(t, icon.Color, "no color is muted gray")
+
+	icon, _, err = domain.NewIcon(domain.IconInput{Kind: domain.IconBuiltin, Value: domain.DefaultIcon().Value}, custom)
+	require.NoError(t, err)
+	assert.Zero(t, icon, "the default icon without a color is no icon")
+
+	icon, _, err = domain.NewIcon(
+		domain.IconInput{Kind: domain.IconBuiltin, Value: domain.DefaultIcon().Value, Color: "#ef4444"}, domain.Icon{},
+	)
+	require.NoError(t, err)
+	assert.Equal(t, domain.Icon{Kind: domain.IconBuiltin, Value: domain.DefaultIcon().Value, Color: "#ef4444"}, icon)
 
 	icon, _, err = domain.NewIcon(domain.IconInput{Kind: domain.IconEmoji, Value: " 👨‍👩‍👧‍👦 "}, domain.Icon{})
 	require.NoError(t, err)

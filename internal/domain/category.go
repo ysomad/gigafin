@@ -239,11 +239,22 @@ const MaxIconImage = 32 << 10
 
 // Icon is the icon of a category, none when Kind is empty. Value is the icon name of a
 // built-in one, the emoji, or a hash of the image of a custom one, which changes with
-// it. Color is the "#rrggbb" of a built-in one, empty for the text color.
+// it. Color is the "#rrggbb" of a built-in one, empty for muted gray.
 type Icon struct {
 	Kind  IconKind
 	Value string
 	Color string
+}
+
+// DefaultIcon is the icon shown for a category without one, a built-in icon like any
+// other, so it takes a color.
+func DefaultIcon() Icon {
+	return Icon{Kind: IconBuiltin, Value: icons.Default}
+}
+
+// IsDefault reports whether i is the default icon without a color, which no icon shows.
+func (i Icon) IsDefault() bool {
+	return i == DefaultIcon()
 }
 
 type IconImage struct {
@@ -278,7 +289,11 @@ func NewIcon(in IconInput, current Icon) (Icon, *IconImage, error) {
 		if color != "" && !isHexColor(color) {
 			return Icon{}, nil, NewError(errors.ErrInvalid, "icon color: must be like #3b82f6")
 		}
-		return Icon{Kind: IconBuiltin, Value: in.Value, Color: color}, nil, nil
+		icon := Icon{Kind: IconBuiltin, Value: in.Value, Color: color}
+		if icon.IsDefault() {
+			return Icon{}, nil, nil
+		}
+		return icon, nil, nil
 	case IconEmoji:
 		emoji := strings.TrimSpace(in.Value)
 		if emoji == "" {
