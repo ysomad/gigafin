@@ -16,25 +16,21 @@ import (
 // The funcs below are called by the templ components with the request context, which
 // holds the Prefs of the user, set for signed-out requests too.
 
-// T translates key to the user's language, then formats it with args, if any.
 func T(ctx context.Context, key string, args ...any) string {
 	p := PrefsFrom(ctx)
 	return p.Dicts.T(p.Lang, key, args...)
 }
 
-// Lang returns the user's language.
 func Lang(ctx context.Context) string {
 	p := PrefsFrom(ctx)
 	return p.Lang
 }
 
-// ShowMinorUnits reports whether amounts are shown with minor units by the user's settings.
 func ShowMinorUnits(ctx context.Context) bool {
 	p := PrefsFrom(ctx)
 	return p.Settings.ShowMinorUnits
 }
 
-// Money formats d with or without minor units by the user's settings.
 func Money(ctx context.Context, d money.Amount, currency string) string {
 	if ShowMinorUnits(ctx) {
 		return d.Format(currency)
@@ -55,7 +51,6 @@ func AmountInput(ctx context.Context, v string) string {
 	return v
 }
 
-// ErrMsg returns the message of err translated to the user's language.
 func ErrMsg(ctx context.Context, err error) string {
 	p := PrefsFrom(ctx)
 	return ErrText(p.Dicts, p.Lang, err)
@@ -92,7 +87,6 @@ func Datetime(ctx context.Context, tm time.Time, user *domain.User) string {
 	return s + tm.Format(" 15:04")
 }
 
-// IsCurrentYear reports whether tm is in the current year of the user.
 func IsCurrentYear(ctx context.Context, tm time.Time) bool {
 	return tm.Year() == PrefsFrom(ctx).Today.Year()
 }
@@ -212,7 +206,6 @@ func OpAmount(ctx context.Context, op domain.Operation) string {
 	return s
 }
 
-// SyncNotice describes the outcome of a bank sync.
 func SyncNotice(ctx context.Context, res domain.BankSync) string {
 	switch {
 	case len(res.Failed) > 0:

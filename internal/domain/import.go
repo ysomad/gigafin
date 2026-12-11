@@ -24,7 +24,6 @@ const (
 	ImportSourceZenMoney ImportSource = "zenmoney"
 )
 
-// ImportSources returns all import sources.
 func ImportSources() []ImportSource {
 	return []ImportSource{ImportSourceGigaFin, ImportSourceTBank, ImportSourceZenMoney}
 }
@@ -52,7 +51,6 @@ func (s ImportSource) HasInstants() bool {
 	}
 }
 
-// ParseImportSource validates an import source string.
 func ParseImportSource(s string) (ImportSource, error) {
 	src := ImportSource(s)
 	if !slices.Contains(ImportSources(), src) {
@@ -61,7 +59,6 @@ func ParseImportSource(s string) (ImportSource, error) {
 	return src, nil
 }
 
-// ImportStatus is the state of an import.
 type ImportStatus string
 
 const (
@@ -70,7 +67,6 @@ const (
 	ImportUndone    ImportStatus = "undone"
 )
 
-// ImportRowStatus is the state of an import row.
 type ImportRowStatus string
 
 const (
@@ -121,7 +117,6 @@ type Record struct {
 	ExternalID string `json:"external_id,omitempty"`
 }
 
-// ParseResult is a parsed file.
 type ParseResult struct {
 	Rows []Record
 	// Skipped are records that are not imported, with SkipReason set. They are parsed
@@ -351,7 +346,6 @@ func AccountKey(name, currency string) string {
 	return name + "\x1f" + currency
 }
 
-// CategoryKey identifies a bank category of a kind.
 func CategoryKey(kind Kind, name string) string {
 	return string(kind) + ":" + name
 }
@@ -421,7 +415,6 @@ func (p Preview) Suggest(accounts []Account, tree []Category) Preview {
 	return p
 }
 
-// HasAccountsMapped reports whether every account is mapped.
 func (p Preview) HasAccountsMapped() bool {
 	for _, a := range p.Accounts {
 		if a.AccountID == 0 {
@@ -431,7 +424,6 @@ func (p Preview) HasAccountsMapped() bool {
 	return true
 }
 
-// HasCategoriesMapped reports whether every category is mapped.
 func (p Preview) HasCategoriesMapped() bool {
 	for _, c := range p.Categories {
 		if c.CategoryID == 0 {
@@ -441,7 +433,6 @@ func (p Preview) HasCategoriesMapped() bool {
 	return true
 }
 
-// IsReady reports whether every account and category is mapped.
 func (p Preview) IsReady() bool {
 	return p.HasAccountsMapped() && p.HasCategoriesMapped()
 }
@@ -641,12 +632,10 @@ type AccountChoice struct {
 	NewCreditLimit money.Amount
 }
 
-// IsNew reports whether the choice creates a new account, mapping to no existing one.
 func (c AccountChoice) IsNew() bool {
 	return c.AccountID == 0
 }
 
-// CheckAccount validates mapping the bank account to a.
 func (c AccountChoice) CheckAccount(a Account) error {
 	if a.Currency != c.Currency {
 		return NewError(
@@ -673,7 +662,6 @@ type CategoryChoice struct {
 	Cat2 string
 }
 
-// CheckCategory validates mapping the bank category to c.
 func (ch CategoryChoice) CheckCategory(c Category) error {
 	if c.Kind != ch.Kind {
 		return NewError(errors.ErrInvalid, "%s: pick an %s category", ch.Name, Msg(ch.Kind))

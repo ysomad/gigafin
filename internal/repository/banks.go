@@ -17,7 +17,6 @@ type Banks struct {
 	q *sqlc.Queries
 }
 
-// Connection returns the user's connection to bank.
 func (r *Banks) Connection(ctx context.Context, userID int64, bank domain.Bank) (domain.BankConnection, error) {
 	c, err := r.q.GetBankConnection(ctx, sqlc.GetBankConnectionParams{UserID: userID, Bank: string(bank)})
 	if err != nil {
@@ -26,7 +25,6 @@ func (r *Banks) Connection(ctx context.Context, userID int64, bank domain.Bank) 
 	return connectionFromRow(c), nil
 }
 
-// Connections returns the user's connections to banks.
 func (r *Banks) Connections(ctx context.Context, userID int64) ([]domain.BankConnection, error) {
 	rows, err := r.q.ListBankConnections(ctx, userID)
 	if err != nil {
@@ -39,7 +37,6 @@ func (r *Banks) Connections(ctx context.Context, userID int64) ([]domain.BankCon
 	return conns, nil
 }
 
-// SaveConnection creates or replaces the user's connection to c.Bank.
 func (r *Banks) SaveConnection(ctx context.Context, userID int64, c domain.BankConnection, now time.Time) error {
 	err := r.q.UpsertBankConnection(ctx, sqlc.UpsertBankConnectionParams{
 		UserID:     userID,
@@ -156,7 +153,6 @@ func (r *Banks) Link(ctx context.Context, userID, id, accountID int64, from, now
 	return nil
 }
 
-// SetSyncedUntil sets the end of the synced period of the bank account id.
 func (r *Banks) SetSyncedUntil(ctx context.Context, userID, id int64, until, now time.Time) error {
 	err := r.q.SetBankAccountSyncedUntil(ctx, sqlc.SetBankAccountSyncedUntilParams{
 		SyncedUntil: nullUnix(until),
@@ -170,7 +166,6 @@ func (r *Banks) SetSyncedUntil(ctx context.Context, userID, id int64, until, now
 	return nil
 }
 
-// DeleteAll deletes the user's connections and bank accounts.
 func (r *Banks) DeleteAll(ctx context.Context, userID int64) error {
 	if err := r.q.DeleteBankAccounts(ctx, userID); err != nil {
 		return fmt.Errorf("delete bank accounts: %w", err)

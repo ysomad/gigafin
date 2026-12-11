@@ -12,7 +12,6 @@ import (
 	"github.com/ysomad/gigafin/internal/money"
 )
 
-// Column names of the export header.
 const (
 	_zenMoneyColDate            = "date"
 	_zenMoneyColCategory        = "categoryName"

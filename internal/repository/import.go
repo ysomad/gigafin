@@ -17,7 +17,6 @@ type Imports struct {
 	q *sqlc.Queries
 }
 
-// Create stores a new staged import.
 func (r *Imports) Create(
 	ctx context.Context, userID int64, src domain.ImportSource, filename string, now time.Time,
 ) (domain.Import, error) {
@@ -31,7 +30,6 @@ func (r *Imports) Create(
 	return importFromRow(im), nil
 }
 
-// Get returns one import.
 func (r *Imports) Get(ctx context.Context, userID, id int64) (domain.Import, error) {
 	im, err := r.q.GetImport(ctx, sqlc.GetImportParams{ID: id, UserID: userID})
 	if err != nil {
@@ -74,7 +72,6 @@ func (r *Imports) Delete(ctx context.Context, userID, id int64) error {
 	return affected(n, err, "delete import")
 }
 
-// CreateRow stages a row of an import and returns its id.
 func (r *Imports) CreateRow(ctx context.Context, importID int64, row domain.ImportRow) (int64, error) {
 	payload, err := json.Marshal(row.Row)
 	if err != nil {
@@ -128,7 +125,6 @@ func (r *Imports) SetPair(ctx context.Context, id, pairID int64) error {
 	return nil
 }
 
-// SetOperation records the operation a row created.
 func (r *Imports) SetOperation(ctx context.Context, id, opID int64) error {
 	err := r.q.SetImportRowOperation(ctx, sqlc.SetImportRowOperationParams{
 		OperationID: sql.NullInt64{Int64: opID, Valid: true}, ID: id,
@@ -167,7 +163,6 @@ func (r *Imports) ImportedHashes(ctx context.Context, userID int64, hashes []str
 func (r *Imports) ImportedExternalIDs(
 	ctx context.Context, userID int64, src domain.ImportSource, ids []string,
 ) (map[string]bool, error) {
-	// keeps IN lists below SQLite's variable limit
 	const chunkSize = 500
 	out := make(map[string]bool, len(ids))
 	for chunk := range slices.Chunk(ids, chunkSize) {
@@ -219,7 +214,6 @@ func (r *Imports) Mapping(ctx context.Context, userID int64, src domain.ImportSo
 	return m, nil
 }
 
-// MapAccount maps a bank account name in a currency to an own account.
 func (r *Imports) MapAccount(
 	ctx context.Context,
 	userID int64,
@@ -243,7 +237,6 @@ func (r *Imports) MapAccount(
 	return nil
 }
 
-// MapCategory maps a bank category of a kind to an own category.
 func (r *Imports) MapCategory(
 	ctx context.Context, userID int64, src domain.ImportSource, name string, kind domain.Kind, categoryID int64,
 ) error {

@@ -26,7 +26,6 @@ var (
 	errTwoFactorUnavailable = domain.NewError(errors.ErrConflict, "two-factor authentication is not configured")
 )
 
-// Auth manages users, browser sessions, two-factor authentication and API keys.
 type Auth struct {
 	store   *repository.Store
 	clock   timex.Clock
@@ -37,7 +36,6 @@ type Auth struct {
 	box *secretbox.Box
 }
 
-// CreateUser creates a user with role.
 func (s *Auth) CreateUser(ctx context.Context, login, pass, timezone, role string) (domain.User, error) {
 	login, err := domain.ParseLogin(login)
 	if err != nil {
@@ -72,7 +70,7 @@ func (s *Auth) CreateUser(ctx context.Context, login, pass, timezone, role strin
 	return usr, nil
 }
 
-// SetRoleByLogin sets the role of a user. It applies to the user's next request.
+// SetRoleByLogin applies to the user's next request.
 func (s *Auth) SetRoleByLogin(ctx context.Context, login, role string) error {
 	login, err := domain.ParseLogin(login)
 	if err != nil {
@@ -108,8 +106,6 @@ func (s *Auth) SetPasswordByLogin(ctx context.Context, login, pass string, revok
 	return s.SetPassword(ctx, c.User.ID, pass, revokeKeys)
 }
 
-// SetPassword sets the password of a user and ends all their sessions, revoking their
-// API keys too when revokeKeys is set.
 func (s *Auth) SetPassword(ctx context.Context, userID int64, pass string, revokeKeys bool) error {
 	if err := domain.CheckPasswordPolicy(pass); err != nil {
 		return domain.NewError(err, "password")
@@ -218,7 +214,6 @@ func (s *Auth) ChangePassword(
 	return tok.Token, nil
 }
 
-// SetTimezone changes the user's time zone.
 func (s *Auth) SetTimezone(ctx context.Context, userID int64, timezone string) error {
 	tz, err := domain.ParseTimezone(timezone)
 	if err != nil {
@@ -238,8 +233,7 @@ type SignIn struct {
 	User domain.User
 	// Token is the session token to put in a cookie, or with TwoFactor the token of a
 	// challenge to pass with a code to LoginTwoFactor within domain.LoginChallengeTTL.
-	Token string
-	// TwoFactor is set when the user has two-factor authentication on.
+	Token     string
 	TwoFactor bool
 }
 
@@ -399,7 +393,6 @@ func (s *Auth) useSecondFactor(
 	return false, nil
 }
 
-// TwoFactor returns the state of the user's two-factor authentication.
 func (s *Auth) TwoFactor(ctx context.Context, userID int64) (domain.TwoFactor, error) {
 	c, err := s.store.Read().Users.Credentials(ctx, userID)
 	if err != nil {
@@ -447,7 +440,6 @@ func (s *Auth) SetupTwoFactor(ctx context.Context, userID int64) (string, error)
 	return secret, nil
 }
 
-// CancelTwoFactorSetup drops the secret of SetupTwoFactor.
 func (s *Auth) CancelTwoFactorSetup(ctx context.Context, userID int64) error {
 	return s.store.Write().Users.ClearPendingTOTP(ctx, userID, s.clock.Now())
 }
@@ -618,7 +610,6 @@ func (s *Auth) RegenerateRecoveryCodes(ctx context.Context, userID int64, pass, 
 	return recoveryTokens(recovery), nil
 }
 
-// newRecoveryCodes returns domain.RecoveryCodeCount recovery codes.
 func newRecoveryCodes() ([]credential.Token, error) {
 	codes := make([]credential.Token, domain.RecoveryCodeCount)
 	for i := range codes {
@@ -630,7 +621,6 @@ func newRecoveryCodes() ([]credential.Token, error) {
 	return codes, nil
 }
 
-// recoveryTokens returns the codes to show of tokens.
 func recoveryTokens(tokens []credential.Token) []string {
 	codes := make([]string, len(tokens))
 	for i, t := range tokens {
@@ -644,7 +634,6 @@ func (s *Auth) sealTOTP(userID int64, secret string) ([]byte, error) {
 	return s.box.Seal("totp:"+strconv.FormatInt(userID, 10), []byte(secret))
 }
 
-// openTOTP decrypts a secret sealed by sealTOTP.
 func (s *Auth) openTOTP(userID int64, sealed []byte) (string, error) {
 	b, err := s.box.Open("totp:"+strconv.FormatInt(userID, 10), sealed)
 	return string(b), err
@@ -679,7 +668,6 @@ func (s *Auth) SessionUser(ctx context.Context, tok string) (domain.User, error)
 	return sess.User, nil
 }
 
-// Logout ends a session.
 func (s *Auth) Logout(ctx context.Context, tok string) error {
 	return s.store.Write().Sessions.Delete(ctx, credential.Hash(tok))
 }
@@ -716,7 +704,6 @@ func (s *Auth) ListSessions(ctx context.Context, userID int64, token string) ([]
 	return live, nil
 }
 
-// RevokeSession ends one of the user's sessions.
 func (s *Auth) RevokeSession(ctx context.Context, userID, id int64) error {
 	if err := s.store.Write().Sessions.DeleteByID(ctx, userID, id); err != nil {
 		return err
@@ -803,7 +790,6 @@ func (s *Auth) ListAPIKeys(ctx context.Context, userID int64) ([]domain.APIKey, 
 	return keys, nil
 }
 
-// RevokeAPIKey revokes one of the user's live API keys.
 func (s *Auth) RevokeAPIKey(ctx context.Context, userID, id int64) error {
 	if err := s.store.Write().APIKeys.Revoke(ctx, userID, id, s.clock.Now()); err != nil {
 		return err

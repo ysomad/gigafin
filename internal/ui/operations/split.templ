@@ -53,7 +53,6 @@ templ splitForms(v kit.Page, d opSplit) {
 	</form>
 }
 
-// splitOp is the card of the operation of d being split.
 templ splitOp(d opSplit) {
 	<div class="card compact hstack justify-between mb-4">
 		<div>
@@ -87,7 +86,6 @@ templ splitOp(d opSplit) {
 	</div>
 }
 
-// splitFields are the message and the parts of the split form of d.
 templ splitFields(v kit.Page, d opSplit) {
 	@kit.FormError(v.Errors.Form("split"), "")
 	<p class="text-light">

@@ -26,7 +26,6 @@ type RateFetcher interface {
 	Rates(ctx context.Context, currency string, from, to time.Time) ([]domain.Rate, error)
 }
 
-// Rates keeps the exchange rates of each user up to date and lets users enter their own.
 type Rates struct {
 	store    *repository.Store
 	clock    timex.Clock
@@ -47,7 +46,6 @@ func (s *Rates) Sync(ctx context.Context) (int, error) {
 	return s.sync(ctx, users)
 }
 
-// SyncUser is Sync for the user only.
 func (s *Rates) SyncUser(ctx context.Context, userID int64) (int, error) {
 	users, err := s.store.Read().Rates.Users(ctx)
 	if err != nil {

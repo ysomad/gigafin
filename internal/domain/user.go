@@ -17,7 +17,6 @@ type SessionLifetime struct {
 	Idle time.Duration
 }
 
-// Validate checks that both durations of l are positive.
 func (l SessionLifetime) Validate() error {
 	if l.Max <= 0 || l.Idle <= 0 {
 		return NewError(errors.ErrInvalid, "session lifetime: must be positive")
@@ -25,7 +24,6 @@ func (l SessionLifetime) Validate() error {
 	return nil
 }
 
-// Session is a browser session.
 type Session struct {
 	ID         int64
 	User       User
@@ -37,7 +35,6 @@ type Session struct {
 	Current bool
 }
 
-// IsLive reports whether s has not expired at now.
 func (s Session) IsLive(now time.Time) bool {
 	return now.Before(s.ExpiresAt)
 }
@@ -75,7 +72,6 @@ func (s Session) Touch(now time.Time, l SessionLifetime) (time.Time, bool) {
 	return exp, exp.Sub(s.ExpiresAt) >= refresh
 }
 
-// Limits of two-factor authentication.
 const (
 	// RecoveryCodeCount is how many recovery codes a user gets, each usable once in
 	// place of a code of the authenticator app.
@@ -122,7 +118,6 @@ const (
 	RoleAdmin Role = "admin"
 )
 
-// ParseRole validates a role string.
 func ParseRole(s string) (Role, error) {
 	switch r := Role(strings.TrimSpace(s)); r {
 	case RoleUser, RoleAdmin:
@@ -144,7 +139,6 @@ var _rolePermissions = map[Role][]Permission{
 	RoleAdmin: {PermBackup},
 }
 
-// User is an authenticated user.
 type User struct {
 	ID       int64
 	Login    string
@@ -162,12 +156,10 @@ func NewUser(id int64, login, timezone string, role Role) User {
 	return User{ID: id, Login: login, Timezone: timezone, Role: role, loc: loc}
 }
 
-// Can reports whether u's role grants p.
 func (u User) Can(p Permission) bool {
 	return slices.Contains(_rolePermissions[u.Role], p)
 }
 
-// Location returns the user's time zone.
 func (u User) Location() *time.Location {
 	if u.loc == nil {
 		return time.UTC
@@ -175,7 +167,6 @@ func (u User) Location() *time.Location {
 	return u.loc
 }
 
-// ParseLogin trims and checks a login.
 func ParseLogin(s string) (string, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
@@ -207,7 +198,6 @@ const (
 	ScopeWrite Scope = "write"
 )
 
-// ParseScope validates a scope string.
 func ParseScope(s string) (Scope, error) {
 	switch sc := Scope(s); sc {
 	case ScopeRead, ScopeWrite:
@@ -249,12 +239,10 @@ type APIKey struct {
 	CreatedAt  time.Time
 }
 
-// IsLive reports whether k is usable at now: not revoked and not expired.
 func (k APIKey) IsLive(now time.Time) bool {
 	return !k.Revoked && !k.IsExpired(now)
 }
 
-// IsExpired reports whether k has an expiry that passed at now.
 func (k APIKey) IsExpired(now time.Time) bool {
 	return !k.ExpiresAt.IsZero() && !now.Before(k.ExpiresAt)
 }
@@ -267,7 +255,6 @@ func (k APIKey) ShouldTouch(now time.Time) bool {
 	return now.Sub(k.LastUsedAt) >= refresh
 }
 
-// ParseAPIKeyName trims and checks the name of an API key.
 func ParseAPIKeyName(s string) (string, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {

@@ -14,7 +14,6 @@ const _trendMonths = 12
 // _topPayees is how many payees per currency analytics shows.
 const _topPayees = 10
 
-// Analytics reports an overview of a user's finances.
 type Analytics struct {
 	store *repository.Store
 }

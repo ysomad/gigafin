@@ -14,7 +14,6 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// loadBanks sets the state of the banks card in d.
 func (h *Handler) loadBanks(r *http.Request, user domain.User, d *banksData) error {
 	ctx := r.Context()
 	svc := h.app.Svc.Banks

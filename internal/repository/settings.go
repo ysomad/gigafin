@@ -11,7 +11,6 @@ import (
 	"github.com/ysomad/gigafin/internal/gen/sqlc"
 )
 
-// Settings stores user settings.
 type Settings struct {
 	q *sqlc.Queries
 }
@@ -35,7 +34,6 @@ func (r *Settings) Get(ctx context.Context, userID int64) (domain.Settings, erro
 	}, nil
 }
 
-// Set stores the user's settings.
 func (r *Settings) Set(ctx context.Context, userID int64, s domain.Settings, now time.Time) error {
 	err := r.q.UpsertUserSettings(ctx, sqlc.UpsertUserSettingsParams{
 		UserID:            userID,

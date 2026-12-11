@@ -162,7 +162,6 @@ templ accountOptions(accounts []domain.Account, selected int64, editing bool) {
 	}
 }
 
-// opFields are the inputs of the operation form of d.
 templ opFields(v kit.Page, d opForm) {
 	{{
 		typ := string(d.Type)
@@ -271,7 +270,6 @@ templ opFields(v kit.Page, d opForm) {
 	}
 }
 
-// opButtons are the buttons of the operation form of d.
 templ opButtons(d opForm) {
 	{{ editing := d.ID != 0 }}
 	// save at the right, under the thumb on phones, delete away from it at the left

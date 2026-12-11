@@ -20,17 +20,14 @@ type Categorizer interface {
 	Categorize(ctx context.Context, userID int64, ins []domain.OperationInput) ([]domain.OperationInput, error)
 }
 
-// type check
 var _ Categorizer = (*Rules)(nil)
 
-// Rules manages categorization rules and applies them.
 type Rules struct {
 	store *repository.Store
 	clock timex.Clock
 	log   *slog.Logger
 }
 
-// Categorize applies the user's rules to ins.
 func (s *Rules) Categorize(
 	ctx context.Context, userID int64, ins []domain.OperationInput,
 ) ([]domain.OperationInput, error) {
@@ -65,7 +62,6 @@ func (s *Rules) Categorize(
 	return out, nil
 }
 
-// Count returns how many rules the user has.
 func (s *Rules) Count(ctx context.Context, userID int64) (int, error) {
 	n, err := s.store.Read().Rules.Count(ctx, userID)
 	return int(n), err
@@ -108,12 +104,10 @@ func (s *Rules) Page(
 	return rules, next, nil
 }
 
-// Get returns one rule.
 func (s *Rules) Get(ctx context.Context, userID, id int64) (domain.Rule, error) {
 	return s.store.Read().Rules.Get(ctx, userID, id)
 }
 
-// Create validates and stores a rule.
 func (s *Rules) Create(ctx context.Context, userID int64, in domain.RuleInput) (domain.Rule, error) {
 	var rule domain.Rule
 	err := s.store.InTx(ctx, func(r repository.Repos) error {
@@ -156,7 +150,6 @@ func (s *Rules) Update(ctx context.Context, userID, id int64, in domain.RuleInpu
 	return rule, nil
 }
 
-// Delete deletes a rule.
 func (s *Rules) Delete(ctx context.Context, userID, id int64) error {
 	if err := s.store.Write().Rules.Delete(ctx, userID, id); err != nil {
 		return err

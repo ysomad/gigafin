@@ -37,7 +37,6 @@ const (
 	RuleMatchAny RuleMatch = "any"
 )
 
-// RuleOrigin is who made a rule.
 type RuleOrigin string
 
 const (
@@ -100,7 +99,6 @@ func RuleFields() []RuleFieldOps {
 	}
 }
 
-// RuleFieldOps is a condition field and the operators it takes.
 type RuleFieldOps struct {
 	Field RuleField
 	Ops   []CondOp
@@ -131,7 +129,6 @@ const (
 	ActionAddTag      ActionType = "add_tag"
 )
 
-// ActionTypes returns all action types.
 func ActionTypes() []ActionType {
 	return []ActionType{
 		ActionSetCategory, ActionSetPayee, ActionSetNote, ActionAppendNote, ActionPrependNote, ActionAddTag,
@@ -147,7 +144,6 @@ type Condition struct {
 	Values []string  `json:"values"`
 }
 
-// Action is one change to a matching operation.
 type Action struct {
 	Type  ActionType `json:"type"`
 	Value string     `json:"value"`
@@ -172,18 +168,14 @@ type RuleCursor struct {
 	ID int64
 }
 
-// IsZero reports whether the cursor is unset. Ids start at 1, so a zero id never points
-// at a rule.
 func (c RuleCursor) IsZero() bool {
 	return c.ID == 0
 }
 
-// String encodes the cursor for URLs as the id.
 func (c RuleCursor) String() string {
 	return strconv.FormatInt(c.ID, 10)
 }
 
-// ParseRuleCursor decodes a cursor produced by RuleCursor.String.
 func ParseRuleCursor(s string) (RuleCursor, error) {
 	id, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
@@ -192,7 +184,6 @@ func ParseRuleCursor(s string) (RuleCursor, error) {
 	return RuleCursor{ID: id}, nil
 }
 
-// Cursor returns the position of r in a list of rules.
 func (r Rule) Cursor() RuleCursor {
 	return RuleCursor{ID: r.ID}
 }
@@ -239,12 +230,10 @@ type RuleFilter struct {
 	AccountID int64
 }
 
-// IsFiltered reports whether any field is set.
 func (f RuleFilter) IsFiltered() bool {
 	return f.Query != "" || f.Count() > 0
 }
 
-// Count returns the number of fields set, but Query.
 func (f RuleFilter) Count() int {
 	var n int
 	for _, set := range []bool{
@@ -445,7 +434,6 @@ func compileCondition(c Condition, cats map[int64]Category) (condition, error) {
 	return cc, nil
 }
 
-// add parses the value v for the field of the condition.
 func (c *condition) add(v string, cats map[int64]Category) error {
 	if v == "" {
 		return NewError(errors.ErrInvalid, "values: must not be empty")
@@ -633,7 +621,6 @@ func NewRuleSet(rules []Rule, cats map[int64]Category) (RuleSet, error) {
 	return rs, nil
 }
 
-// Len returns the number of rules in the set.
 func (rs RuleSet) Len() int {
 	return len(rs.rules)
 }
@@ -667,7 +654,6 @@ func (r compiledRule) matches(in OperationInput) bool {
 	return len(r.conds) > 0 && !slices.ContainsFunc(r.conds, func(c condition) bool { return !c.matches(in) })
 }
 
-// apply does the action a to in and reports whether in changed.
 // joinNote adds value to the end of note, or to the start without atEnd. It is false
 // for a note already ending or starting with value as a word of its own, so running
 // rules again does not repeat it, and for a note over the limit, which would fail the

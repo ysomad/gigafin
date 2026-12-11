@@ -42,7 +42,6 @@ func ParseAccountKind(s string) (AccountKind, error) {
 	return k, nil
 }
 
-// IsLiability reports whether the account holds debt.
 func (k AccountKind) IsLiability() bool {
 	return k == AccountCredit || k == AccountLoan
 }
@@ -94,7 +93,6 @@ type AccountInput struct {
 	CreditLimit money.Amount
 }
 
-// NewAccount validates input for a new account.
 func NewAccount(in AccountInput) (Account, error) {
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
@@ -182,7 +180,6 @@ type Total struct {
 	Liabilities money.Amount
 }
 
-// Net returns assets minus liabilities.
 func (t Total) Net() money.Amount {
 	return t.Assets.Sub(t.Liabilities)
 }
@@ -211,7 +208,6 @@ func Totals(accounts []Account) []Total {
 	return totals
 }
 
-// AccountsByID returns accounts keyed by id.
 func AccountsByID(accounts []Account) map[int64]Account {
 	m := make(map[int64]Account, len(accounts))
 	for _, a := range accounts {

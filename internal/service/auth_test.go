@@ -391,7 +391,6 @@ func TestTwoFactor(t *testing.T) {
 	_, err = a.LoginTwoFactor(ctx, in.Token, code(secret))
 	require.ErrorIs(t, err, domain.ErrLoginExpired, "a challenge is passed once")
 
-	// recovery code
 	{
 		in, err := a.Login(ctx, "alice", "password1234", "Firefox")
 		require.NoError(t, err)
@@ -432,7 +431,6 @@ func TestTwoFactor(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrLoginExpired)
 	}
 
-	// expiry
 	{
 		in, err := a.Login(ctx, "alice", "password1234", "Firefox")
 		require.NoError(t, err)
@@ -451,7 +449,6 @@ func TestTwoFactor(t *testing.T) {
 		require.ErrorIs(t, err, domain.ErrLoginExpired)
 	}
 
-	// recovery codes regenerated
 	{
 		next()
 		_, err := a.RegenerateRecoveryCodes(ctx, u.ID, "wrong password", code(secret))

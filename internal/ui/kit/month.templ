@@ -26,12 +26,10 @@ templ MonthNav(action string, month timex.Month, months []timex.Month, prev, nex
 	</form>
 }
 
-// MonthButton loads the page of url, the adjacent month, disabled when there is none.
 templ MonthButton(url string, disabled bool, label, arrow string) {
 	<button type="button" class="outline" hx-get={ url } hx-target="body" hx-swap="outerSync" hx-push-url="true" disabled?={ disabled } aria-label={ label }>{ arrow }</button>
 }
 
-// MonthOptions are the options of months, selected the one equal to selected.
 templ MonthOptions(months []timex.Month, selected timex.Month) {
 	for _, m := range months {
 		<option value={ m.String() } selected?={ m.String() == selected.String() }>{ MonthName(ctx, m.First()) }</option>

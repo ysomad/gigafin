@@ -17,7 +17,6 @@ import (
 	"github.com/ysomad/gigafin/internal/repository"
 )
 
-// Data manages all finance data of a user at once.
 type Data struct {
 	store *repository.Store
 	auth  *Auth

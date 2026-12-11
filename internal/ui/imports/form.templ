@@ -184,8 +184,6 @@ templ csvColumns() {
 	</div>
 }
 
-// fileInput picks a CSV file by click or drop, under label with hint if set, with
-// the message err about it.
 templ fileInput(label, hint, err string) {
 	<ot-upload class="mb-4">
 		<div data-field class="vstack">
@@ -212,7 +210,6 @@ templ pasteField(header, content, err string) {
 	}
 }
 
-// uploadButtons go back to the source step or upload.
 templ uploadButtons() {
 	<div class="hstack mb-4">
 		@kit.LinkButton("/imports/new", "secondary", kit.T(ctx, "Back"))

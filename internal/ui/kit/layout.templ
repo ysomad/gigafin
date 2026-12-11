@@ -148,7 +148,6 @@ templ Toasts(v Page, oob bool, extra templ.Component) {
 	</div>
 }
 
-// Toast is the message msg of variant.
 templ Toast(variant, msg string) {
 	<output class="toast" data-variant={ variant }><p>{ msg }</p></output>
 }
@@ -162,7 +161,6 @@ templ Offline(v Page, _ struct{}) {
 	}
 }
 
-// NotFound is the page of a missing resource.
 templ NotFound(v Page, _ struct{}) {
 	@Layout(v, false, nil) {
 		<h1>{ T(ctx, "Not found") }</h1>

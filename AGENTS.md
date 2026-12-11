@@ -35,6 +35,11 @@ more features share (App, Render, Page, T, Layout, Field, …). Never use `templ
   is needed; a little repetition beats indirection.
 - Storage is dumb: no DEFAULTs, CHECK constraints, enums or other validation in migrations.
   Defaults, validation and enum values live in Go code only.
+- Comments only for what the code doesn't show: why, invariants, sign/unit/format conventions,
+  zero-value meaning, ordering, edge cases, external quirks (banks, SQLite, htmx, browsers).
+  No comments restating a name or signature ("Get returns…", "X implements Y.", "NewX creates X"),
+  narrating the next line, or repeating one already in the file. No doc comment beats an obvious one,
+  exported symbols included. Write just the non-obvious part, tersely.
 
 ## Repository Navigation (CRITICAL)
 This project is indexed using `gograph`. **DO NOT use `grep` or `cat` for structural Go code analysis.**

@@ -12,9 +12,6 @@ import (
 	"github.com/ysomad/gigafin/internal/service"
 )
 
-// newScheduler returns a scheduler with the background jobs registered; they run once
-// it is started.
-//
 //nolint:ireturn // gocron exposes its scheduler only as an interface
 func newScheduler(svc *service.Services, log *slog.Logger) (gocron.Scheduler, error) {
 	sched, err := gocron.NewScheduler(gocron.WithLogger(log))

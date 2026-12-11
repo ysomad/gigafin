@@ -34,7 +34,6 @@ var _systems = [][2]string{
 	{"Linux", "Linux"},
 }
 
-// Parse returns the browser and system ua names.
 func Parse(ua string) Agent {
 	var a Agent
 	for _, b := range _browsers {

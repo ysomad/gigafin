@@ -15,7 +15,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// Operations manages expenses, income, transfers and adjustments.
 type Operations struct {
 	store       *repository.Store
 	clock       timex.Clock
@@ -23,7 +22,6 @@ type Operations struct {
 	categorizer Categorizer
 }
 
-// Create validates and stores an operation, see CreateMany.
 func (s *Operations) Create(ctx context.Context, userID int64, in domain.OperationInput) (domain.Operation, error) {
 	ops, err := s.CreateMany(ctx, userID, []domain.OperationInput{in})
 	if err != nil {
@@ -260,7 +258,6 @@ func (s *Operations) Delete(ctx context.Context, userID, id int64) error {
 	return nil
 }
 
-// Get returns one operation.
 func (s *Operations) Get(ctx context.Context, userID, id int64) (domain.Operation, error) {
 	return s.store.Read().Operations.Get(ctx, userID, id)
 }
@@ -340,7 +337,6 @@ func (s *Operations) List(
 	return ops, next, nil
 }
 
-// createOperation validates in against refs and stores it.
 func createOperation(
 	ctx context.Context, r repository.Repos, refs *opRefs, userID int64, in domain.OperationInput,
 	ref domain.ImportRef, now time.Time,
@@ -393,7 +389,6 @@ type opRefs struct {
 	tags     []string
 }
 
-// loadOpRefs loads the user's accounts, categories and tag names.
 func loadOpRefs(ctx context.Context, r repository.Repos, userID int64) (opRefs, error) {
 	accounts, err := r.Accounts.List(ctx, userID)
 	if err != nil {

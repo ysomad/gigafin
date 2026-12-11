@@ -93,7 +93,6 @@ templ generalCard(v kit.Page, d pageData, oob bool) {
 	</article>
 }
 
-// passwordCard changes the password. oob marks it for htmx to swap in out of band.
 templ passwordCard(v kit.Page, oob bool) {
 	<article
 		id="settings-password"
@@ -128,7 +127,6 @@ templ passwordCard(v kit.Page, oob bool) {
 // twoFactorCard turns two-factor authentication on and off: while a secret is set up it
 // walks through scanning its QR code and confirming a code, after codes are made it
 // shows the recovery codes, once. Without a key on the server it tells how to set one.
-// oob marks it for htmx to swap in out of band.
 templ twoFactorCard(v kit.Page, d pageData, oob bool) {
 	<article
 		id="settings-2fa"
@@ -258,7 +256,7 @@ templ twoFactorCard(v kit.Page, d pageData, oob bool) {
 }
 
 // ratesCard shows the latest exchange rates and sets one by hand, hidden without a
-// rate source. oob marks it for htmx to swap in out of band.
+// rate source.
 templ ratesCard(v kit.Page, d pageData, oob bool) {
 	{{ pivot := d.Settings.RateSource.Pivot() }}
 	<article
@@ -348,7 +346,7 @@ templ ratesCard(v kit.Page, d pageData, oob bool) {
 }
 
 // accessCard lists the sessions and API keys of the user and creates a key: the new
-// key is shown once. oob marks it for htmx to swap in out of band.
+// key is shown once.
 templ accessCard(v kit.Page, d pageData, oob bool) {
 	<article
 		id="settings-access"
@@ -488,7 +486,6 @@ templ accessCard(v kit.Page, d pageData, oob bool) {
 	</article>
 }
 
-// deleteCard deletes all data of the user. oob marks it for htmx to swap in out of band.
 templ deleteCard(v kit.Page, oob bool) {
 	<article
 		id="settings-delete"
@@ -510,7 +507,6 @@ templ deleteCard(v kit.Page, oob bool) {
 	</article>
 }
 
-// toasts are the toasts of an htmx post of a settings form.
 templ toasts(d pageData) {
 	if d.Notice != "" {
 		@kit.Toast("success", d.Notice)

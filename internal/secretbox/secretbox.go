@@ -39,7 +39,6 @@ func (b *Box) Seal(aad string, plain []byte) ([]byte, error) {
 	return b.aead.Seal(nonce, nonce, plain, []byte(aad)), nil
 }
 
-// Open decrypts a secret sealed by Seal with aad.
 func (b *Box) Open(aad string, sealed []byte) ([]byte, error) {
 	n := b.aead.NonceSize()
 	if len(sealed) < n {

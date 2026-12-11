@@ -146,7 +146,6 @@ type response struct {
 	body   string
 }
 
-// request is a request of method to path with f as its url-encoded body, if any.
 func (b browser) request(method, path string, f form) *http.Request {
 	b.t.Helper()
 	var body io.Reader
@@ -239,7 +238,6 @@ func visible(body string) string {
 	return _space.ReplaceAllString(_tag.ReplaceAllString(body, " "), " ")
 }
 
-// fieldError is the message of the input error with id in body, empty if none.
 func fieldError(body, id string) string {
 	_, rest, ok := strings.Cut(body, `id="`+id+`"`)
 	if !ok {
@@ -250,7 +248,6 @@ func fieldError(body, id string) string {
 	return msg
 }
 
-// toasts is the text of the toasts in body, empty if none.
 func toasts(body string) string {
 	_, rest, ok := strings.Cut(body, `id="toasts"`)
 	if !ok {

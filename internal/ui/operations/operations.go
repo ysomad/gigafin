@@ -21,13 +21,10 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// Handler serves the operations pages.
 type Handler struct{ app *kit.App }
 
-// New returns the handler of the operations pages.
 func New(app *kit.App) *Handler { return &Handler{app: app} }
 
-// Routes returns the routes of the operations pages.
 func (h *Handler) Routes() map[string]kit.Handler {
 	return map[string]kit.Handler{
 		"GET /operations":               h.operations,
@@ -165,7 +162,6 @@ func (h *Handler) loadBanks(r *http.Request, user domain.User, d *opList) error 
 	return nil
 }
 
-// syncBanks syncs the banks now and goes back to the operations with the outcome.
 func (h *Handler) syncBanks(w http.ResponseWriter, r *http.Request, user domain.User) error {
 	ctx := r.Context()
 	res, err := h.app.Svc.Banks.SyncAll(ctx, user.ID, user.Location(), true /* force */)
@@ -619,8 +615,6 @@ func (h *Handler) unsplitOperation(w http.ResponseWriter, r *http.Request, user 
 	return nil
 }
 
-// categorizeOperations runs rules on the operations matching the filter in the query
-// and returns to them with the number changed.
 func (h *Handler) categorizeOperations(w http.ResponseWriter, r *http.Request, user domain.User) error {
 	q := r.URL.Query()
 	f, err := h.app.FilterFromQuery(q)

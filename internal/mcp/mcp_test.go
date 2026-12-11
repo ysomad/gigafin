@@ -22,7 +22,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// bearer adds an Authorization header to every request.
 type bearer struct {
 	token string
 }

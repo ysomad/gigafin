@@ -15,13 +15,10 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// Handler serves the rules pages.
 type Handler struct{ app *kit.App }
 
-// New returns the handler of the rules pages.
 func New(app *kit.App) *Handler { return &Handler{app: app} }
 
-// Routes returns the routes of the rules pages.
 func (h *Handler) Routes() map[string]kit.Handler {
 	return map[string]kit.Handler{
 		"GET /rules":              h.rules,
@@ -403,8 +400,6 @@ func (h *Handler) deleteRule(w http.ResponseWriter, r *http.Request, user domain
 	return nil
 }
 
-// learnRules learns rules from all the user's operations and returns to the rules
-// with the number learned.
 func (h *Handler) learnRules(w http.ResponseWriter, r *http.Request, user domain.User) error {
 	n, err := h.app.Svc.Rules.Learn(r.Context(), user.ID)
 	if err != nil {
@@ -427,7 +422,6 @@ func (h *Handler) applyRule(w http.ResponseWriter, r *http.Request, user domain.
 	return nil
 }
 
-// previewRule renders the operations the rule in the form matches.
 func (h *Handler) previewRule(w http.ResponseWriter, r *http.Request, user domain.User) error {
 	const limit = 20
 	var d rulePreview

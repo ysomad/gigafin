@@ -17,12 +17,10 @@ const _maxForm = 1 << 20
 // _challengeCookie carries the challenge of a sign-in waiting for a second-factor code.
 const _challengeCookie = "gigafin_2fa"
 
-// Handler serves signing in and out.
 type Handler struct {
 	app *kit.App
 }
 
-// New returns the handler of app.
 func New(app *kit.App) *Handler {
 	return &Handler{app: app}
 }
@@ -36,7 +34,6 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /logout", h.logout)
 }
 
-// loginForm is decoded from the sign-in form.
 type loginForm struct {
 	Login    string `form:"login"`
 	Password string `form:"password"`
@@ -145,7 +142,6 @@ func (h *Handler) twoFactor(w http.ResponseWriter, r *http.Request) {
 		h.app.ServerError(w, r, err)
 		return
 	case err != nil:
-		// for fail2ban and alerts; behind a proxy the address is the proxy's
 		h.app.Log.WarnContext(r.Context(), "second factor failed", slog.String("remote_addr", r.RemoteAddr))
 		fail(err)
 		return

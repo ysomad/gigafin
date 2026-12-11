@@ -59,8 +59,7 @@ func NewServices(ctx context.Context, cfg config.Config, log *slog.Logger) (*ser
 	return svc, func() { _ = store.Close() }, nil
 }
 
-// newBankOptions returns the options of bank sync, the clients of the banks logging to
-// log, without a key when cfg has no secret key, which disables it.
+// newBankOptions returns no options when cfg has no secret key, which disables bank sync.
 func newBankOptions(cfg config.Banks, log *slog.Logger) (service.BankOptions, error) {
 	if cfg.SecretKey == "" {
 		return service.BankOptions{}, nil

@@ -16,7 +16,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// Operations stores operations.
 type Operations struct {
 	q *sqlc.Queries
 }
@@ -154,7 +153,6 @@ func (r *Operations) SetOrigin(ctx context.Context, userID, id, originID int64) 
 	return nil
 }
 
-// loadTags fills the tags of ops.
 func (r *Operations) loadTags(ctx context.Context, ops []domain.Operation) error {
 	if len(ops) == 0 {
 		return nil
@@ -177,7 +175,6 @@ func (r *Operations) loadTags(ctx context.Context, ops []domain.Operation) error
 	return nil
 }
 
-// Tags returns the names of the user's tags, sorted.
 func (r *Operations) Tags(ctx context.Context, userID int64) ([]string, error) {
 	tags, err := r.q.ListTags(ctx, userID)
 	if err != nil {
@@ -205,7 +202,6 @@ func (r *Operations) DateRange(ctx context.Context, userID int64) (first, last t
 	return first, last, nil
 }
 
-// Get returns one operation.
 func (r *Operations) Get(ctx context.Context, userID, id int64) (domain.Operation, error) {
 	row, err := r.q.GetOperation(ctx, sqlc.GetOperationParams{ID: id, UserID: userID})
 	if err != nil {
@@ -492,7 +488,6 @@ func filterParams(userID int64, f domain.Filter) (sqlc.SumFilteredOperationsPara
 	}, nil
 }
 
-// Delete deletes an operation.
 func (r *Operations) Delete(ctx context.Context, userID, id int64) error {
 	n, err := r.q.DeleteOperation(ctx, sqlc.DeleteOperationParams{ID: id, UserID: userID})
 	if err := affected(n, err, "delete operation"); err != nil {
@@ -504,7 +499,6 @@ func (r *Operations) Delete(ctx context.Context, userID, id int64) error {
 	return nil
 }
 
-// DeleteImport deletes the operations an import created and returns how many.
 func (r *Operations) DeleteImport(ctx context.Context, userID, importID int64) (int64, error) {
 	n, err := r.q.DeleteImportOperations(ctx, sqlc.DeleteImportOperationsParams{
 		ImportID: sql.NullInt64{Int64: importID, Valid: importID != 0}, UserID: userID,

@@ -41,7 +41,6 @@ type pageData struct {
 	// RateCurrencies are the currencies the user needs rates of
 	RateCurrencies []string
 
-	// Banks is the state of the banks card.
 	Banks banksData
 }
 
@@ -53,8 +52,7 @@ type banksData struct {
 	// again.
 	Posted   bankData
 	Accounts []domain.BankAccount
-	// Linked are the accounts by id.
-	Linked map[int64]domain.Account
+	Linked   map[int64]domain.Account
 	// Choices are the accounts no bank account syncs with, by the ids of the bank
 	// accounts of their currency not synced, to sync one with; Suggested is the one
 	// picked first, 0 for a new account.
@@ -65,7 +63,6 @@ type banksData struct {
 	SyncFailed string
 }
 
-// bankData is the state of the section of a bank in the banks card.
 type bankData struct {
 	Bank domain.Bank
 	// Conn is the stored connection, of an empty Status when there is none.
@@ -76,7 +73,6 @@ type bankData struct {
 	Phone string
 }
 
-// generalForm is decoded from the general settings form.
 type generalForm struct {
 	Timezone          string `form:"timezone"`
 	Language          string `form:"language"`
@@ -104,7 +100,6 @@ type apiKeyForm struct {
 	Password string `form:"password"`
 }
 
-// passwordForm is decoded from the form changing the password.
 type passwordForm struct {
 	Current       string `form:"current"`
 	Password      string `form:"password"`
@@ -119,13 +114,11 @@ type twoFactorForm struct {
 	Action   string `form:"action"`
 }
 
-// backupForm is decoded from the form downloading a backup.
 type backupForm struct {
 	Password   string `form:"password"`
 	Passphrase string `form:"passphrase"`
 }
 
-// deleteForm is decoded from the form deleting all data.
 type deleteForm struct {
 	Password string `form:"password"`
 }
@@ -148,7 +141,6 @@ type totpSetup struct {
 	QRSize int
 }
 
-// newTOTPSetup returns the setup of secret for the user of login.
 func newTOTPSetup(login, secret string) (*totpSetup, error) {
 	// quiet is the blank border scanners need around a QR code, in modules
 	const quiet = 4

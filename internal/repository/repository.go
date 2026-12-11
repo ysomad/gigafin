@@ -68,12 +68,10 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return &Store{w: w, r: r}, nil
 }
 
-// Close closes both pools.
 func (s *Store) Close() error {
 	return errors.Join(s.w.Close(), s.r.Close())
 }
 
-// Read returns repositories over the read pool.
 func (s *Store) Read() Repos {
 	return newRepos(sqlc.New(s.r))
 }
@@ -83,7 +81,6 @@ func (s *Store) Write() Repos {
 	return newRepos(sqlc.New(s.w))
 }
 
-// InTx runs fn in a write transaction and commits it if fn returns nil.
 func (s *Store) InTx(ctx context.Context, fn func(r Repos) error) (err error) {
 	tx, err := s.w.BeginTx(ctx, nil)
 	if err != nil {

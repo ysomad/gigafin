@@ -8,7 +8,6 @@ import "fmt"
 // MaxTextLen limits payees, notes and names, in characters.
 const MaxTextLen = 500
 
-// MaxTags limits the tags of an operation.
 const MaxTags = 10
 
 // MaxTagLen limits a tag name, in characters.
@@ -33,20 +32,16 @@ type Error struct {
 // along with the format.
 type Msg string
 
-// NewError returns an Error of format and args with cause.
 func NewError(cause error, format string, args ...any) error {
 	return Error{Format: format, Args: args, Cause: cause}
 }
 
-// type check
 var _ error = Error{}
 
-// Error implements the error interface for Error.
 func (err Error) Error() string {
 	return fmt.Sprintf(err.Format, err.Args...) + ": " + err.Cause.Error()
 }
 
-// Unwrap returns the cause of err.
 func (err Error) Unwrap() error {
 	return err.Cause
 }

@@ -44,7 +44,6 @@ func Header(src domain.ImportSource) string {
 	}
 }
 
-// csvFormat is a CSV file format read by readCSV.
 type csvFormat struct {
 	comma rune
 	// lazyQuotes allows quotes in unquoted fields, as bank exports have

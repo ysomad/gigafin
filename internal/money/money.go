@@ -44,7 +44,6 @@ func Exponent(currency string) (int32, error) {
 	return exp, nil
 }
 
-// ValidCurrency reports whether currency is supported.
 func ValidCurrency(currency string) bool {
 	_, ok := _exponents[currency]
 	return ok
@@ -66,7 +65,6 @@ type Amount struct {
 	d decimal.Decimal
 }
 
-// NullAmount is an Amount that may be unset.
 type NullAmount struct {
 	Amount Amount
 	Valid  bool
@@ -152,19 +150,14 @@ func (a Amount) FloorMinor(currency string) (int64, error) {
 	return a.d.Shift(exp).Floor().IntPart(), nil
 }
 
-// Add returns a + b.
 func (a Amount) Add(b Amount) Amount { return Amount{d: a.d.Add(b.d)} }
 
-// Sub returns a - b.
 func (a Amount) Sub(b Amount) Amount { return Amount{d: a.d.Sub(b.d)} }
 
-// Neg returns -a.
 func (a Amount) Neg() Amount { return Amount{d: a.d.Neg()} }
 
-// Abs returns |a|.
 func (a Amount) Abs() Amount { return Amount{d: a.d.Abs()} }
 
-// Div returns a divided by n.
 func (a Amount) Div(n int64) Amount { return Amount{d: a.d.Div(decimal.NewFromInt(n))} }
 
 // PercentOf returns a as a share of total in percent, truncated toward zero, or 0
@@ -176,22 +169,17 @@ func (a Amount) PercentOf(total Amount) int64 {
 	return a.d.Mul(decimal.NewFromInt(100)).Div(total.d).IntPart()
 }
 
-// Cmp returns -1, 0 or +1 as a is less than, equal to or greater than b.
 func (a Amount) Cmp(b Amount) int { return a.d.Cmp(b.d) }
 
 // Equal reports whether a equals b regardless of decimal places.
 func (a Amount) Equal(b Amount) bool { return a.d.Equal(b.d) }
 
-// IsZero reports whether a is zero.
 func (a Amount) IsZero() bool { return a.d.IsZero() }
 
-// IsWhole reports whether a has no fractional part.
 func (a Amount) IsWhole() bool { return a.d.Equal(a.d.Truncate(0)) }
 
-// IsNegative reports whether a is below zero.
 func (a Amount) IsNegative() bool { return a.d.IsNegative() }
 
-// IsPositive reports whether a is above zero.
 func (a Amount) IsPositive() bool { return a.d.IsPositive() }
 
 // Float64 returns a as a float for charts; it may lose precision.

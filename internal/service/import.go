@@ -27,7 +27,6 @@ type Imports struct {
 	categorizer Categorizer
 }
 
-// ImportOptions tune imports.
 type ImportOptions struct {
 	// Regular expressions matched against bank account names that pick the kind of a
 	// new account, tried in the order loan, credit, cash, savings, debit so a car loan
@@ -155,7 +154,6 @@ func (s *Imports) List(ctx context.Context, userID int64) ([]domain.Import, erro
 	return s.store.Read().Imports.List(ctx, userID)
 }
 
-// Preview returns the import rows and the mapping state.
 func (s *Imports) Preview(ctx context.Context, userID, importID int64) (domain.Preview, error) {
 	im, rows, m, err := loadImport(ctx, s.store.Read(), userID, importID)
 	if err != nil {

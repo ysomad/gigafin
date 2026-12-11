@@ -5,7 +5,6 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// accountsData is the accounts page.
 type accountsData struct {
 	Assets      []domain.Account
 	Liabilities []domain.Account
@@ -15,7 +14,6 @@ type accountsData struct {
 	Banks map[int64]domain.BankAccount
 }
 
-// newAccountData is the new account page with the values of its form.
 type newAccountData struct {
 	Form       accountForm
 	Currencies []string
@@ -32,14 +30,12 @@ type accountForm struct {
 	Balance     string `form:"balance"`
 }
 
-// balanceForm is decoded from the adjust balance form of an account.
 type balanceForm struct {
 	Target     string `form:"balance"`
 	Date       string `form:"date"`
 	CategoryID int64  `form:"category"` // 0 is an adjustment, left out of analytics
 }
 
-// accountData is the account page: the account and the values of its forms.
 type accountData struct {
 	Account domain.Account
 	Edit    accountForm

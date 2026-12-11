@@ -16,7 +16,6 @@ type Plans struct {
 	q *sqlc.Queries
 }
 
-// List returns plans set for month.
 func (r *Plans) List(ctx context.Context, userID int64, month timex.Month) ([]domain.Plan, error) {
 	rows, err := r.q.ListPlans(ctx, sqlc.ListPlansParams{UserID: userID, Month: month.String()})
 	if err != nil {

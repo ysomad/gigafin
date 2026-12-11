@@ -12,7 +12,6 @@ import (
 	"github.com/ysomad/gigafin/internal/icons"
 )
 
-// Kind is the kind of a category: expense or income.
 type Kind string
 
 const (
@@ -23,12 +22,10 @@ const (
 // CategorySep joins cat1 and cat2 in display names, so names must not contain it.
 const CategorySep = " / "
 
-// Kinds returns all category kinds.
 func Kinds() []Kind {
 	return []Kind{KindExpense, KindIncome}
 }
 
-// ParseKind validates a kind string.
 func ParseKind(s string) (Kind, error) {
 	k := Kind(s)
 	if !slices.Contains(Kinds(), k) {
@@ -50,8 +47,6 @@ type Category struct {
 	Children []Category
 }
 
-// IsPickable reports whether the category may be picked in a form: it is not archived,
-// or it is one of selected, picked before it was.
 func (c Category) IsPickable(selected ...int64) bool {
 	return !c.Archived || slices.Contains(selected, c.ID)
 }
@@ -220,14 +215,12 @@ func categoryName(s string) (string, error) {
 	return name, nil
 }
 
-// IconKind is the kind of a category icon.
 type IconKind string
 
 const (
 	// IconBuiltin is a built-in icon, named in package icons, drawn in its color.
 	IconBuiltin IconKind = "builtin"
-	// IconEmoji is an emoji.
-	IconEmoji IconKind = "emoji"
+	IconEmoji   IconKind = "emoji"
 	// IconCustom is an image the user uploaded.
 	IconCustom IconKind = "custom"
 )
@@ -253,7 +246,6 @@ type Icon struct {
 	Color string
 }
 
-// IconImage is the image of a custom icon.
 type IconImage struct {
 	ContentType string
 	Data        []byte

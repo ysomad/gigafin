@@ -20,7 +20,6 @@ import (
 	"github.com/ysomad/gigafin/internal/tbank"
 )
 
-// session is the session the client stores.
 type session struct {
 	DeviceID     string    `json:"device_id"`
 	AccessToken  string    `json:"access_token"`

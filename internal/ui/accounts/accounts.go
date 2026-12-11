@@ -1,4 +1,3 @@
-// Package accounts serves the accounts pages.
 package accounts
 
 import (
@@ -19,17 +18,14 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// Handler serves the accounts.
 type Handler struct {
 	app *kit.App
 }
 
-// New returns the handler of app.
 func New(app *kit.App) *Handler {
 	return &Handler{app: app}
 }
 
-// Routes returns the routes of the accounts.
 func (h *Handler) Routes() map[string]kit.Handler {
 	return map[string]kit.Handler{
 		"GET /accounts":               h.accounts,
@@ -74,7 +70,6 @@ func (h *Handler) accounts(w http.ResponseWriter, r *http.Request, user domain.U
 		d, kit.Failure{})
 }
 
-// renderAccountForm renders the new account form with the values of f.
 func (h *Handler) renderAccountForm(
 	w http.ResponseWriter, r *http.Request, user domain.User, status int, f accountForm, viewErr error,
 ) error {

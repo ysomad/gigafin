@@ -11,17 +11,14 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// Handler serves the analytics.
 type Handler struct {
 	app *kit.App
 }
 
-// New returns the handler of app.
 func New(app *kit.App) *Handler {
 	return &Handler{app: app}
 }
 
-// Routes returns the routes of the analytics.
 func (h *Handler) Routes() map[string]kit.Handler {
 	return map[string]kit.Handler{
 		"GET /{$}": h.analytics,

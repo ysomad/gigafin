@@ -154,11 +154,8 @@ WHERE
         o.account_id = sqlc.narg(account_id) OR o.to_account_id = sqlc.narg(account_id) OR sqlc.narg(account_id) IS NULL
     )
     AND (o.type = sqlc.narg(type) OR sqlc.narg(type) IS NULL)
-    -- unset bounds are the least and greatest dates, so the index serves the range
     AND o.date >= coalesce(sqlc.narg(date_from), '')
     AND o.date <= coalesce(sqlc.narg(date_to), '9999-12-31')
-    -- categories are ids wrapped in commas, ",1,2,"; an operation matches any of them,
-    -- their nested categories, or no category when uncategorized is set
     AND (
         (sqlc.narg(categories) IS NULL AND NOT cast(sqlc.arg(uncategorized) AS INTEGER))
         OR instr(sqlc.narg(categories), ',' || o.category_id || ',') > 0
@@ -175,18 +172,13 @@ WHERE
         o.id IN (SELECT f.rowid FROM operations_fts AS f WHERE f.body MATCH sqlc.narg (query))
         OR sqlc.narg (query) IS NULL
     )
-    -- the numbers of the query match the text as the query does, or the absolute amount
-    -- within bounds as amount_min and amount_max below
     AND (
         o.id IN (SELECT f.rowid FROM operations_fts AS f WHERE f.body MATCH sqlc.narg(number_query))
         OR abs(o.amount) BETWEEN (sqlc.narg(number_min) ->> a.currency) AND (sqlc.narg(number_max) ->> a.currency)
         OR sqlc.narg(number_query) IS NULL
     )
-    -- amount bounds are JSON objects of minor units by currency, see Operations.List
     AND (abs(o.amount) >= (sqlc.narg(amount_min) ->> a.currency) OR sqlc.narg(amount_min) IS NULL)
     AND (abs(o.amount) <= (sqlc.narg(amount_max) ->> a.currency) OR sqlc.narg(amount_max) IS NULL)
-    -- tags are names wrapped in commas, ",a,b,", as names have none; an operation
-    -- matches any of them
     AND (o.id IN (
         SELECT ot.operation_id FROM operation_tags AS ot JOIN tags AS t ON t.id = ot.tag_id
         WHERE t.user_id = sqlc.arg(user_id) AND instr(sqlc.narg(tags), ',' || t.name || ',') > 0

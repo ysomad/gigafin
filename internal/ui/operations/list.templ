@@ -94,7 +94,6 @@ templ listPage(v kit.Page, d opList) {
 	}
 }
 
-// runRules is the menu item running rules on the operations of d.
 templ runRules(d opList) {
 	<form
 		id="op-run"
@@ -110,7 +109,6 @@ templ runRules(d opList) {
 	</form>
 }
 
-// sortLabel is the name of the order s in the sort menu.
 func sortLabel(ctx context.Context, s domain.OpSort) string {
 	switch s {
 	case domain.SortOldestFirst:
@@ -250,7 +248,6 @@ templ filterFields(d opList) {
 		</fieldset>
 	</div>
 	if len(d.Tags) > 0 {
-		// not a kit.Field: the checkboxes in a label would lay it out as one of theirs
 		<div data-field class="col-12">
 			<label for="filter-tags">{ kit.T(ctx, "Tags") }</label>
 			{{

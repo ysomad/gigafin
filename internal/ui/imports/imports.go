@@ -15,17 +15,14 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// Handler serves the imports of operations and exchange rates.
 type Handler struct {
 	app *kit.App
 }
 
-// New returns the handler of imports.
 func New(app *kit.App) *Handler {
 	return &Handler{app: app}
 }
 
-// Routes returns the routes of imports.
 func (h *Handler) Routes() map[string]kit.Handler {
 	return map[string]kit.Handler{
 		"GET /imports":                    h.imports,

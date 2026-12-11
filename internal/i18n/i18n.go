@@ -33,7 +33,6 @@ import (
 	"github.com/ysomad/gigafin/internal/errors"
 )
 
-// Language is a UI language.
 type Language struct {
 	Code string
 	Name string
@@ -157,7 +156,6 @@ func Load(fsys fs.FS) (Dicts, error) {
 	return dir, nil
 }
 
-// T returns key translated to lang and formatted with args, if any.
 func (d Dicts) T(lang, key string, args ...any) string {
 	m, ok := d[lang][key]
 	switch {

@@ -13,8 +13,6 @@ const (
 	_pwdMaxLen = 128
 )
 
-// CheckPasswordPolicy returns an error if pwd is not valid
-// UTF-8, too short or too long.
 func CheckPasswordPolicy(pwd string) error {
 	if !utf8.ValidString(pwd) {
 		return NewError(errors.ErrInvalid, "must be valid UTF-8")

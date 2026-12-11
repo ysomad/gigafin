@@ -11,7 +11,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// Accounts manages accounts and their balances.
 type Accounts struct {
 	store *repository.Store
 	clock timex.Clock
@@ -23,12 +22,10 @@ func (s *Accounts) List(ctx context.Context, userID int64) ([]domain.Account, er
 	return s.store.Read().Accounts.List(ctx, userID)
 }
 
-// Get returns one account with its balance.
 func (s *Accounts) Get(ctx context.Context, userID, id int64) (domain.Account, error) {
 	return s.store.Read().Accounts.Get(ctx, userID, id)
 }
 
-// Create creates an account.
 func (s *Accounts) Create(ctx context.Context, userID int64, in domain.AccountInput) (domain.Account, error) {
 	a, err := domain.NewAccount(in)
 	if err != nil {

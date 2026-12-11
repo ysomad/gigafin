@@ -9,14 +9,12 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// Settings manages user settings.
 type Settings struct {
 	store *repository.Store
 	clock timex.Clock
 	log   *slog.Logger
 }
 
-// Get returns the user's settings.
 func (s *Settings) Get(ctx context.Context, userID int64) (domain.Settings, error) {
 	return s.store.Read().Settings.Get(ctx, userID)
 }

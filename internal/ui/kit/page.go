@@ -44,10 +44,8 @@ type Failure struct {
 // every input of its form, before calling a service, and passes them as the Failure.
 type FieldsError map[string]error
 
-// type check
 var _ error = FieldsError{}
 
-// Error implements the error interface for FieldsError.
 func (e FieldsError) Error() string {
 	msgs := make([]string, 0, len(e))
 	for _, k := range slices.Sorted(maps.Keys(e)) {
@@ -68,7 +66,6 @@ type FormErrors struct {
 	read map[string]bool
 }
 
-// Get returns the message about the input named field, if any.
 func (e *FormErrors) Get(field string) string {
 	if e == nil {
 		return ""
@@ -95,7 +92,6 @@ func (e *FormErrors) Unread() []string {
 	return msgs
 }
 
-// Form returns the message about the form named name, if any.
 func (e *FormErrors) Form(name string) string {
 	if e == nil || e.FormName != name {
 		return ""
@@ -103,7 +99,6 @@ func (e *FormErrors) Form(name string) string {
 	return e.Msg
 }
 
-// Toasts returns the messages shown as toasts.
 func (e *FormErrors) Toasts() []string {
 	if e == nil || e.Toast == "" {
 		return nil
@@ -126,18 +121,15 @@ type Prefs struct {
 
 type prefsKey struct{}
 
-// WithPrefs returns ctx holding p.
 func WithPrefs(ctx context.Context, p Prefs) context.Context {
 	return context.WithValue(ctx, prefsKey{}, p)
 }
 
-// LookupPrefs returns the prefs of ctx and whether it holds any.
 func LookupPrefs(ctx context.Context) (Prefs, bool) {
 	p, ok := ctx.Value(prefsKey{}).(Prefs)
 	return p, ok
 }
 
-// PrefsFrom returns the prefs of ctx, zero if it holds none.
 func PrefsFrom(ctx context.Context) Prefs {
 	p, _ := LookupPrefs(ctx)
 	return p

@@ -13,7 +13,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// DayGroup are the operations of a day, listed by OpRows.
 type DayGroup struct {
 	// Date is zero for operations not ordered by date, listed without a day title and
 	// each with its date.
@@ -65,7 +64,6 @@ func (a *App) WholeLastDay(
 // NoCategory is the category filter value of expenses and income without a category.
 const NoCategory int64 = -1
 
-// FilterFromQuery returns the operations filter of the query q of the operations list.
 func (a *App) FilterFromQuery(q url.Values) (domain.Filter, error) {
 	var in struct {
 		Query      string   `form:"q"`

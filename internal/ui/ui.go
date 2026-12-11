@@ -31,7 +31,6 @@ import (
 	"github.com/ysomad/gigafin/web"
 )
 
-// Config configures the UI.
 type Config struct {
 	Services       *service.Services
 	Log            *slog.Logger
@@ -41,13 +40,11 @@ type Config struct {
 	StaticCacheTTL time.Duration
 }
 
-// UI holds handlers.
 type UI struct {
 	app            *kit.App
 	staticCacheTTL time.Duration
 }
 
-// New returns the UI.
 func New(cfg Config) (*UI, error) {
 	if cfg.SessionTTL <= 0 || cfg.MaxUploadSize <= 0 {
 		return nil, fmt.Errorf("session ttl and max upload: must be positive: %w", errors.ErrInvalid)
@@ -75,7 +72,6 @@ func New(cfg Config) (*UI, error) {
 	}, nil
 }
 
-// Register adds UI routes to mux.
 func (u *UI) Register(mux *http.ServeMux) error {
 	static, err := fs.Sub(web.FS, "static")
 	if err != nil {

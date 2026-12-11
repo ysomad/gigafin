@@ -38,7 +38,6 @@ templ listPage(v kit.Page, d listData) {
 	}
 }
 
-// statusBadge is the status of an import.
 templ statusBadge(status domain.ImportStatus) {
 	<span class="badge" { statusVariant(status)... }>{ kit.T(ctx, string(status)) }</span>
 }

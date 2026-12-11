@@ -23,7 +23,6 @@ import (
 
 var _session = domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * time.Hour}
 
-// newClient serves the API over fresh services.
 func newClient(t *testing.T) (*service.Services, client) {
 	t.Helper()
 	svc, err := service.New(repotest.New(t), timex.System{}, slog.New(slog.DiscardHandler),
@@ -388,7 +387,6 @@ func TestAPIRules(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, status, body)
 }
 
-// pick returns the fields keys of the JSON object v.
 func pick(t *testing.T, v any, keys ...string) map[string]any {
 	t.Helper()
 	m, ok := v.(map[string]any)

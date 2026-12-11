@@ -60,12 +60,10 @@ func URI(issuer, account, secret string) string {
 	return u.String()
 }
 
-// Step returns the step of t.
 func Step(t time.Time) int64 {
 	return t.Unix() / int64(Period.Seconds())
 }
 
-// Code returns the code of secret at step.
 func Code(secret string, step int64) (string, error) {
 	key, err := _encoding.DecodeString(secret)
 	if err != nil {

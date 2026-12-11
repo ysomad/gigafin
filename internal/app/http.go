@@ -25,8 +25,6 @@ import (
 	"github.com/ysomad/gigafin/internal/ui"
 )
 
-// newServer returns the HTTP server of the web UI, the gigafin API with its docs and
-// the MCP endpoint.
 func newServer(cfg config.Config, svc *service.Services, log *slog.Logger) (*http.Server, error) {
 	web, err := ui.New(ui.Config{
 		Services: svc, Log: log, SecureCookies: cfg.HTTP.SecureCookies,
@@ -144,7 +142,6 @@ func logRequests(next http.Handler, log *slog.Logger) http.Handler {
 	})
 }
 
-// responseWriter records the status and size of a response.
 type responseWriter struct {
 	http.ResponseWriter
 	status int

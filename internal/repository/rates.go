@@ -13,7 +13,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// Rates stores the exchange rates of each user.
 type Rates struct {
 	q *sqlc.Queries
 }
@@ -23,8 +22,7 @@ type RateUser struct {
 	UserID   int64
 	Settings domain.Settings
 	// FirstDate is the date of the user's first operation, zero without operations.
-	FirstDate time.Time
-	// Currencies are the currencies of the user's accounts.
+	FirstDate  time.Time
 	Currencies []string
 }
 
@@ -88,7 +86,6 @@ func (r *Rates) Bounds(
 	return domain.DateRange{From: from, To: to}, nil
 }
 
-// Latest returns the last stored rate of each currency of source of the user, by currency.
 func (r *Rates) Latest(ctx context.Context, userID int64, source domain.RateSource) ([]domain.Rate, error) {
 	rows, err := r.q.ListLatestRates(ctx, sqlc.ListLatestRatesParams{UserID: userID, Source: string(source)})
 	if err != nil {
@@ -116,7 +113,6 @@ func ratesFromRows(rows []sqlc.ExchangeRate) ([]domain.Rate, error) {
 	return rates, nil
 }
 
-// List returns the stored rates of currency of source of the user on days, by date.
 func (r *Rates) List(
 	ctx context.Context, userID int64, source domain.RateSource, currency string, days domain.DateRange,
 ) ([]domain.Rate, error) {

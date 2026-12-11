@@ -12,7 +12,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// Plans manages monthly plans and reports plan vs actual.
 type Plans struct {
 	store *repository.Store
 	clock timex.Clock
@@ -150,7 +149,6 @@ func carryPlans(ctx context.Context, r repository.Repos, userID int64, month tim
 	return n, nil
 }
 
-// List returns plans set for month.
 func (s *Plans) List(ctx context.Context, userID int64, month timex.Month) ([]domain.Plan, error) {
 	return s.store.Read().Plans.List(ctx, userID, month)
 }

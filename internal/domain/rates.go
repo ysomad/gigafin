@@ -15,7 +15,6 @@ import (
 type RateSource string
 
 const (
-	// RateSourceNone turns exchange rates off.
 	RateSourceNone RateSource = ""
 	// RateSourceCBR is the Central Bank of Russia, rates in rubles.
 	RateSourceCBR RateSource = "cbr"
@@ -26,7 +25,6 @@ func RateSources() []RateSource {
 	return []RateSource{RateSourceNone, RateSourceCBR}
 }
 
-// ParseRateSource validates a rate source string.
 func ParseRateSource(s string) (RateSource, error) {
 	src := RateSource(strings.TrimSpace(s))
 	if !slices.Contains(RateSources(), src) {

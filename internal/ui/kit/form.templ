@@ -27,7 +27,6 @@ templ Field(class, label, err, errID string, attrs templ.Attributes) {
 	</label>
 }
 
-// FieldError is the message err about an input, with id errID when set.
 templ FieldError(err, errID string) {
 	if err != "" {
 		<div
@@ -78,7 +77,6 @@ templ LinkButton(href, variant, label string) {
 	<a class="button outline" href={ href } data-variant={ variant }>{ label }</a>
 }
 
-// CurrencySelect picks one of currencies.
 templ CurrencySelect(currencies []string, selected, err string) {
 	<select name="currency" { Invalid(err, "currency-error")... }>
 		for _, c := range currencies {
@@ -87,7 +85,6 @@ templ CurrencySelect(currencies []string, selected, err string) {
 	</select>
 }
 
-// SelectOption is an option of Select or MultiSelect.
 type SelectOption struct {
 	Value string
 	// Label is searched by typing and shown in the input of Select when picked.

@@ -95,7 +95,6 @@ func (f *fakeBank) Inspect(
 	return res, nil
 }
 
-// add adds an operation of the account id at the bank.
 func (f *fakeBank) add(id, amount string, at time.Time) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -164,7 +163,6 @@ func (f bankFixture) balance(t *testing.T, id int64) string {
 	return a.Balance.String()
 }
 
-// bankAccount returns the stored bank account of id at the bank.
 func (f bankFixture) bankAccount(t *testing.T, id string) domain.BankAccount {
 	t.Helper()
 	accounts, err := f.svc.Banks.Accounts(t.Context(), f.userID)

@@ -125,7 +125,6 @@ func EmojiGroups() []Group {
 	return _load().emojiGroups
 }
 
-// Has reports whether name is a built-in icon.
 func Has(name string) bool {
 	_, ok := _load().byName[name]
 	return ok

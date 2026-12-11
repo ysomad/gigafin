@@ -13,7 +13,6 @@ import (
 	"github.com/caarlos0/env/v11"
 )
 
-// Config is all settings of the app.
 type Config struct {
 	// DBPath is the SQLite database file, migrated with goose.
 	DBPath  string
@@ -28,12 +27,10 @@ type Config struct {
 // Logger configures the JSON logs.
 type Logger struct {
 	// Level is debug, info, warn or error.
-	Level slog.Level
-	// AddSource adds the source file and line to every record.
+	Level     slog.Level
 	AddSource bool
 }
 
-// HTTP configures the server.
 type HTTP struct {
 	// Addr is the listen address, HOST:PORT.
 	Addr string
@@ -46,7 +43,6 @@ type HTTP struct {
 	StaticCacheTTL time.Duration
 }
 
-// Session configures browser sessions.
 type Session struct {
 	// TTL is the longest a session lives, counted from sign-in.
 	TTL time.Duration
@@ -54,7 +50,6 @@ type Session struct {
 	IdleTTL time.Duration
 }
 
-// Import configures bank imports.
 type Import struct {
 	// Regular expressions (Go RE2 syntax) matched against bank account names to pick
 	// the kind of a new account. They are tried in the order loan, credit, cash,
@@ -66,7 +61,6 @@ type Import struct {
 	AccountDebitPattern   string
 }
 
-// Banks configures syncing operations from banks.
 type Banks struct {
 	// SecretKey encrypts bank sessions in the database: 32 bytes in standard base64,
 	// such as the output of openssl rand -base64 32. Empty disables bank sync.

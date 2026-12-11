@@ -8,7 +8,6 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// opList is the operations page: a page of operations matching Filter.
 type opList struct {
 	// BankSync is set when the user syncs a bank, to sync it from the list, last
 	// successfully at BankSyncAt, zero before the first successful sync.
@@ -36,7 +35,6 @@ type opList struct {
 	Changed int
 }
 
-// splitPart is a part of the split form.
 type splitPart struct {
 	CategoryID int64
 	Amount     string
@@ -68,8 +66,7 @@ type opForm struct {
 	Back       string `form:"back"`
 	Accounts   []domain.Account
 	Categories []domain.Category
-	// AllTags are the user's tags to pick from.
-	AllTags []string
+	AllTags    []string
 	// SplitParts are the other parts of the split the operation is a part of, shown
 	// with Cats and AccByID.
 	SplitParts []domain.Operation

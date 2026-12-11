@@ -28,7 +28,6 @@ func (r *Categories) List(ctx context.Context, userID int64) ([]domain.Category,
 	return out, nil
 }
 
-// Map returns all categories of the user by id.
 func (r *Categories) Map(ctx context.Context, userID int64) (map[int64]domain.Category, error) {
 	rows, err := r.q.ListCategories(ctx, userID)
 	if err != nil {
@@ -57,7 +56,6 @@ func (r *Categories) ByIDs(ctx context.Context, userID int64, ids []int64) (map[
 	return out, nil
 }
 
-// Get returns one category.
 func (r *Categories) Get(ctx context.Context, userID, id int64) (domain.Category, error) {
 	c, err := r.q.GetCategory(ctx, sqlc.GetCategoryParams{ID: id, UserID: userID})
 	if err != nil {
@@ -66,7 +64,6 @@ func (r *Categories) Get(ctx context.Context, userID, id int64) (domain.Category
 	return categoryFromRow(c), nil
 }
 
-// RootByName returns the cat1 of kind named name.
 func (r *Categories) RootByName(
 	ctx context.Context, userID int64, kind domain.Kind, name string,
 ) (domain.Category, error) {
@@ -79,7 +76,6 @@ func (r *Categories) RootByName(
 	return categoryFromRow(c), nil
 }
 
-// ChildByName returns the cat2 named name under parentID.
 func (r *Categories) ChildByName(ctx context.Context, parentID int64, name string) (domain.Category, error) {
 	c, err := r.q.GetChildCategoryByName(ctx, sqlc.GetChildCategoryByNameParams{
 		ParentID: sql.NullInt64{Int64: parentID, Valid: parentID != 0}, Name: name,
@@ -90,7 +86,6 @@ func (r *Categories) ChildByName(ctx context.Context, parentID int64, name strin
 	return categoryFromRow(c), nil
 }
 
-// Create stores a new category and returns it with its id.
 func (r *Categories) Create(
 	ctx context.Context, userID int64, c domain.Category, now time.Time,
 ) (domain.Category, error) {
@@ -124,7 +119,6 @@ func (r *Categories) Update(ctx context.Context, userID int64, c domain.Category
 	return affected(n, err, "update category")
 }
 
-// SetIcon stores the icon of category id.
 func (r *Categories) SetIcon(ctx context.Context, userID, id int64, icon domain.Icon) error {
 	n, err := r.q.SetCategoryIcon(ctx, sqlc.SetCategoryIconParams{
 		IconKind:  sql.NullString{String: string(icon.Kind), Valid: icon.Kind != ""},
@@ -148,7 +142,6 @@ func (r *Categories) SetIconImage(ctx context.Context, id int64, img domain.Icon
 	return nil
 }
 
-// DeleteIconImage deletes the image of the custom icon of category id, if any.
 func (r *Categories) DeleteIconImage(ctx context.Context, id int64) error {
 	if err := r.q.DeleteCategoryIconImage(ctx, id); err != nil {
 		return fmt.Errorf("delete category icon image: %w", err)
@@ -156,7 +149,6 @@ func (r *Categories) DeleteIconImage(ctx context.Context, id int64) error {
 	return nil
 }
 
-// IconImage returns the image of the custom icon of the user's category id.
 func (r *Categories) IconImage(ctx context.Context, userID, id int64) (domain.IconImage, error) {
 	row, err := r.q.GetCategoryIconImage(ctx, sqlc.GetCategoryIconImageParams{ID: id, UserID: userID})
 	if err != nil {
@@ -174,7 +166,6 @@ func (r *Categories) SetArchived(ctx context.Context, userID, id int64, at time.
 	return affected(n, err, "archive category")
 }
 
-// CountChildren counts the cat2 of a cat1.
 func (r *Categories) CountChildren(ctx context.Context, id int64) (int64, error) {
 	n, err := r.q.CountCategoryChildren(ctx, sql.NullInt64{Int64: id, Valid: id != 0})
 	if err != nil {
@@ -183,7 +174,6 @@ func (r *Categories) CountChildren(ctx context.Context, id int64) (int64, error)
 	return n, nil
 }
 
-// CountOperations counts operations in the category.
 func (r *Categories) CountOperations(ctx context.Context, id int64) (int64, error) {
 	n, err := r.q.CountCategoryOperations(ctx, sql.NullInt64{Int64: id, Valid: id != 0})
 	if err != nil {
@@ -192,7 +182,6 @@ func (r *Categories) CountOperations(ctx context.Context, id int64) (int64, erro
 	return n, nil
 }
 
-// Delete deletes a category.
 func (r *Categories) Delete(ctx context.Context, userID, id int64) error {
 	n, err := r.q.DeleteCategory(ctx, sqlc.DeleteCategoryParams{ID: id, UserID: userID})
 	return affected(n, err, "delete category")

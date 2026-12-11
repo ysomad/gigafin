@@ -168,7 +168,6 @@ templ actionFields(r actionRow, categories []domain.Category, index int, errs *k
 	</div>
 }
 
-// previewList lists the latest operations a rule form matches.
 templ previewList(d rulePreview) {
 	if d.Error != nil {
 		<p role="alert" data-variant="danger">{ kit.ErrMsg(ctx, d.Error) }</p>

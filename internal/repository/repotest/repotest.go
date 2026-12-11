@@ -10,7 +10,6 @@ import (
 	"github.com/ysomad/gigafin/internal/repository"
 )
 
-// New returns a database in a temp dir with all migrations applied.
 func New(t testing.TB) *repository.Store {
 	t.Helper()
 

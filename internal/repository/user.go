@@ -11,7 +11,6 @@ import (
 	"github.com/ysomad/gigafin/internal/gen/sqlc"
 )
 
-// Users stores users.
 type Users struct {
 	q *sqlc.Queries
 }
@@ -30,7 +29,6 @@ type Credentials struct {
 	TOTPEnabledAt time.Time
 }
 
-// Create stores a new user.
 func (r *Users) Create(
 	ctx context.Context, login, passwordHash, tz string, role domain.Role, now time.Time,
 ) (domain.User, error) {
@@ -46,7 +44,6 @@ func (r *Users) Create(
 	return domain.NewUser(u.ID, u.Login, u.Timezone, domain.Role(u.Role)), nil
 }
 
-// List returns all users.
 func (r *Users) List(ctx context.Context) ([]domain.User, error) {
 	rows, err := r.q.ListUsers(ctx)
 	if err != nil {
@@ -59,7 +56,6 @@ func (r *Users) List(ctx context.Context) ([]domain.User, error) {
 	return out, nil
 }
 
-// Credentials returns a user by id with the password hash.
 func (r *Users) Credentials(ctx context.Context, id int64) (Credentials, error) {
 	u, err := r.q.GetUser(ctx, id)
 	if err != nil {
@@ -68,7 +64,6 @@ func (r *Users) Credentials(ctx context.Context, id int64) (Credentials, error) 
 	return credentialsFromRow(u), nil
 }
 
-// CredentialsByLogin returns a user by login with the password hash.
 func (r *Users) CredentialsByLogin(ctx context.Context, login string) (Credentials, error) {
 	u, err := r.q.GetUserByLogin(ctx, login)
 	if err != nil {
@@ -91,7 +86,6 @@ func credentialsFromRow(u sqlc.User) Credentials {
 	return c
 }
 
-// SetPassword stores a new password hash.
 func (r *Users) SetPassword(ctx context.Context, id int64, hash string, now time.Time) error {
 	n, err := r.q.UpdateUserPassword(ctx, sqlc.UpdateUserPasswordParams{
 		PasswordHash: hash, UpdatedAt: sql.NullInt64{Int64: now.Unix(), Valid: true}, ID: id,
@@ -99,7 +93,6 @@ func (r *Users) SetPassword(ctx context.Context, id int64, hash string, now time
 	return affected(n, err, "update password")
 }
 
-// SetRoleByLogin stores the role of the user with login.
 func (r *Users) SetRoleByLogin(ctx context.Context, login string, role domain.Role, now time.Time) error {
 	n, err := r.q.UpdateUserRoleByLogin(ctx, sqlc.UpdateUserRoleByLoginParams{
 		Role: string(role), UpdatedAt: sql.NullInt64{Int64: now.Unix(), Valid: true}, Login: login,
@@ -107,7 +100,6 @@ func (r *Users) SetRoleByLogin(ctx context.Context, login string, role domain.Ro
 	return affected(n, err, "update role")
 }
 
-// SetTimezone stores the user's time zone.
 func (r *Users) SetTimezone(ctx context.Context, id int64, tz string, now time.Time) error {
 	n, err := r.q.UpdateUserTimezone(ctx, sqlc.UpdateUserTimezoneParams{
 		Timezone: tz, UpdatedAt: sql.NullInt64{Int64: now.Unix(), Valid: true}, ID: id,
@@ -124,7 +116,6 @@ func (r *Users) SetPendingTOTP(ctx context.Context, id int64, secret []byte, now
 	return affected(n, err, "set pending totp")
 }
 
-// ClearPendingTOTP drops the secret being set up.
 func (r *Users) ClearPendingTOTP(ctx context.Context, id int64, now time.Time) error {
 	err := r.q.ClearUserPendingTOTP(ctx, sqlc.ClearUserPendingTOTPParams{UpdatedAt: nullUnix(now), ID: id})
 	if err != nil {
@@ -146,7 +137,6 @@ func (r *Users) EnableTOTP(ctx context.Context, id int64, pending []byte, step i
 	return affected(n, err, "enable totp")
 }
 
-// DisableTOTP turns two-factor authentication off.
 func (r *Users) DisableTOTP(ctx context.Context, id int64, now time.Time) error {
 	n, err := r.q.DisableUserTOTP(ctx, sqlc.DisableUserTOTPParams{UpdatedAt: nullUnix(now), ID: id})
 	return affected(n, err, "disable totp")
@@ -167,7 +157,6 @@ type RecoveryCodes struct {
 	q *sqlc.Queries
 }
 
-// RecoveryCode is the stored hash of a recovery code.
 type RecoveryCode struct {
 	ID   int64
 	Hash string
@@ -189,7 +178,6 @@ func (r *RecoveryCodes) Replace(ctx context.Context, userID int64, codes []crede
 	return nil
 }
 
-// Count returns how many unused codes the user has.
 func (r *RecoveryCodes) Count(ctx context.Context, userID int64) (int, error) {
 	n, err := r.q.CountRecoveryCodes(ctx, userID)
 	if err != nil {
@@ -220,7 +208,6 @@ func (r *RecoveryCodes) Delete(ctx context.Context, id int64) (bool, error) {
 	return n == 1, nil
 }
 
-// DeleteForUser deletes all codes of a user.
 func (r *RecoveryCodes) DeleteForUser(ctx context.Context, userID int64) error {
 	if err := r.q.DeleteUserRecoveryCodes(ctx, userID); err != nil {
 		return fmt.Errorf("delete recovery codes: %w", err)
@@ -233,7 +220,6 @@ type LoginChallenges struct {
 	q *sqlc.Queries
 }
 
-// Create stores a challenge.
 func (r *LoginChallenges) Create(
 	ctx context.Context, tokenHash string, userID int64, userAgent string, expires, now time.Time,
 ) error {
@@ -274,7 +260,6 @@ func (r *LoginChallenges) Delete(ctx context.Context, id int64) (bool, error) {
 	return n == 1, nil
 }
 
-// DeleteForUser deletes all challenges of a user.
 func (r *LoginChallenges) DeleteForUser(ctx context.Context, userID int64) error {
 	if err := r.q.DeleteUserLoginChallenges(ctx, userID); err != nil {
 		return fmt.Errorf("delete login challenges: %w", err)
@@ -282,7 +267,6 @@ func (r *LoginChallenges) DeleteForUser(ctx context.Context, userID int64) error
 	return nil
 }
 
-// DeleteExpired deletes challenges expired at now and returns how many.
 func (r *LoginChallenges) DeleteExpired(ctx context.Context, now time.Time) (int64, error) {
 	n, err := r.q.DeleteExpiredLoginChallenges(ctx, now.Unix())
 	if err != nil {
@@ -296,7 +280,6 @@ type Sessions struct {
 	q *sqlc.Queries
 }
 
-// Create stores a session.
 func (r *Sessions) Create(
 	ctx context.Context, tokenHash string, userID int64, userAgent string, expires, now time.Time,
 ) error {
@@ -358,7 +341,6 @@ func (r *Sessions) Touch(ctx context.Context, id int64, expires, now time.Time) 
 	return nil
 }
 
-// Delete deletes a session.
 func (r *Sessions) Delete(ctx context.Context, tokenHash string) error {
 	if err := r.q.DeleteSession(ctx, tokenHash); err != nil {
 		return fmt.Errorf("delete session: %w", err)
@@ -366,13 +348,11 @@ func (r *Sessions) Delete(ctx context.Context, tokenHash string) error {
 	return nil
 }
 
-// DeleteByID deletes one session of a user.
 func (r *Sessions) DeleteByID(ctx context.Context, userID, id int64) error {
 	n, err := r.q.DeleteUserSession(ctx, sqlc.DeleteUserSessionParams{ID: id, UserID: userID})
 	return affected(n, err, "delete session")
 }
 
-// DeleteForUser deletes all sessions of a user.
 func (r *Sessions) DeleteForUser(ctx context.Context, userID int64) error {
 	if err := r.q.DeleteUserSessions(ctx, userID); err != nil {
 		return fmt.Errorf("delete sessions: %w", err)
@@ -380,7 +360,6 @@ func (r *Sessions) DeleteForUser(ctx context.Context, userID int64) error {
 	return nil
 }
 
-// DeleteExpired deletes sessions expired at now and returns how many.
 func (r *Sessions) DeleteExpired(ctx context.Context, now time.Time) (int64, error) {
 	n, err := r.q.DeleteExpiredSessions(ctx, now.Unix())
 	if err != nil {
@@ -400,7 +379,6 @@ type StoredKey struct {
 	Hash string
 }
 
-// Create stores a new key.
 func (r *APIKeys) Create(
 	ctx context.Context, userID int64, name string, scope domain.Scope, tok credential.Token, expires, now time.Time,
 ) (domain.APIKey, error) {
@@ -432,7 +410,6 @@ func (r *APIKeys) List(ctx context.Context, userID int64) ([]domain.APIKey, erro
 	return out, nil
 }
 
-// ByPrefix returns the key with prefix and its hash.
 func (r *APIKeys) ByPrefix(ctx context.Context, prefix string) (StoredKey, error) {
 	k, err := r.q.GetAPIKeyByPrefix(ctx, prefix)
 	if err != nil {
@@ -441,13 +418,11 @@ func (r *APIKeys) ByPrefix(ctx context.Context, prefix string) (StoredKey, error
 	return StoredKey{Key: apiKeyFromRow(k), Hash: k.KeyHash}, nil
 }
 
-// Revoke revokes a live key of the user.
 func (r *APIKeys) Revoke(ctx context.Context, userID, id int64, now time.Time) error {
 	n, err := r.q.RevokeAPIKey(ctx, sqlc.RevokeAPIKeyParams{RevokedAt: nullUnix(now), ID: id, UserID: userID})
 	return affected(n, err, "revoke api key")
 }
 
-// RevokeAll revokes every live key of the user.
 func (r *APIKeys) RevokeAll(ctx context.Context, userID int64, now time.Time) error {
 	err := r.q.RevokeUserAPIKeys(ctx, sqlc.RevokeUserAPIKeysParams{RevokedAt: nullUnix(now), UserID: userID})
 	if err != nil {
@@ -456,7 +431,6 @@ func (r *APIKeys) RevokeAll(ctx context.Context, userID int64, now time.Time) er
 	return nil
 }
 
-// Touch records that the key was used at now.
 func (r *APIKeys) Touch(ctx context.Context, id int64, now time.Time) error {
 	if err := r.q.TouchAPIKey(ctx, sqlc.TouchAPIKeyParams{LastUsedAt: nullUnix(now), ID: id}); err != nil {
 		return fmt.Errorf("touch api key: %w", err)

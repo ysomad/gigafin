@@ -32,20 +32,17 @@ const (
 // in place, so it lists as many again.
 const RowsHeader = "Gigafin-Rows"
 
-// App is what the handlers of every feature run with.
 type App struct {
-	Svc *service.Services
-	Log *slog.Logger
-	// Dicts translate the UI.
+	Svc   *service.Services
+	Log   *slog.Logger
 	Dicts i18n.Dicts
-	// Decoder decodes forms and queries into structs; only fields with a form tag are set.
+	// Decoder sets only fields with a form tag.
 	Decoder       *form.Decoder
 	SecureCookies bool
 	SessionTTL    time.Duration
 	MaxUpload     int64
 }
 
-// Handler serves a request of the signed-in user.
 type Handler func(w http.ResponseWriter, r *http.Request, user domain.User) error
 
 // Cookie returns a cookie with the site-wide attributes. With SecureCookies the name
@@ -71,7 +68,6 @@ func (a *App) cookieName(name string) string {
 	return name
 }
 
-// SessionToken returns the session token of the request, empty when it has none.
 func (a *App) SessionToken(r *http.Request) string {
 	return a.CookieValue(r, SessionCookie)
 }
@@ -98,7 +94,6 @@ func (a *App) SetAlert(w http.ResponseWriter, msg string) {
 	http.SetCookie(w, a.Cookie(flashCookie, url.QueryEscape(msg), 60))
 }
 
-// IsHTMX reports whether r is made by htmx.
 func IsHTMX(r *http.Request) bool {
 	return r.Header.Get("HX-Request") == "true"
 }
@@ -210,7 +205,6 @@ func IsUserError(err error) bool {
 		errors.Is(err, errors.ErrForbidden)
 }
 
-// ServerError logs err and replies with a 500.
 func (a *App) ServerError(w http.ResponseWriter, r *http.Request, err error) {
 	a.Log.ErrorContext(r.Context(), "request failed",
 		slog.String("method", r.Method),

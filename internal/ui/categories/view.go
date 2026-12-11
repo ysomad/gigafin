@@ -14,7 +14,6 @@ type listData struct {
 	Groups []kindGroup
 }
 
-// kindGroup are the categories of a kind on the categories page.
 type kindGroup struct {
 	Kind       domain.Kind
 	Categories []domain.Category
@@ -29,7 +28,6 @@ type categoriesData struct {
 	Icon       iconForm
 }
 
-// categoryData is the category page with the values of its edit form.
 type categoryData struct {
 	Category   domain.Category
 	ParentName string
@@ -44,7 +42,6 @@ type categoryData struct {
 	MoreURL string
 }
 
-// iconForm is the icon of a category form.
 type iconForm struct {
 	Category int64           // 0 in the new category form
 	Current  string          // the image hash of the custom icon it has
@@ -53,7 +50,6 @@ type iconForm struct {
 	Color    string          `form:"icon_color"`
 }
 
-// iconFormOf is the icon form of c.
 func iconFormOf(c domain.Category) iconForm {
 	f := iconForm{Category: c.ID, Kind: c.Icon.Kind, Color: c.Icon.Color}
 	if c.Icon.Kind == domain.IconCustom {

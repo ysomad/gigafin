@@ -1,4 +1,3 @@
-// Package plans serves the plans pages.
 package plans
 
 import (
@@ -14,17 +13,14 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// Handler serves the plans.
 type Handler struct {
 	app *kit.App
 }
 
-// New returns the handler of app.
 func New(app *kit.App) *Handler {
 	return &Handler{app: app}
 }
 
-// Routes returns the routes of the plans.
 func (h *Handler) Routes() map[string]kit.Handler {
 	return map[string]kit.Handler{
 		"GET /plans":       h.plans,
@@ -107,8 +103,6 @@ func (h *Handler) newPlan(w http.ResponseWriter, r *http.Request, user domain.Us
 	}, nil)
 }
 
-// renderPlanForm renders the new plan form with the values of f, and viewErr of its
-// failed post.
 func (h *Handler) renderPlanForm(
 	w http.ResponseWriter, r *http.Request, user domain.User, status int, f planPost, viewErr error,
 ) error {

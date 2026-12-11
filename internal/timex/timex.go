@@ -30,16 +30,13 @@ type Clock interface {
 	Now() time.Time
 }
 
-// System is the real clock.
 type System struct{}
 
-// Now returns time.Now.
 func (System) Now() time.Time { return time.Now() }
 
 // Fixed is a clock stopped at a time, for tests.
 type Fixed time.Time
 
-// Now returns the fixed time.
 func (f Fixed) Now() time.Time { return time.Time(f) }
 
 // Date returns the calendar day of t in its own location.
@@ -100,7 +97,6 @@ func ParseMonth(s string) (Month, error) {
 	return Month{first: t}, nil
 }
 
-// MonthOf returns the month of a date.
 func MonthOf(t time.Time) Month {
 	return Month{first: time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)}
 }
@@ -110,17 +106,14 @@ func (m Month) String() string {
 	return m.first.Format(_monthLayout)
 }
 
-// IsZero reports whether m is the zero Month.
 func (m Month) IsZero() bool {
 	return m.first.IsZero()
 }
 
-// Prev returns the month before m.
 func (m Month) Prev() Month {
 	return Month{first: m.first.AddDate(0, -1, 0)}
 }
 
-// Next returns the month after m.
 func (m Month) Next() Month {
 	return Month{first: m.first.AddDate(0, 1, 0)}
 }
@@ -140,12 +133,10 @@ func Neighbors(months []Month, m Month) (prev, next string) {
 	return prev, next
 }
 
-// First returns the first date of the month.
 func (m Month) First() time.Time {
 	return m.first
 }
 
-// Last returns the last date of the month.
 func (m Month) Last() time.Time {
 	return m.first.AddDate(0, 1, -1)
 }

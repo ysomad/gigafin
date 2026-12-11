@@ -15,7 +15,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// OpType is the type of an operation.
 type OpType string
 
 const (
@@ -25,13 +24,11 @@ const (
 	OpAdjustment OpType = "adjustment"
 )
 
-// OpTypes returns all operation types.
 func OpTypes() []OpType {
 	return []OpType{OpExpense, OpIncome, OpTransfer, OpAdjustment}
 }
 
-// Kind returns the kind of the categories of an operation of type t, false for a
-// transfer or an adjustment, which have no category.
+// Kind is false for a transfer or an adjustment, which have no category.
 func (t OpType) Kind() (Kind, bool) {
 	switch t {
 	case OpExpense:
@@ -43,8 +40,6 @@ func (t OpType) Kind() (Kind, bool) {
 	return "", false
 }
 
-// IsCategorized reports whether an operation of type t, an expense or income, has a
-// category.
 func (t OpType) IsCategorized() bool {
 	_, ok := t.Kind()
 	return ok
@@ -65,7 +60,6 @@ func (t OpType) CheckAmount(a money.Amount) error {
 	return nil
 }
 
-// ParseOpType validates an operation type string.
 func ParseOpType(s string) (OpType, error) {
 	t := OpType(s)
 	if !slices.Contains(OpTypes(), t) {
@@ -118,7 +112,6 @@ func (o Operation) Equal(other Operation) bool {
 		o.Payee == other.Payee && o.Note == other.Note && slices.Equal(o.Tags, other.Tags)
 }
 
-// IsSplit reports whether the operation is a part of a split.
 func (o Operation) IsSplit() bool {
 	return o.OriginID != 0
 }
@@ -368,7 +361,6 @@ func SplitOperation(op Operation, parts []SplitPart, cats map[int64]Category) ([
 	sum := money.Amount{}
 	out := make([]Operation, len(parts))
 	for i, p := range parts {
-		// 0 leaves the part uncategorized
 		if p.CategoryID != 0 {
 			c, ok := cats[p.CategoryID]
 			if !ok {
@@ -486,7 +478,6 @@ type OpSort string
 const (
 	// SortNewestFirst lists the newest first, by date and time, parts of a split together.
 	SortNewestFirst OpSort = "newest_first"
-	// SortOldestFirst lists the oldest first.
 	SortOldestFirst OpSort = "oldest_first"
 	// SortLargestFirst lists the largest absolute amount in minor units first, whatever
 	// the currency, then by date as SortNewestFirst.
@@ -496,7 +487,6 @@ const (
 	SortSmallestFirst OpSort = "smallest_first"
 )
 
-// OpSorts returns all orders of listed operations.
 func OpSorts() []OpSort {
 	return []OpSort{SortNewestFirst, SortOldestFirst, SortLargestFirst, SortSmallestFirst}
 }
@@ -504,10 +494,8 @@ func OpSorts() []OpSort {
 // ByAmount reports whether s orders by absolute amount first, else by date.
 func (s OpSort) ByAmount() bool { return s == SortLargestFirst || s == SortSmallestFirst }
 
-// IsAscending reports whether s lists the least first.
 func (s OpSort) IsAscending() bool { return s == SortOldestFirst || s == SortSmallestFirst }
 
-// opCursorSep separates the fields of an encoded OpCursor.
 const opCursorSep = "_"
 
 // OpCursor points at the last operation of a page, ordered by amount, date, time (empty
@@ -536,7 +524,6 @@ func (c OpCursor) String() string {
 		opCursorSep + strconv.FormatInt(c.Amount, 10)))
 }
 
-// ParseOpCursor decodes a cursor produced by OpCursor.String.
 func ParseOpCursor(s string) (OpCursor, error) {
 	b, err := base64.RawURLEncoding.DecodeString(s)
 	if err != nil {
@@ -600,7 +587,6 @@ type Filter struct {
 	Sort OpSort
 }
 
-// IsFiltered reports whether any field is set.
 func (f Filter) IsFiltered() bool {
 	return f.AccountID != 0 || len(f.CategoryIDs) > 0 || f.Uncategorized || f.Type != "" || !f.DateFrom.IsZero() ||
 		!f.DateTo.IsZero() || f.Query != "" || f.AmountMin.Valid || f.AmountMax.Valid || len(f.Tags) > 0
@@ -637,21 +623,18 @@ func (f Filter) Validate() error {
 	return nil
 }
 
-// TypeSum is the total of operations of one type in a currency.
 type TypeSum struct {
 	Type     OpType
 	Currency string
 	Total    money.Amount
 }
 
-// CashFlow is income and expense in one currency.
 type CashFlow struct {
 	Currency string
 	Income   money.Amount
 	Expense  money.Amount
 }
 
-// Net returns income minus expense.
 func (c CashFlow) Net() money.Amount {
 	return c.Income.Sub(c.Expense)
 }

@@ -8,7 +8,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// Analytics is an overview of a user's finances for a month.
 type Analytics struct {
 	Month  timex.Month
 	Totals []Total
@@ -30,7 +29,6 @@ type Analytics struct {
 	Payees []PayeeSum
 }
 
-// MonthSum is the total of operations of one type in a month and currency.
 type MonthSum struct {
 	Month    timex.Month
 	Type     OpType
@@ -38,14 +36,12 @@ type MonthSum struct {
 	Total    money.Amount
 }
 
-// MonthTotal is income and expense of a month in one currency.
 type MonthTotal struct {
 	Month   timex.Month
 	Income  money.Amount
 	Expense money.Amount
 }
 
-// Net returns income minus expense.
 func (t MonthTotal) Net() money.Amount {
 	return t.Income.Sub(t.Expense)
 }
@@ -165,7 +161,6 @@ func CategoryShares(rows, prev []PlanRow) []CategoryShare {
 	return shares
 }
 
-// CategoryMonthSum is the total of operations in a category, month and currency.
 type CategoryMonthSum struct {
 	CategoryID int64
 	Month      timex.Month
@@ -290,7 +285,6 @@ func NewPlanTrends(tree []Category, plans []Plan, from, to timex.Month) []PlanTr
 	return trends
 }
 
-// BalanceChange is how much the balance of an account changed in a month.
 type BalanceChange struct {
 	Month     timex.Month
 	AccountID int64
@@ -355,7 +349,6 @@ func NewNetWorth(accounts []Account, changes []BalanceChange, from, to timex.Mon
 	return trends
 }
 
-// PayeeSum is the total of operations of one type with a payee in a currency.
 type PayeeSum struct {
 	Payee    string
 	Type     OpType

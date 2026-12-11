@@ -32,13 +32,11 @@ import (
 )
 
 const (
-	// Path is where the MCP server is mounted.
 	Path     = "/mcp"
 	_maxBody = 1 << 20
 	// _keyExtra is the auth.TokenInfo.Extra entry holding the authenticated domain.APIKey.
 	_keyExtra = "key"
-	// _bodyArg is the tool argument holding the request body of an operation.
-	_bodyArg = "body"
+	_bodyArg  = "body"
 )
 
 // New returns the MCP server as an http.Handler to mount at Path. Its tools are the
@@ -148,7 +146,6 @@ func standalone(schema map[string]any, defs map[string]json.RawMessage) (json.Ra
 	return bytes.ReplaceAll(doc, []byte("#/components/schemas/"), []byte("#/$defs/")), nil
 }
 
-// operation is an API operation served as a tool.
 type operation struct {
 	api    http.Handler
 	method string

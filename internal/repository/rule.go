@@ -48,7 +48,6 @@ func (r *Rules) ListAfter(ctx context.Context, userID, afterID int64, limit int)
 	return rules, nil
 }
 
-// Count returns how many rules the user has.
 func (r *Rules) Count(ctx context.Context, userID int64) (int64, error) {
 	n, err := r.q.CountRules(ctx, userID)
 	if err != nil {
@@ -57,7 +56,6 @@ func (r *Rules) Count(ctx context.Context, userID int64) (int64, error) {
 	return n, nil
 }
 
-// Get returns one rule.
 func (r *Rules) Get(ctx context.Context, userID, id int64) (domain.Rule, error) {
 	row, err := r.q.GetRule(ctx, sqlc.GetRuleParams{ID: id, UserID: userID})
 	if err != nil {
@@ -66,7 +64,6 @@ func (r *Rules) Get(ctx context.Context, userID, id int64) (domain.Rule, error) 
 	return ruleFromRow(row)
 }
 
-// Create stores a validated rule and returns it as stored.
 func (r *Rules) Create(ctx context.Context, userID int64, rule domain.Rule, now time.Time) (domain.Rule, error) {
 	conds, err := json.Marshal(rule.Conditions)
 	if err != nil {
@@ -91,7 +88,6 @@ func (r *Rules) Create(ctx context.Context, userID int64, rule domain.Rule, now 
 	return ruleFromRow(row)
 }
 
-// Update replaces the rule with id rule.ID and returns it as stored.
 func (r *Rules) Update(ctx context.Context, userID int64, rule domain.Rule, now time.Time) (domain.Rule, error) {
 	conds, err := json.Marshal(rule.Conditions)
 	if err != nil {
@@ -120,13 +116,11 @@ func (r *Rules) Update(ctx context.Context, userID int64, rule domain.Rule, now 
 	return ruleFromRow(row)
 }
 
-// Delete deletes one rule.
 func (r *Rules) Delete(ctx context.Context, userID, id int64) error {
 	n, err := r.q.DeleteRule(ctx, sqlc.DeleteRuleParams{ID: id, UserID: userID})
 	return affected(n, err, "delete rule")
 }
 
-// DeleteAll deletes all rules of the user.
 func (r *Rules) DeleteAll(ctx context.Context, userID int64) error {
 	if err := r.q.DeleteUserRules(ctx, userID); err != nil {
 		return fmt.Errorf("delete rules: %w", err)

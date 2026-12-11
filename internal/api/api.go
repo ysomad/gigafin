@@ -25,7 +25,6 @@ import (
 )
 
 const (
-	// PathPrefix is where the API is mounted.
 	PathPrefix = "/api"
 	_maxBody   = 1 << 20
 )
@@ -54,7 +53,6 @@ var _readOps = map[ogen.OperationName]bool{
 	ogen.InspectBankOperation: true,
 }
 
-// keyCtx is the context key of the authenticated domain.APIKey.
 type keyCtx struct{}
 
 // WithKey returns ctx carrying a key authenticated by the caller, which the API then
@@ -64,13 +62,11 @@ func WithKey(ctx context.Context, key domain.APIKey) context.Context {
 	return context.WithValue(ctx, keyCtx{}, key)
 }
 
-// Handler implements ogen.Handler and ogen.SecurityHandler.
 type Handler struct {
 	svc *service.Services
 	log *slog.Logger
 }
 
-// New returns the API as an http.Handler to mount at PathPrefix.
 func New(svc *service.Services, log *slog.Logger) (http.Handler, error) {
 	h := &Handler{svc: svc, log: log}
 	srv, err := ogen.NewServer(h, h,
@@ -95,7 +91,6 @@ func New(svc *service.Services, log *slog.Logger) (http.Handler, error) {
 	}), nil
 }
 
-// HandleBearerAuth authenticates the API key and checks its scope.
 func (h *Handler) HandleBearerAuth(
 	ctx context.Context, op ogen.OperationName, t ogen.BearerAuth,
 ) (context.Context, error) {
@@ -117,7 +112,6 @@ func (h *Handler) HandleBearerAuth(
 	return context.WithValue(ctx, keyCtx{}, key), nil
 }
 
-// NewError maps domain errors to API errors.
 func (h *Handler) NewError(ctx context.Context, err error) *ogen.ErrorStatusCode {
 	status, code, msg := classify(err)
 	h.logError(ctx, status, err)
@@ -179,7 +173,6 @@ func (h *Handler) writeError(
 	}
 }
 
-// ListAccounts implements ogen.Handler.
 func (h *Handler) ListAccounts(ctx context.Context) (*ogen.AccountList, error) {
 	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
@@ -197,9 +190,7 @@ func (h *Handler) ListAccounts(ctx context.Context) (*ogen.AccountList, error) {
 	return out, nil
 }
 
-// CreateAccount implements ogen.Handler.
 func (h *Handler) CreateAccount(ctx context.Context, req *ogen.AccountCreate) (*ogen.Account, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -223,9 +214,7 @@ func (h *Handler) CreateAccount(ctx context.Context, req *ogen.AccountCreate) (*
 	return &out, nil
 }
 
-// GetAccount implements ogen.Handler.
 func (h *Handler) GetAccount(ctx context.Context, params ogen.GetAccountParams) (*ogen.Account, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -238,11 +227,9 @@ func (h *Handler) GetAccount(ctx context.Context, params ogen.GetAccountParams) 
 	return &out, nil
 }
 
-// AdjustAccountBalance implements ogen.Handler.
 func (h *Handler) AdjustAccountBalance(
 	ctx context.Context, req *ogen.BalanceAdjustmentInput, params ogen.AdjustAccountBalanceParams,
 ) (*ogen.BalanceAdjustment, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -266,9 +253,7 @@ func (h *Handler) AdjustAccountBalance(
 	return out, nil
 }
 
-// ListCategories implements ogen.Handler.
 func (h *Handler) ListCategories(ctx context.Context) (*ogen.CategoryList, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -284,9 +269,7 @@ func (h *Handler) ListCategories(ctx context.Context) (*ogen.CategoryList, error
 	return out, nil
 }
 
-// CreateCategory implements ogen.Handler.
 func (h *Handler) CreateCategory(ctx context.Context, req *ogen.CategoryCreate) (*ogen.Category, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -305,18 +288,15 @@ func (h *Handler) CreateCategory(ctx context.Context, req *ogen.CategoryCreate) 
 	return &out, nil
 }
 
-// SearchCategoryIcons implements ogen.Handler.
 func (h *Handler) SearchCategoryIcons(
 	_ context.Context, params ogen.SearchCategoryIconsParams,
 ) (*ogen.CategoryIconList, error) {
 	return &ogen.CategoryIconList{Items: icons.Search(params.Q.Or(""), params.Limit.Or(30))}, nil
 }
 
-// SetCategoryIcon implements ogen.Handler.
 func (h *Handler) SetCategoryIcon(
 	ctx context.Context, req *ogen.CategoryIconInput, params ogen.SetCategoryIconParams,
 ) (*ogen.Category, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -329,9 +309,7 @@ func (h *Handler) SetCategoryIcon(
 	return &out, nil
 }
 
-// ListOperations implements ogen.Handler.
 func (h *Handler) ListOperations(ctx context.Context, req *ogen.OperationQuery) (*ogen.OperationList, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -361,9 +339,7 @@ func (h *Handler) ListOperations(ctx context.Context, req *ogen.OperationQuery) 
 	return out, nil
 }
 
-// CreateOperation implements ogen.Handler.
 func (h *Handler) CreateOperation(ctx context.Context, req *ogen.OperationInput) (*ogen.Operation, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -380,9 +356,7 @@ func (h *Handler) CreateOperation(ctx context.Context, req *ogen.OperationInput)
 	return &out, nil
 }
 
-// GetOperation implements ogen.Handler.
 func (h *Handler) GetOperation(ctx context.Context, params ogen.GetOperationParams) (*ogen.Operation, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -395,11 +369,9 @@ func (h *Handler) GetOperation(ctx context.Context, params ogen.GetOperationPara
 	return &out, nil
 }
 
-// UpdateOperation implements ogen.Handler.
 func (h *Handler) UpdateOperation(
 	ctx context.Context, req *ogen.OperationInput, params ogen.UpdateOperationParams,
 ) (*ogen.Operation, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -416,9 +388,7 @@ func (h *Handler) UpdateOperation(
 	return &out, nil
 }
 
-// DeleteOperation implements ogen.Handler.
 func (h *Handler) DeleteOperation(ctx context.Context, params ogen.DeleteOperationParams) error {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return errors.ErrUnauthorized
@@ -426,11 +396,9 @@ func (h *Handler) DeleteOperation(ctx context.Context, params ogen.DeleteOperati
 	return h.svc.Operations.Delete(ctx, key.UserID, params.ID)
 }
 
-// SplitOperation implements ogen.Handler.
 func (h *Handler) SplitOperation(
 	ctx context.Context, req *ogen.SplitInput, params ogen.SplitOperationParams,
 ) (*ogen.SplitResult, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -454,9 +422,7 @@ func (h *Handler) SplitOperation(
 	return out, nil
 }
 
-// ListPlans implements ogen.Handler.
 func (h *Handler) ListPlans(ctx context.Context, params ogen.ListPlansParams) (*ogen.PlanList, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -482,9 +448,7 @@ func (h *Handler) ListPlans(ctx context.Context, params ogen.ListPlansParams) (*
 	return out, nil
 }
 
-// SetPlan implements ogen.Handler.
 func (h *Handler) SetPlan(ctx context.Context, req *ogen.Plan) error {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return errors.ErrUnauthorized
@@ -500,9 +464,7 @@ func (h *Handler) SetPlan(ctx context.Context, req *ogen.Plan) error {
 	return h.svc.Plans.Set(ctx, key.UserID, req.CategoryID, month, string(req.Currency), d, req.IsRepeating.Or(false))
 }
 
-// ListRules implements ogen.Handler.
 func (h *Handler) ListRules(ctx context.Context, params ogen.ListRulesParams) (*ogen.RuleList, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -528,9 +490,7 @@ func (h *Handler) ListRules(ctx context.Context, params ogen.ListRulesParams) (*
 	return out, nil
 }
 
-// CreateRule implements ogen.Handler.
 func (h *Handler) CreateRule(ctx context.Context, req *ogen.RuleInput) (*ogen.Rule, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -543,9 +503,7 @@ func (h *Handler) CreateRule(ctx context.Context, req *ogen.RuleInput) (*ogen.Ru
 	return &out, nil
 }
 
-// GetRule implements ogen.Handler.
 func (h *Handler) GetRule(ctx context.Context, params ogen.GetRuleParams) (*ogen.Rule, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -558,11 +516,9 @@ func (h *Handler) GetRule(ctx context.Context, params ogen.GetRuleParams) (*ogen
 	return &out, nil
 }
 
-// UpdateRule implements ogen.Handler.
 func (h *Handler) UpdateRule(
 	ctx context.Context, req *ogen.RuleInput, params ogen.UpdateRuleParams,
 ) (*ogen.Rule, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -575,9 +531,7 @@ func (h *Handler) UpdateRule(
 	return &out, nil
 }
 
-// DeleteRule implements ogen.Handler.
 func (h *Handler) DeleteRule(ctx context.Context, params ogen.DeleteRuleParams) error {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return errors.ErrUnauthorized
@@ -585,9 +539,7 @@ func (h *Handler) DeleteRule(ctx context.Context, params ogen.DeleteRuleParams) 
 	return h.svc.Rules.Delete(ctx, key.UserID, params.ID)
 }
 
-// ApplyRule implements ogen.Handler.
 func (h *Handler) ApplyRule(ctx context.Context, params ogen.ApplyRuleParams) (*ogen.RulesRunResult, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -599,9 +551,7 @@ func (h *Handler) ApplyRule(ctx context.Context, params ogen.ApplyRuleParams) (*
 	return &ogen.RulesRunResult{Changed: n}, nil
 }
 
-// RunRules implements ogen.Handler.
 func (h *Handler) RunRules(ctx context.Context, req *ogen.OperationFilter) (*ogen.RulesRunResult, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -617,9 +567,7 @@ func (h *Handler) RunRules(ctx context.Context, req *ogen.OperationFilter) (*oge
 	return &ogen.RulesRunResult{Changed: n}, nil
 }
 
-// LearnRules implements ogen.Handler.
 func (h *Handler) LearnRules(ctx context.Context) (*ogen.RulesLearnResult, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -631,9 +579,7 @@ func (h *Handler) LearnRules(ctx context.Context) (*ogen.RulesLearnResult, error
 	return &ogen.RulesLearnResult{Learned: n}, nil
 }
 
-// GetRuleSettings implements ogen.Handler.
 func (h *Handler) GetRuleSettings(ctx context.Context) (*ogen.RuleSettings, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -645,9 +591,7 @@ func (h *Handler) GetRuleSettings(ctx context.Context) (*ogen.RuleSettings, erro
 	return &ogen.RuleSettings{IsLearning: s.AutoCategoryRules}, nil
 }
 
-// SetRuleSettings implements ogen.Handler.
 func (h *Handler) SetRuleSettings(ctx context.Context, req *ogen.RuleSettings) error {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return errors.ErrUnauthorized
@@ -660,9 +604,7 @@ func (h *Handler) SetRuleSettings(ctx context.Context, req *ogen.RuleSettings) e
 	return h.svc.Settings.Set(ctx, key.UserID, s)
 }
 
-// ListImports implements ogen.Handler.
 func (h *Handler) ListImports(ctx context.Context) (*ogen.ImportList, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -688,9 +630,7 @@ func (h *Handler) ListImports(ctx context.Context) (*ogen.ImportList, error) {
 	return out, nil
 }
 
-// ListBankAccounts implements ogen.Handler.
 func (h *Handler) ListBankAccounts(ctx context.Context) (*ogen.BankAccountList, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -728,9 +668,7 @@ func (h *Handler) ListBankAccounts(ctx context.Context) (*ogen.BankAccountList, 
 	return out, nil
 }
 
-// InspectBank implements ogen.Handler.
 func (h *Handler) InspectBank(ctx context.Context, params ogen.InspectBankParams) (*ogen.BankInspection, error) {
-	// every operation requires a key, so a missing one is a wiring bug; fail closed
 	key, ok := ctx.Value(keyCtx{}).(domain.APIKey)
 	if !ok {
 		return nil, errors.ErrUnauthorized
@@ -910,7 +848,6 @@ func fromOperationInput(req *ogen.OperationInput) (domain.OperationInput, error)
 	return in, nil
 }
 
-// fromOperationFilter returns the filter of req.
 func fromOperationFilter(req ogen.OperationFilter) (domain.Filter, error) {
 	f := domain.Filter{
 		AccountID:     req.AccountID.Or(0),

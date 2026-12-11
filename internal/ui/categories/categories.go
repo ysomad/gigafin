@@ -1,4 +1,3 @@
-// Package categories serves the categories pages.
 package categories
 
 import (
@@ -20,17 +19,14 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// Handler serves the categories.
 type Handler struct {
 	app *kit.App
 }
 
-// New returns the handler of app.
 func New(app *kit.App) *Handler {
 	return &Handler{app: app}
 }
 
-// Routes returns the routes of the categories.
 func (h *Handler) Routes() map[string]kit.Handler {
 	return map[string]kit.Handler{
 		"GET /categories":               h.categories,
@@ -44,13 +40,11 @@ func (h *Handler) Routes() map[string]kit.Handler {
 	}
 }
 
-// The statuses of the categories filter.
 const (
 	_statusActive   = "active"
 	_statusArchived = "archived"
 )
 
-// renderCategories renders page, the new category page, titled title, of d.
 func (h *Handler) renderCategories(
 	w http.ResponseWriter,
 	r *http.Request,
@@ -78,7 +72,6 @@ func (h *Handler) renderCategories(
 		kit.Failure{Err: viewErr, Form: "category"})
 }
 
-// categoryNameError returns the error of the category name input, nil if name is valid.
 func categoryNameError(name string) error {
 	name = strings.TrimSpace(name)
 	switch {
@@ -175,8 +168,8 @@ func (h *Handler) createCategory(w http.ResponseWriter, r *http.Request, user do
 	return nil
 }
 
-// renderCategory renders the page of category id. A nil f shows the category's values
-// in the form, otherwise f holds the values of a form post that failed with viewErr.
+// A nil f shows the category's values in the form, otherwise f holds the values of a
+// form post that failed with viewErr.
 func (h *Handler) renderCategory(
 	w http.ResponseWriter, r *http.Request, user domain.User, id int64, status int, f *categoryData, viewErr error,
 ) error {

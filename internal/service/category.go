@@ -98,7 +98,6 @@ func (s *Categories) Update(
 	return nil
 }
 
-// SetIcon sets the icon of category id and returns the category with it.
 func (s *Categories) SetIcon(
 	ctx context.Context, userID, id int64, icon domain.IconInput,
 ) (domain.Category, error) {
@@ -118,12 +117,10 @@ func (s *Categories) SetIcon(
 	return c, nil
 }
 
-// IconImage returns the image of the custom icon of category id.
 func (s *Categories) IconImage(ctx context.Context, userID, id int64) (domain.IconImage, error) {
 	return s.store.Read().Categories.IconImage(ctx, userID, id)
 }
 
-// Archive hides or shows a category in pickers.
 func (s *Categories) Archive(ctx context.Context, userID, id int64, archived bool) error {
 	var at time.Time
 	if archived {

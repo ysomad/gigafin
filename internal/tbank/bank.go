@@ -115,7 +115,6 @@ func bankInspection(accs []account, ops []operation, loc *time.Location) domain.
 	return res
 }
 
-// trackedAccounts returns whether each account of accs can sync, by its id.
 func trackedAccounts(accs []account) map[string]bool {
 	tracked := make(map[string]bool, len(accs))
 	for _, a := range accs {

@@ -7,7 +7,6 @@ import (
 	"github.com/ysomad/gigafin/internal/money"
 )
 
-// EmptyRow is a table row of msg over colspan columns.
 templ EmptyRow(colspan int, msg string) {
 	<tr><td colspan={ colspan } class="text-light">{ msg }</td></tr>
 }
@@ -104,7 +103,6 @@ templ NewButton(href, label string, attrs templ.Attributes) {
 	<a class="button outline fab" href={ href } aria-label={ label } { attrs... }>+</a>
 }
 
-// SearchButton opens the dialog of SearchDialog.
 templ SearchButton() {
 	<button type="button" class="outline" commandfor="search" command="toggle-popover" aria-label={ T(ctx, "Search") }>
 		<svg width="16" height="16" aria-hidden="true"><use href={ Sprite + "search" }></use></svg>

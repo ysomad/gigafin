@@ -7,7 +7,6 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-// ruleStageLabel returns the translated name of rule stage s.
 func ruleStageLabel(ctx context.Context, s domain.RuleStage) string {
 	switch s {
 	case domain.RuleStagePre:
@@ -21,7 +20,6 @@ func ruleStageLabel(ctx context.Context, s domain.RuleStage) string {
 	}
 }
 
-// ruleFieldLabel returns the translated name of rule field f.
 func ruleFieldLabel(ctx context.Context, f domain.RuleField) string {
 	switch f {
 	case domain.RuleFieldSourcePayee:
@@ -45,7 +43,6 @@ func ruleFieldLabel(ctx context.Context, f domain.RuleField) string {
 	}
 }
 
-// ruleOpLabel returns the translated name of condition operator op.
 func ruleOpLabel(ctx context.Context, op domain.CondOp) string {
 	switch op {
 	case domain.CondIs:
@@ -79,7 +76,6 @@ func ruleOpLabel(ctx context.Context, op domain.CondOp) string {
 	}
 }
 
-// ruleActionLabel returns the translated name of rule action type a.
 func ruleActionLabel(ctx context.Context, a domain.ActionType) string {
 	switch a {
 	case domain.ActionSetCategory:

@@ -45,9 +45,8 @@ type BankClient interface {
 	Inspect(ctx context.Context, session []byte, from, to time.Time, loc *time.Location) (domain.BankInspection, error)
 }
 
-// BankOptions tune bank sync. Without Key it is disabled.
+// Without Key bank sync is disabled.
 type BankOptions struct {
-	// Clients are the banks users may sync with.
 	Clients map[domain.Bank]BankClient
 	// Key encrypts bank sessions stored in the database, 32 bytes.
 	Key []byte
@@ -114,7 +113,6 @@ func newBanks(
 	return s, nil
 }
 
-// Enabled returns the banks whose sync is configured.
 func (s *Banks) Enabled() []domain.Bank {
 	if s.box == nil {
 		return nil
@@ -139,7 +137,6 @@ func (s *Banks) Connection(ctx context.Context, userID int64, bank domain.Bank) 
 	return s.store.Read().Banks.Connection(ctx, userID, bank)
 }
 
-// Connections returns the user's connections to banks.
 func (s *Banks) Connections(ctx context.Context, userID int64) ([]domain.BankConnection, error) {
 	return s.store.Read().Banks.Connections(ctx, userID)
 }
@@ -274,7 +271,6 @@ func (s *Banks) ConfirmLogin(ctx context.Context, userID int64, bank domain.Bank
 	return "", nil
 }
 
-// CancelLogin drops a sign-in to bank in progress.
 func (s *Banks) CancelLogin(userID int64, bank domain.Bank) {
 	s.mu.Lock()
 	delete(s.pending, pendingBankKey{userID, bank})
@@ -542,7 +538,6 @@ func (s *Banks) SyncAll(
 	return all, errors.Join(errs...)
 }
 
-// lock locks the syncs and sign-ins of the user and returns the unlock func.
 func (s *Banks) lock(userID int64) func() {
 	s.mu.Lock()
 	l, ok := s.locks[userID]
@@ -806,7 +801,6 @@ func (s *Banks) seal(userID int64, sess []byte) ([]byte, error) {
 	return s.box.Seal(strconv.FormatInt(userID, 10), sess)
 }
 
-// open decrypts a session sealed by seal.
 func (s *Banks) open(userID int64, secret []byte) ([]byte, error) {
 	return s.box.Open(strconv.FormatInt(userID, 10), secret)
 }

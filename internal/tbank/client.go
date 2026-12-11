@@ -27,7 +27,6 @@ import (
 	"github.com/ysomad/gigafin/internal/money"
 )
 
-// Hosts of the API.
 const (
 	IDURL  = "https://id.t-bank-app.ru"
 	APIURL = "https://api.t-bank-app.ru"
@@ -62,7 +61,6 @@ const (
 // domain.BankStepPassword.
 const _stepComplete = "complete"
 
-// Client calls the API.
 type Client struct {
 	http   *http.Client
 	idURL  string
@@ -87,7 +85,6 @@ type session struct {
 	ExpiresAt    time.Time `json:"expires_at"`
 }
 
-// login is a sign-in in progress.
 type login struct {
 	deviceID string
 	step     string
@@ -97,12 +94,11 @@ type login struct {
 	jar      http.CookieJar
 }
 
-// Step returns the input the bank asks for next.
 func (l *login) Step() string {
 	return l.step
 }
 
-// account is a bank account. Amount fields are zero when the bank omits them.
+// Amount fields of account are zero when the bank omits them.
 type account struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -129,7 +125,6 @@ func (a account) isTracked() bool {
 	return !a.Hidden && strings.TrimSpace(a.Name) != "" && money.ValidCurrency(strings.ToUpper(a.Currency.Name))
 }
 
-// kind returns the kind of gigafin account the account syncs as.
 func (a account) kind() domain.AccountKind {
 	switch a.AccountType {
 	case _accountSaving:
@@ -157,7 +152,6 @@ func (a account) balance() money.Amount {
 	}
 }
 
-// operation is a bank operation of any account.
 type operation struct {
 	ID          string `json:"id"`
 	Account     string `json:"account"`
@@ -198,7 +192,6 @@ func (o operation) value() money.Amount {
 	return o.AccountAmount.Value
 }
 
-// at returns when the operation happened.
 func (o operation) at() time.Time {
 	return time.UnixMilli(o.OperationTime.Milliseconds)
 }
@@ -432,7 +425,6 @@ func (c *Client) step(ctx context.Context, l *login, form url.Values) (string, e
 	return res.Code, nil
 }
 
-// token calls the token endpoint with a grant and returns the session it issues.
 func (c *Client) token(ctx context.Context, deviceID string, grant url.Values) (session, error) {
 	grant.Set("device_id", deviceID)
 	grant.Set("vendor", _vendor)

@@ -14,7 +14,6 @@ type Bank string
 
 const BankTBank Bank = "tbank"
 
-// Name returns the name of the bank to show.
 func (b Bank) Name() string {
 	switch b {
 	case BankTBank:
@@ -120,8 +119,7 @@ const (
 	BankDropUntrackedAccount BankDrop = "untracked_account"
 	// BankDropStatus is an operation the bank did not complete.
 	BankDropStatus BankDrop = "status"
-	// BankDropZero is an operation of zero amount.
-	BankDropZero BankDrop = "zero"
+	BankDropZero   BankDrop = "zero"
 	// BankDropPending is a hold not yet debited, which may still change.
 	BankDropPending BankDrop = "pending"
 )
@@ -150,7 +148,6 @@ type BankConnection struct {
 	LastError string
 }
 
-// IsConnected reports whether the bank accepts the session of the connection.
 func (c BankConnection) IsConnected() bool {
 	return c.Status == BankConnected
 }
@@ -165,9 +162,8 @@ func (c BankConnection) NeedsLogin() bool {
 // it syncs with. An account syncs with one bank account at most, chosen when the
 // account is created.
 type BankAccount struct {
-	ID   int64
-	Bank Bank
-	// ExternalID is the id of the account at the bank.
+	ID         int64
+	Bank       Bank
 	ExternalID string
 	Name       string
 	Currency   string
@@ -189,7 +185,6 @@ type BankAccount struct {
 	TransfersTo int64
 }
 
-// IsLinked reports whether the bank account is synced with an account.
 func (t BankAccount) IsLinked() bool {
 	return t.AccountID != 0
 }
@@ -214,8 +209,7 @@ func (t BankAccount) IsMismatched(a Account) bool {
 type BankSync struct {
 	// NeedsLogin are the banks the user must sign in to again.
 	NeedsLogin []Bank
-	// Failed are the banks whose sync failed.
-	Failed []Bank
+	Failed     []Bank
 	// Operations is the number of operations created.
 	Operations int
 }

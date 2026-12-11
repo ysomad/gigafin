@@ -14,7 +14,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// Column names of the header.
 const (
 	_gigaFinColDate      = "date"
 	_gigaFinColTime      = "time"

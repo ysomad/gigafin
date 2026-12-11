@@ -672,11 +672,8 @@ WHERE
         o.account_id = ?2 OR o.to_account_id = ?2 OR ?2 IS NULL
     )
     AND (o.type = ?3 OR ?3 IS NULL)
-    -- unset bounds are the least and greatest dates, so the index serves the range
     AND o.date >= coalesce(?4, '')
     AND o.date <= coalesce(?5, '9999-12-31')
-    -- categories are ids wrapped in commas, ",1,2,"; an operation matches any of them,
-    -- their nested categories, or no category when uncategorized is set
     AND (
         (?6 IS NULL AND NOT cast(?7 AS INTEGER))
         OR instr(?6, ',' || o.category_id || ',') > 0
@@ -693,18 +690,13 @@ WHERE
         o.id IN (SELECT f.rowid FROM operations_fts AS f WHERE f.body MATCH ?8)
         OR ?8 IS NULL
     )
-    -- the numbers of the query match the text as the query does, or the absolute amount
-    -- within bounds as amount_min and amount_max below
     AND (
         o.id IN (SELECT f.rowid FROM operations_fts AS f WHERE f.body MATCH ?9)
         OR abs(o.amount) BETWEEN (?10 ->> a.currency) AND (?11 ->> a.currency)
         OR ?9 IS NULL
     )
-    -- amount bounds are JSON objects of minor units by currency, see Operations.List
     AND (abs(o.amount) >= (?12 ->> a.currency) OR ?12 IS NULL)
     AND (abs(o.amount) <= (?13 ->> a.currency) OR ?13 IS NULL)
-    -- tags are names wrapped in commas, ",a,b,", as names have none; an operation
-    -- matches any of them
     AND (o.id IN (
         SELECT ot.operation_id FROM operation_tags AS ot JOIN tags AS t ON t.id = ot.tag_id
         WHERE t.user_id = ?1 AND instr(?14, ',' || t.name || ',') > 0

@@ -12,7 +12,6 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
-// Column names of the rates header.
 const (
 	_ratesColDate = "date"
 	_ratesColFrom = "from"
@@ -23,7 +22,6 @@ const (
 // _ratesNotFile starts errors of files of another format.
 const _ratesNotFile domain.Msg = "not a rates CSV file"
 
-// RatesHeader is the header of a rates file.
 const RatesHeader = _ratesColDate + "," + _ratesColFrom + "," + _ratesColTo + "," + _ratesColRate
 
 // ParseRates reads exchange rates of source in the format of Actual Budget: a UTF-8 CSV

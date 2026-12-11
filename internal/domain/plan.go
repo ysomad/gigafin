@@ -19,7 +19,6 @@ type Plan struct {
 	Repeating  bool
 }
 
-// NewPlan validates a plan.
 func NewPlan(
 	categoryID int64, month timex.Month, currency string, amount money.Amount, repeating bool,
 ) (Plan, error) {
@@ -73,7 +72,6 @@ func CarryPlans(repeating []Plan, to timex.Month) []Plan {
 	return out
 }
 
-// CategorySum is the total of operations in a category in a currency.
 type CategorySum struct {
 	CategoryID int64
 	Currency   string
@@ -92,7 +90,6 @@ type PlanRow struct {
 	Spent     money.Amount
 }
 
-// Left returns plan minus spent.
 func (r PlanRow) Left() money.Amount {
 	return r.Plan.Sub(r.Spent)
 }
@@ -149,7 +146,6 @@ type catCur struct {
 	cur string
 }
 
-// report holds spent and plan amounts per category and currency.
 type report struct {
 	spent map[catCur]money.Amount
 	plan  map[catCur]Plan

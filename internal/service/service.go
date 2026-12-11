@@ -36,11 +36,9 @@ type Services struct {
 	clock timex.Clock
 }
 
-// Options tune use cases.
 type Options struct {
-	Session domain.SessionLifetime
-	Import  ImportOptions
-	// RateFetchers fetch exchange rates of each source users may pick.
+	Session      domain.SessionLifetime
+	Import       ImportOptions
 	RateFetchers map[domain.RateSource]RateFetcher
 	Banks        BankOptions
 	// TOTPKey encrypts TOTP secrets stored in the database, 32 bytes; without it two-factor

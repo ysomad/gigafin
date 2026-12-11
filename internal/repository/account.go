@@ -32,7 +32,6 @@ func (r *Accounts) List(ctx context.Context, userID int64) ([]domain.Account, er
 	return out, nil
 }
 
-// Get returns one account with its balance.
 func (r *Accounts) Get(ctx context.Context, userID, id int64) (domain.Account, error) {
 	row, err := r.q.GetAccount(ctx, sqlc.GetAccountParams{ID: id, UserID: userID})
 	if err != nil {
@@ -41,7 +40,6 @@ func (r *Accounts) Get(ctx context.Context, userID, id int64) (domain.Account, e
 	return accountFromRow(row.Account, row.Balance)
 }
 
-// BalanceAt returns the balance of the account at the end of date.
 func (r *Accounts) BalanceAt(
 	ctx context.Context, a domain.Account, date time.Time,
 ) (money.Amount, error) {
@@ -54,7 +52,6 @@ func (r *Accounts) BalanceAt(
 	return money.FromMinor(minor, a.Currency)
 }
 
-// Create stores a new account and returns it with its id.
 func (r *Accounts) Create(
 	ctx context.Context, userID int64, a domain.Account, now time.Time,
 ) (domain.Account, error) {
@@ -104,7 +101,6 @@ func (r *Accounts) SetArchived(ctx context.Context, userID, id int64, at time.Ti
 	return affected(n, err, "archive account")
 }
 
-// CountOperations counts operations from or to the account.
 func (r *Accounts) CountOperations(ctx context.Context, id int64) (int64, error) {
 	n, err := r.q.CountAccountOperations(ctx, id)
 	if err != nil {
@@ -113,7 +109,6 @@ func (r *Accounts) CountOperations(ctx context.Context, id int64) (int64, error)
 	return n, nil
 }
 
-// Delete deletes an account.
 func (r *Accounts) Delete(ctx context.Context, userID, id int64) error {
 	n, err := r.q.DeleteAccount(ctx, sqlc.DeleteAccountParams{ID: id, UserID: userID})
 	return affected(n, err, "delete account")

@@ -43,7 +43,6 @@ func Themes() []Theme {
 	return []Theme{ThemeAuto, ThemeLight, ThemeDark}
 }
 
-// ParseTheme validates a theme string.
 func ParseTheme(s string) (Theme, error) {
 	t := Theme(strings.TrimSpace(s))
 	if !slices.Contains(Themes(), t) {
@@ -58,8 +57,6 @@ func DefaultSettings() Settings {
 	return Settings{AutoCategoryRules: true}
 }
 
-// Validate checks that s names a well-formed language tag, a known theme, a known rate source and,
-// when rates are on, a supported primary currency. Errors are of kind errors.ErrInvalid.
 func (s Settings) Validate() error {
 	if _, err := language.Parse(s.Language); s.Language != "" && err != nil {
 		return NewError(errors.ErrInvalid, "language: unknown %q", s.Language)

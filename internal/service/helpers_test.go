@@ -22,7 +22,6 @@ var _session = domain.SessionLifetime{Max: 30 * 24 * time.Hour, Idle: 7 * 24 * t
 
 var _logins atomic.Int64
 
-// fakeClock is a clock tests move.
 type fakeClock struct {
 	mu  sync.Mutex
 	now time.Time
