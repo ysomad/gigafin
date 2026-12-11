@@ -17,6 +17,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -219,7 +220,13 @@ func writeJSON(name string, v any) error {
 	if err != nil {
 		return fmt.Errorf("marshal %s: %w", name, err)
 	}
-	if err := os.WriteFile(_out+name, append(b, '\n'), 0o644); err != nil { //nolint:gosec // a public static file
+	b = append(b, '\n')
+	// an unchanged file is left alone: no rebuild by a watcher, no write to a dist
+	// another user owns
+	if old, err := os.ReadFile(_out + name); err == nil && bytes.Equal(old, b) { //nolint:gosec // our own output
+		return nil
+	}
+	if err := os.WriteFile(_out+name, b, 0o644); err != nil { //nolint:gosec // a public static file
 		return fmt.Errorf("write %s: %w", name, err)
 	}
 	return nil
