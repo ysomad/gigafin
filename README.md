@@ -23,7 +23,6 @@ go mod download
 make user-add login=me role=admin
 make run            # serves gigafin.db on 127.0.0.1:8080
 ```
-Config via env, see [.env.example](.env.example).
 
 ## Deploy
 Download `gigafin` for your platform from [Releases](https://github.com/ysomad/gigafin/releases), or
@@ -40,7 +39,9 @@ gigafin serve
 
 ```
 Keep `BANKS_SECRET_KEY` and `TOTP_SECRET_KEY` the same across restarts. Behind HTTPS set
-`HTTP_SECURE_COOKIES=true`. All settings: [.env.example](.env.example).
+`HTTP_SECURE_COOKIES=true`.
+
+All settings: [.env.example](.env.example).
 
 ## CLI
 `gigafin user add|passwd|role|2fa-off`, or via make:
@@ -58,7 +59,3 @@ make test
 make lint
 make dev            # live reload
 ```
-
-See [AGENTS.md](AGENTS.md) and [CODE_STYLE.md](CODE_STYLE.md).
-
-Roadmap: [ROADMAP.md](ROADMAP.md).
