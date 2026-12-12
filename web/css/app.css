@@ -125,6 +125,11 @@ td.nowrap {
     height: 100%;
     overflow-y: auto;
   }
+  /* not on desktop: a body of hidden overflow would hold the sticky nav, scrolling it
+     away with the page */
+  body:has(dialog[open]:not([popover])) {
+    overflow: hidden;
+  }
   /* a tab, 44px, between the paddings and the border of the bar */
   :root {
     --nav-height: calc(3.375rem + max(var(--space-2), env(safe-area-inset-bottom)));
@@ -237,8 +242,7 @@ dialog[autofocus]:focus-visible {
    closes the dialog, as its closedby="any" does for any click outside it. The page under
    it does not scroll, nor does scrolling the dialog to its end carry on to the page, as
    phones do. */
-/* the body too, the scroller on phones */
-:is(html, body):has(dialog[open]:not([popover])) {
+html:has(dialog[open]:not([popover])) {
   overflow: hidden;
 }
 body:has(dialog[open]:not([popover]))::after {
