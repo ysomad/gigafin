@@ -98,6 +98,9 @@ type categoryData struct {
 	// Days are the first page of the category's operations, MoreURL the next one.
 	Days    []kit.DayGroup
 	MoreURL string
+	// ActiveChildren are the unarchived cat2 of a cat1, which archiving it offers to
+	// archive too.
+	ActiveChildren int
 }
 
 type iconForm struct {

@@ -135,18 +135,30 @@ func (s *Categories) IconImage(ctx context.Context, userID, id int64) (domain.Ic
 	return s.store.Read().Categories.IconImage(ctx, userID, id)
 }
 
-func (s *Categories) Archive(ctx context.Context, userID, id int64, archived bool) error {
+// Archive archives or unarchives the category; children also archives the active
+// children of a cat1 with it, unarchiving leaves them as they are.
+func (s *Categories) Archive(ctx context.Context, userID, id int64, archived, children bool) error {
 	var at time.Time
 	if archived {
 		at = s.clock.Now()
 	}
-	if err := s.store.Write().Categories.SetArchived(ctx, userID, id, at); err != nil {
+	err := s.store.InTx(ctx, func(r repository.Repos) error {
+		if err := r.Categories.SetArchived(ctx, userID, id, at); err != nil {
+			return err
+		}
+		if archived && children {
+			return r.Categories.ArchiveChildren(ctx, userID, id, at)
+		}
+		return nil
+	})
+	if err != nil {
 		return err
 	}
 	s.log.DebugContext(ctx, "category archived",
 		slog.Int64("user_id", userID),
 		slog.Int64("category_id", id),
 		slog.Bool("archived", archived),
+		slog.Bool("children", archived && children),
 	)
 	return nil
 }

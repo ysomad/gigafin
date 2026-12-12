@@ -179,6 +179,18 @@ func (r *Categories) SetArchived(ctx context.Context, userID, id int64, at time.
 	return affected(n, err, "archive category")
 }
 
+// ArchiveChildren archives the active children of parent at the given time; archived
+// ones keep the time they were archived at.
+func (r *Categories) ArchiveChildren(ctx context.Context, userID, parent int64, at time.Time) error {
+	err := r.q.ArchiveCategoryChildren(ctx, sqlc.ArchiveCategoryChildrenParams{
+		ArchivedAt: nullUnix(at), ParentID: sql.NullInt64{Int64: parent, Valid: true}, UserID: userID,
+	})
+	if err != nil {
+		return fmt.Errorf("archive category children: %w", err)
+	}
+	return nil
+}
+
 func (r *Categories) CountChildren(ctx context.Context, id int64) (int64, error) {
 	n, err := r.q.CountCategoryChildren(ctx, sql.NullInt64{Int64: id, Valid: id != 0})
 	if err != nil {

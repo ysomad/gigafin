@@ -11,6 +11,22 @@ import (
 	"strings"
 )
 
+const archiveCategoryChildren = `-- name: ArchiveCategoryChildren :exec
+UPDATE categories SET archived_at = ?
+WHERE parent_id = ? AND user_id = ? AND archived_at IS NULL
+`
+
+type ArchiveCategoryChildrenParams struct {
+	ArchivedAt sql.NullInt64
+	ParentID   sql.NullInt64
+	UserID     int64
+}
+
+func (q *Queries) ArchiveCategoryChildren(ctx context.Context, arg ArchiveCategoryChildrenParams) error {
+	_, err := q.db.ExecContext(ctx, archiveCategoryChildren, arg.ArchivedAt, arg.ParentID, arg.UserID)
+	return err
+}
+
 const countCategoryChildren = `-- name: CountCategoryChildren :one
 SELECT COUNT(*) FROM categories WHERE parent_id = ?
 `

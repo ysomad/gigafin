@@ -194,6 +194,13 @@ func (h *Handler) renderCategory(
 		d.Icon, d.Icon.Category, d.Icon.Current = f.Icon, c.ID, iconFormOf(c).Current
 	}
 	d.Parents, d.ParentName = domain.ParentChoices(tree, c)
+	if i := slices.IndexFunc(tree, func(p domain.Category) bool { return p.ID == c.ID }); i >= 0 {
+		for _, ch := range tree[i].Children {
+			if !ch.Archived {
+				d.ActiveChildren++
+			}
+		}
+	}
 	parent := cmp.Or(d.Parent, c.ParentID)
 	if i := slices.IndexFunc(d.Parents, func(p domain.Category) bool { return p.ID == parent }); i >= 0 {
 		d.ParentColor = d.Parents[i].Icon.Color
@@ -340,7 +347,9 @@ func (h *Handler) archiveCategory(w http.ResponseWriter, r *http.Request, user d
 	if err := r.ParseForm(); err != nil {
 		return domain.NewError(errors.ErrInvalid, "invalid form")
 	}
-	if err := h.app.Svc.Categories.Archive(r.Context(), user.ID, id, r.PostFormValue("archived") == "1"); err != nil {
+	if err := h.app.Svc.Categories.Archive(
+		r.Context(), user.ID, id, r.PostFormValue("archived") == "1", r.PostFormValue("children") == "1",
+	); err != nil {
 		return err
 	}
 	kit.Back(w, r, r.PostFormValue("back"), "/categories/"+r.PathValue("id"))

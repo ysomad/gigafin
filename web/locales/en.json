@@ -1,5 +1,8 @@
 {
   "$schema": "./schema.json",
+  "categories": {
+    "Archive %d subcategories too": {"one": "Archive %d subcategory too", "other": "Archive %d subcategories too"}
+  },
   "common": {
     "Matches %d operations, the latest:": {"one": "Matches %d operation, the latest:", "other": "Matches %d operations, the latest:"},
     "Repeated %d plans": {"one": "Repeated %d plan", "other": "Repeated %d plans"}

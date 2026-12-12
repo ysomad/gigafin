@@ -123,11 +123,20 @@ templ categoryPage(v kit.Page, d categoryData) {
 			@categoryFields(v, d)
 			// save at the right, under the thumb on phones
 			<div class="hstack justify-between">
-				@kit.ArchiveDelete("category", c.Archived)
+				// kit.ArchiveDelete, but archiving asks archiveConfirm first
+				<div class="hstack">
+					<button type="submit" form="category-delete" class="outline" data-variant="danger">{ kit.T(ctx, "Delete") }</button>
+					if c.Archived {
+						<button type="submit" form="category-archive" class="outline" data-variant="secondary">{ kit.T(ctx, "Unarchive") }</button>
+					} else {
+						<button type="button" commandfor="category-archive-confirm" command="show-modal" class="outline" data-variant="secondary">{ kit.T(ctx, "Archive") }</button>
+					}
+				</div>
 				<button type="submit">{ kit.T(ctx, "Save") }</button>
 			</div>
 		</form>
 		@kit.ArchiveDeleteForms("category", base, c.Archived, kit.T(ctx, "Delete category %s?", c.Name))
+		@archiveConfirm(d)
 		<div class="hstack justify-between">
 			<h2>{ kit.T(ctx, "Operations") }</h2>
 			<a class="button outline" href={ fmt.Sprintf("/operations?cat=%d", c.ID) } aria-label={ kit.T(ctx, "Filter") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("filter")</svg></a>
@@ -166,7 +175,11 @@ templ categoryDialog(v kit.Page, d categoryData) {
 						{{ archive, archiveIcon = kit.T(ctx, "Unarchive"), "archive-off" }}
 					}
 					<button type="submit" form="category-delete" class="outline" data-variant="danger" aria-label={ kit.T(ctx, "Delete") } title={ kit.T(ctx, "Delete") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("trash")</svg></button>
-					<button type="submit" form="category-archive" class="outline" data-variant="secondary" aria-label={ archive } title={ archive }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon(archiveIcon)</svg></button>
+					if c.Archived {
+						<button type="submit" form="category-archive" class="outline" data-variant="secondary" aria-label={ archive } title={ archive }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon(archiveIcon)</svg></button>
+					} else {
+						<button type="button" commandfor="category-archive-confirm" command="show-modal" class="outline" data-variant="secondary" aria-label={ archive } title={ archive }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon(archiveIcon)</svg></button>
+					}
 				</span>
 				<span class="hstack">
 					<a class="button outline" href={ fmt.Sprintf("/operations?cat=%d", c.ID) } aria-label={ kit.T(ctx, "Operations") } title={ kit.T(ctx, "Operations") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("filter")</svg></a>
@@ -178,7 +191,33 @@ templ categoryDialog(v kit.Page, d categoryData) {
 	@kit.ArchiveDeleteForms("category", base, c.Archived, kit.T(ctx, "Delete category %s?", c.Name)) {
 		<input type="hidden" name="back" value={ d.Back }/>
 	}
+	@archiveConfirm(d)
 	@kit.Toasts(v, true, nil)
+}
+
+// archiveConfirm asks to archive the category of d, posting the category-archive form of
+// kit.ArchiveDeleteForms, with its active children too when the user picks that. Modal,
+// over the non-modal dialog of the layout when opened from the list.
+templ archiveConfirm(d categoryData) {
+	{{ id := "category-archive-confirm" }}
+	<dialog id={ id } aria-label={ kit.T(ctx, "Archive") } closedby="any">
+		@kit.DialogHeader(id, kit.T(ctx, "Archive category %s?", d.Category.Name), "")
+		if d.ActiveChildren > 0 {
+			<div class="form-compact">
+				<div class="row">
+					@kit.Field("col-12", "", "", "", nil) {
+						<input type="checkbox" role="switch" name="children" value="1" form="category-archive"/> { kit.T(ctx, "Archive %d subcategories too", d.ActiveChildren) }
+					}
+				</div>
+			</div>
+		}
+		<footer>
+			<div class="hstack justify-end gap-1 w-100">
+				<button type="button" class="outline" commandfor={ id } command="close">{ kit.T(ctx, "Cancel") }</button>
+				<button type="submit" form="category-archive">{ kit.T(ctx, "Archive") }</button>
+			</div>
+		</footer>
+	</dialog>
 }
 
 templ categoryFields(v kit.Page, d categoryData) {

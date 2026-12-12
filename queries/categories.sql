@@ -43,6 +43,10 @@ WHERE c.id = ? AND c.user_id = ?;
 -- name: SetCategoryArchived :execrows
 UPDATE categories SET archived_at = ? WHERE id = ? AND user_id = ?;
 
+-- name: ArchiveCategoryChildren :exec
+UPDATE categories SET archived_at = ?
+WHERE parent_id = ? AND user_id = ? AND archived_at IS NULL;
+
 -- name: CountCategoryChildren :one
 SELECT COUNT(*) FROM categories WHERE parent_id = ?;
 
