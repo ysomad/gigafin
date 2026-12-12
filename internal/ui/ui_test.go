@@ -1319,7 +1319,7 @@ func TestEditSwitchesType(t *testing.T) {
 
 	status, body := b.get(opPath + "/edit")
 	require.Equal(t, http.StatusOK, status)
-	assert.Contains(t, body, opPath+"/edit?type=transfer&amp;from=income", "the type can be switched")
+	assert.Contains(t, body, `hx-get="`+opPath+`/edit?from=income"`, "the type can be switched")
 
 	q := form{
 		"type": "transfer", "from": "income", "account": card.ID, "amount": "1500",
