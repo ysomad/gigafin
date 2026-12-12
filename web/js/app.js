@@ -1,9 +1,12 @@
-// Show the scroll-to-top button only once the page is scrolled past one screen.
-addEventListener('scroll', () => {
+// Show the scroll-to-top button only once the page is scrolled past one screen. On
+// phones the body scrolls instead, see app.css, and its scroll events don't bubble.
+addEventListener('scroll', e => {
+  if (e.target !== document && e.target !== document.body) return;
+  const y = scrollY || document.body.scrollTop;
   for (const button of document.querySelectorAll('.to-top')) {
-    button.hidden = scrollY < innerHeight;
+    button.hidden = y < innerHeight;
   }
-}, { passive: true });
+}, { capture: true, passive: true });
 
 // Show the toasts the server rendered into #toasts, on page load and after htmx swaps.
 function showToasts() {
@@ -57,6 +60,14 @@ document.addEventListener('htmx:after:request', e => {
 });
 document.addEventListener('htmx:history:cache:before:save', e => {
   if (historyStale) e.preventDefault();
+});
+// The cache keeps the scroll of the page and of the elements in the body, not of the
+// body, which scrolls on phones, so main carries it.
+document.addEventListener('htmx:history:cache:before:save', () => {
+  document.getElementById('main')?.setAttribute('data-body-scroll', String(document.body.scrollTop));
+});
+document.addEventListener('htmx:history:cache:after:restore', () => {
+  document.body.scrollTop = Number(document.getElementById('main')?.dataset.bodyScroll ?? 0);
 });
 document.addEventListener('htmx:after:swap', () => {
   historyStale = false;

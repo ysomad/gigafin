@@ -9,6 +9,12 @@ html,
 body {
   overscroll-behavior: none;
 }
+/* The scroll-to-top button links to main: the body may be the scroller, see the phone
+   styles, which a link to it would not scroll. The margin, past any page, scrolls
+   whatever does to its very top, above the sticky nav too. */
+main {
+  scroll-margin-top: 100vh;
+}
 
 /* The nav is --nav-height high, which modal dialogs and their backdrop leave clear, so
    it stays in view under them. */
@@ -107,6 +113,18 @@ td.nowrap {
    reaches the bottom of the screen, its tabs stay above the home indicator of the
    installed app, as iOS tab bars do. */
 @media (max-width: 768px) {
+  /* iOS (26 at least, the installed app above all) misplaces fixed elements once the
+     page scrolls: the tab bar drifts up, often after the keyboard was open, with rows
+     showing under it. So the page never scrolls on phones, the body does, and the
+     viewport the bar is fixed to stays put. app.js keeps the scroll of the body. */
+  html {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    height: 100%;
+    overflow-y: auto;
+  }
   /* a tab, 44px, between the paddings and the border of the bar */
   :root {
     --nav-height: calc(3.375rem + max(var(--space-2), env(safe-area-inset-bottom)));
@@ -219,7 +237,8 @@ dialog[autofocus]:focus-visible {
    closes the dialog, as its closedby="any" does for any click outside it. The page under
    it does not scroll, nor does scrolling the dialog to its end carry on to the page, as
    phones do. */
-html:has(dialog[open]:not([popover])) {
+/* the body too, the scroller on phones */
+:is(html, body):has(dialog[open]:not([popover])) {
   overflow: hidden;
 }
 body:has(dialog[open]:not([popover]))::after {
