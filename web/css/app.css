@@ -4,6 +4,11 @@
 html {
   scrollbar-gutter: stable;
 }
+/* iOS rubber-bands the page past its top and drags the fixed bottom tab bar up with it. */
+html,
+body {
+  overscroll-behavior: none;
+}
 
 /* The nav is --nav-height high, which modal dialogs and their backdrop leave clear, so
    it stays in view under them. */
