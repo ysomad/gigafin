@@ -38,7 +38,8 @@ func TestCreateUser_Validation(t *testing.T) {
 func TestLogin(t *testing.T) {
 	t.Parallel()
 
-	svc := newServices(t, repotest.New(t), timex.System{}, service.Options{}).Auth
+	all := newServices(t, repotest.New(t), timex.System{}, service.Options{})
+	svc := all.Auth
 	ctx := t.Context()
 	u, err := svc.CreateUser(ctx, "alice", "password1234", "Europe/Moscow", "user")
 	require.NoError(t, err)
@@ -57,9 +58,19 @@ func TestLogin(t *testing.T) {
 	assert.Equal(t, u.ID, in.User.ID)
 	assert.Equal(t, "Europe/Moscow", in.User.Location().String())
 
-	got, err := svc.SessionUser(ctx, in.Token)
+	got, settings, err := svc.SessionUser(ctx, in.Token)
 	require.NoError(t, err)
 	assert.Equal(t, u.ID, got.ID)
+	assert.Equal(t, domain.DefaultSettings(), settings, "never changed")
+
+	want := domain.Settings{
+		ShowMinorUnits: true, RateSource: domain.RateSourceCBR, PrimaryCurrency: "USD", Language: "ru",
+		Theme: domain.ThemeDark,
+	}
+	require.NoError(t, all.Settings.Set(ctx, u.ID, want))
+	_, settings, err = svc.SessionUser(ctx, in.Token)
+	require.NoError(t, err)
+	assert.Equal(t, want, settings)
 }
 
 func TestSetPasswordByLogin_EndsSessions(t *testing.T) {
@@ -73,7 +84,7 @@ func TestSetPasswordByLogin_EndsSessions(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, svc.SetPasswordByLogin(ctx, "alice", "password5678", false))
-	_, err = svc.SessionUser(ctx, in.Token)
+	_, _, err = svc.SessionUser(ctx, in.Token)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "password change ends sessions")
 	_, err = svc.Login(ctx, "alice", "password5678", "Firefox")
 	require.NoError(t, err)
@@ -94,14 +105,14 @@ func TestChangePassword_EndsOtherSessions(t *testing.T) {
 	require.ErrorIs(t, err, errors.ErrUnauthorized)
 	_, err = svc.ChangePassword(ctx, u.ID, "password1234", "short", "Firefox", false)
 	require.ErrorIs(t, err, errors.ErrInvalid)
-	_, err = svc.SessionUser(ctx, token)
+	_, _, err = svc.SessionUser(ctx, token)
 	require.NoError(t, err, "failed change keeps sessions")
 
 	newToken, err := svc.ChangePassword(ctx, u.ID, "password1234", "password9012", "Firefox", false)
 	require.NoError(t, err)
-	_, err = svc.SessionUser(ctx, token)
+	_, _, err = svc.SessionUser(ctx, token)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "password change ends other sessions")
-	got, err := svc.SessionUser(ctx, newToken)
+	got, _, err := svc.SessionUser(ctx, newToken)
 	require.NoError(t, err)
 	assert.Equal(t, u.ID, got.ID)
 	_, err = svc.Login(ctx, "alice", "password9012", "Firefox")
@@ -119,7 +130,7 @@ func TestLogout(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, svc.Logout(ctx, in.Token))
-	_, err = svc.SessionUser(ctx, in.Token)
+	_, _, err = svc.SessionUser(ctx, in.Token)
 	require.ErrorIs(t, err, errors.ErrUnauthorized)
 }
 
@@ -138,11 +149,12 @@ func TestSessionIdleExpiry(t *testing.T) {
 	// used every 6 days the session lives past the idle limit
 	for range 3 {
 		clock.add(6 * 24 * time.Hour)
-		_, err = a.SessionUser(ctx, token)
+		_, _, err = a.SessionUser(ctx, token)
 		require.NoError(t, err)
+		a.Wait()
 	}
 	clock.add(7 * 24 * time.Hour)
-	_, err = a.SessionUser(ctx, token)
+	_, _, err = a.SessionUser(ctx, token)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "idle too long")
 }
 
@@ -263,14 +275,14 @@ func TestListRevokeSessions(t *testing.T) {
 	assert.Equal(t, "Phone/2.0", sessions[1].UserAgent)
 	assert.False(t, sessions[1].Current)
 
-	_, err = a.SessionUser(ctx, old)
+	_, _, err = a.SessionUser(ctx, old)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "expired")
 
 	require.ErrorIs(t, a.RevokeSession(ctx, bob.ID, sessions[1].ID), errors.ErrNotFound, "other user's session")
 	require.NoError(t, a.RevokeSession(ctx, u.ID, sessions[1].ID))
-	_, err = a.SessionUser(ctx, phone)
+	_, _, err = a.SessionUser(ctx, phone)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "revoked")
-	_, err = a.SessionUser(ctx, laptop)
+	_, _, err = a.SessionUser(ctx, laptop)
 	require.NoError(t, err)
 
 	n, err := a.DeleteExpiredSessions(ctx)
@@ -360,9 +372,9 @@ func TestTwoFactor(t *testing.T) {
 	codes, token, err := a.EnableTwoFactor(ctx, u.ID, "password1234", c[:3]+" "+c[3:], "Firefox")
 	require.NoError(t, err)
 	require.Len(t, codes, domain.RecoveryCodeCount)
-	_, err = a.SessionUser(ctx, before)
+	_, _, err = a.SessionUser(ctx, before)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "sessions of the password alone end")
-	_, err = a.SessionUser(ctx, token)
+	_, _, err = a.SessionUser(ctx, token)
 	require.NoError(t, err)
 	_, err = a.SetupTwoFactor(ctx, u.ID)
 	require.ErrorIs(t, err, errors.ErrConflict)
@@ -376,7 +388,7 @@ func TestTwoFactor(t *testing.T) {
 	in, err = a.Login(ctx, "alice", "password1234", "Firefox")
 	require.NoError(t, err)
 	require.True(t, in.TwoFactor)
-	_, err = a.SessionUser(ctx, in.Token)
+	_, _, err = a.SessionUser(ctx, in.Token)
 	require.ErrorIs(t, err, errors.ErrUnauthorized, "a challenge is no session")
 
 	_, err = a.LoginTwoFactor(ctx, in.Token, code(secret))
@@ -385,7 +397,7 @@ func TestTwoFactor(t *testing.T) {
 	next()
 	token, err = a.LoginTwoFactor(ctx, in.Token, code(secret))
 	require.NoError(t, err)
-	got, err := a.SessionUser(ctx, token)
+	got, _, err := a.SessionUser(ctx, token)
 	require.NoError(t, err)
 	assert.Equal(t, u.ID, got.ID)
 	_, err = a.LoginTwoFactor(ctx, in.Token, code(secret))

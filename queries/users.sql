@@ -81,15 +81,25 @@ INSERT INTO sessions (user_id, token_hash, user_agent, expires_at, last_used_at,
 VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: GetSession :one
+-- the settings are NULL for a user who never changed them
 SELECT
     sqlc.embed(users), sessions.id, sessions.user_agent, sessions.expires_at, sessions.last_used_at,
-    sessions.created_at
+    sessions.created_at, us.rate_source, us.primary_currency, us.language, us.theme,
+    -- coalesced, as the bool override of the columns cannot hold NULL
+    coalesce(us.show_minor_units, 0) AS show_minor_units,
+    coalesce(us.auto_category_rules, 0) AS auto_category_rules
 FROM sessions
 JOIN users ON users.id = sessions.user_id
+LEFT JOIN user_settings AS us ON us.user_id = users.id
 WHERE sessions.token_hash = ?;
 
 -- name: ListSessions :many
-SELECT * FROM sessions WHERE user_id = ? ORDER BY id DESC;
+SELECT
+    id, user_agent, expires_at, last_used_at, created_at,
+    token_hash = sqlc.arg(token_hash) AS is_current
+FROM sessions
+WHERE user_id = sqlc.arg(user_id)
+ORDER BY id DESC;
 
 -- name: TouchSession :exec
 UPDATE sessions SET expires_at = ?, last_used_at = ? WHERE id = ?;

@@ -168,20 +168,6 @@ func CategoryNames(tree []Category) map[int64]string {
 	return names
 }
 
-// CategoriesByID maps every category id of tree to the category, a cat1 without its
-// children.
-func CategoriesByID(tree []Category) map[int64]Category {
-	cats := make(map[int64]Category, len(tree))
-	for _, c1 := range tree {
-		for _, c2 := range c1.Children {
-			cats[c2.ID] = c2
-		}
-		c1.Children = nil
-		cats[c1.ID] = c1
-	}
-	return cats
-}
-
 // ParentChoices returns the cat1 a cat2 c can move under, without their children, and
 // the name of its current parent. Both are empty for a cat1.
 func ParentChoices(tree []Category, c Category) ([]Category, string) {

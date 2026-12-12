@@ -7,6 +7,7 @@ package sqlc
 
 import (
 	"context"
+	"database/sql"
 )
 
 const getRateBounds = `-- name: GetRateBounds :one
@@ -93,6 +94,7 @@ SELECT
         COALESCE((SELECT GROUP_CONCAT(DISTINCT a.currency) FROM accounts AS a WHERE a.user_id = s.user_id), '') AS TEXT
     ) AS currencies
 FROM user_settings AS s
+WHERE s.user_id = ?1 OR ?1 IS NULL
 `
 
 type ListRateUsersRow struct {
@@ -103,10 +105,11 @@ type ListRateUsersRow struct {
 	Currencies      string
 }
 
-// settings of every user with the first date of their operations and the currencies of
-// their accounts, for the rate sync to pick the ones it needs
-func (q *Queries) ListRateUsers(ctx context.Context) ([]ListRateUsersRow, error) {
-	rows, err := q.db.QueryContext(ctx, listRateUsers)
+// settings of user_id, or of every user when NULL, with the first date of their
+// operations and the currencies of their accounts, for the rate sync to pick the ones
+// it needs
+func (q *Queries) ListRateUsers(ctx context.Context, userID sql.NullInt64) ([]ListRateUsersRow, error) {
+	rows, err := q.db.QueryContext(ctx, listRateUsers, userID)
 	if err != nil {
 		return nil, err
 	}

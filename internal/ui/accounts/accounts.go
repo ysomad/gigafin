@@ -41,20 +41,11 @@ func (h *Handler) Routes() map[string]kit.Handler {
 
 func (h *Handler) accounts(w http.ResponseWriter, r *http.Request, user domain.User) error {
 	ctx := r.Context()
-	accounts, err := h.app.Svc.Accounts.List(ctx, user.ID)
+	accounts, banks, err := h.app.Svc.Banks.AccountsWithBanks(ctx, user.ID)
 	if err != nil {
 		return err
 	}
-	bankAccounts, err := h.app.Svc.Banks.Accounts(ctx, user.ID)
-	if err != nil {
-		return err
-	}
-	d := accountsData{Banks: make(map[int64]domain.BankAccount, len(bankAccounts))}
-	for _, t := range bankAccounts {
-		if t.IsLinked() {
-			d.Banks[t.AccountID] = t
-		}
-	}
+	d := accountsData{Banks: banks}
 	for _, a := range accounts {
 		switch {
 		case a.Archived:
@@ -163,11 +154,9 @@ func (h *Handler) renderAccount(
 	if err != nil {
 		return err
 	}
-	bankAccounts, err := h.app.Svc.Banks.Accounts(ctx, user.ID)
-	if err != nil {
+	if d.Linked, _, err = h.app.Svc.Banks.LinkedAccount(ctx, user.ID, a.ID); err != nil {
 		return err
 	}
-	d.Linked, _ = domain.LinkedBankAccount(bankAccounts, a.ID)
 	if fail.Form != "edit" {
 		d.Edit = accountForm{Name: a.Name}
 		if !a.CreditLimit.IsZero() {
@@ -190,16 +179,10 @@ func (h *Handler) renderAccount(
 	if err != nil {
 		return err
 	}
-	accounts, err := h.app.Svc.Accounts.List(ctx, user.ID)
-	if err != nil {
+	if d.Categories, err = h.app.Svc.Categories.Tree(ctx, user.ID); err != nil {
 		return err
 	}
-	tree, err := h.app.Svc.Categories.Tree(ctx, user.ID)
-	if err != nil {
-		return err
-	}
-	d.Days, d.Cats, d.AccByID = kit.GroupByDay(ops), domain.CategoriesByID(tree), domain.AccountsByID(accounts)
-	d.Categories = tree
+	d.Days = kit.GroupByDay(ops)
 	if err := h.app.WholeLastDay(ctx, user.ID, f, d.Days, next); err != nil {
 		return err
 	}

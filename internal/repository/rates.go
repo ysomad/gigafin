@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -127,8 +128,9 @@ func (r *Rates) List(
 }
 
 // Users returns every user with stored settings.
-func (r *Rates) Users(ctx context.Context) ([]RateUser, error) {
-	rows, err := r.q.ListRateUsers(ctx)
+// Users returns the RateUser of userID, or of every user when it is 0.
+func (r *Rates) Users(ctx context.Context, userID int64) ([]RateUser, error) {
+	rows, err := r.q.ListRateUsers(ctx, sql.NullInt64{Int64: userID, Valid: userID != 0})
 	if err != nil {
 		return nil, fmt.Errorf("list rate users: %w", err)
 	}

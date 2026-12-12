@@ -221,7 +221,7 @@ func (s *Operations) Unsplit(ctx context.Context, userID, id int64) (domain.Oper
 		if !part.IsSplit() {
 			return domain.NewError(errors.ErrInvalid, "the operation is not split")
 		}
-		parts, err := r.Operations.ByOrigin(ctx, userID, part.OriginID)
+		parts, err := r.Operations.ByOrigin(ctx, userID, part.OriginID, 0 /* none */)
 		if err != nil {
 			return err
 		}
@@ -267,16 +267,13 @@ func (s *Operations) Totals(ctx context.Context, userID int64, f domain.Filter) 
 	if err := f.Validate(); err != nil {
 		return nil, err
 	}
-	sums, err := s.store.Read().Operations.Sum(ctx, userID, f)
-	if err != nil {
-		return nil, err
-	}
-	return domain.CashFlows(sums), nil
+	return s.store.Read().Operations.Sum(ctx, userID, f)
 }
 
 // SplitParts returns the parts of the split of originID, in the order they were created.
-func (s *Operations) SplitParts(ctx context.Context, userID, originID int64) ([]domain.Operation, error) {
-	return s.store.Read().Operations.ByOrigin(ctx, userID, originID)
+// SplitParts returns the parts of split originID but exceptID, 0 for none.
+func (s *Operations) SplitParts(ctx context.Context, userID, originID, exceptID int64) ([]domain.Operation, error) {
+	return s.store.Read().Operations.ByOrigin(ctx, userID, originID, exceptID)
 }
 
 // Tags returns the names of the user's tags, sorted.
@@ -295,22 +292,7 @@ func (s *Operations) Months(ctx context.Context, userID int64, include ...timex.
 	if !first.IsZero() {
 		from, to = timex.MonthOf(first), timex.MonthOf(last)
 	}
-	for _, m := range include {
-		if from.IsZero() || m.First().Before(from.First()) {
-			from = m
-		}
-		if to.IsZero() || m.First().After(to.First()) {
-			to = m
-		}
-	}
-	if from.IsZero() {
-		return nil, nil
-	}
-	var months []timex.Month
-	for m := to; !m.First().Before(from.First()); m = m.Prev() {
-		months = append(months, m)
-	}
-	return months, nil
+	return domain.MonthRange(from, to, include...), nil
 }
 
 // List returns a page of operations matching f in the order of f.Sort and the cursor

@@ -8,6 +8,7 @@ package sqlc
 import (
 	"context"
 	"database/sql"
+	"strings"
 )
 
 const countAccountOperations = `-- name: CountAccountOperations :one
@@ -120,14 +121,14 @@ func (q *Queries) GetAccount(ctx context.Context, arg GetAccountParams) (GetAcco
 }
 
 const getAccountBalanceAt = `-- name: GetAccountBalanceAt :one
-SELECT CAST(COALESCE((
+SELECT COALESCE((
     SELECT SUM(CASE WHEN o.type IN ('expense', 'transfer') THEN -o.amount ELSE o.amount END)
     FROM operations AS o
     WHERE o.account_id = ?1 AND o.date <= ?2
 ), 0) + COALESCE((
     SELECT SUM(o.amount) FROM operations AS o
     WHERE o.to_account_id = ?1 AND o.date <= ?2
-), 0) AS INTEGER) AS balance
+), 0) AS balance
 `
 
 type GetAccountBalanceAtParams struct {
@@ -141,6 +142,33 @@ func (q *Queries) GetAccountBalanceAt(ctx context.Context, arg GetAccountBalance
 	var balance int64
 	err := row.Scan(&balance)
 	return balance, err
+}
+
+const listAccountCurrencies = `-- name: ListAccountCurrencies :many
+SELECT DISTINCT currency FROM accounts WHERE user_id = ? AND archived_at IS NULL ORDER BY currency
+`
+
+func (q *Queries) ListAccountCurrencies(ctx context.Context, userID int64) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listAccountCurrencies, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var currency string
+		if err := rows.Scan(&currency); err != nil {
+			return nil, err
+		}
+		items = append(items, currency)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAccounts = `-- name: ListAccounts :many
@@ -175,6 +203,91 @@ func (q *Queries) ListAccounts(ctx context.Context, userID int64) ([]ListAccount
 			&i.Account.ArchivedAt,
 			&i.Account.CreatedAt,
 			&i.Balance,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listAccountsWithBank = `-- name: ListAccountsWithBank :many
+SELECT
+    accounts.id, accounts.user_id, accounts.name, accounts.currency, accounts.kind, accounts.credit_limit, accounts.archived_at, accounts.created_at, b.balance,
+    ba.id AS bank_account_id, ba.bank, ba.name AS bank_name, ba.currency AS bank_currency,
+    ba.kind AS bank_kind, ba.balance AS bank_balance, ba.credit_limit AS bank_credit_limit,
+    ba.synced_until AS bank_synced_until
+FROM accounts
+JOIN account_balances AS b ON b.account_id = accounts.id
+LEFT JOIN bank_accounts AS ba ON ba.account_id = accounts.id AND ba.bank IN (/*SLICE:banks*/?)
+WHERE accounts.user_id = ?
+ORDER BY accounts.archived_at IS NOT NULL, accounts.name
+`
+
+type ListAccountsWithBankParams struct {
+	Banks  []string
+	UserID int64
+}
+
+type ListAccountsWithBankRow struct {
+	Account         Account
+	Balance         int64
+	BankAccountID   sql.NullInt64
+	Bank            sql.NullString
+	BankName        sql.NullString
+	BankCurrency    sql.NullString
+	BankKind        sql.NullString
+	BankBalance     sql.NullInt64
+	BankCreditLimit sql.NullInt64
+	BankSyncedUntil sql.NullInt64
+}
+
+// ListAccounts with the bank account at one of banks each syncs with, if any
+// (plain ? params: sqlc numbers sqlc.arg ones ?N, which an expanded slice shifts)
+func (q *Queries) ListAccountsWithBank(ctx context.Context, arg ListAccountsWithBankParams) ([]ListAccountsWithBankRow, error) {
+	query := listAccountsWithBank
+	var queryParams []interface{}
+	if len(arg.Banks) > 0 {
+		for _, v := range arg.Banks {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:banks*/?", strings.Repeat(",?", len(arg.Banks))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:banks*/?", "NULL", 1)
+	}
+	queryParams = append(queryParams, arg.UserID)
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAccountsWithBankRow
+	for rows.Next() {
+		var i ListAccountsWithBankRow
+		if err := rows.Scan(
+			&i.Account.ID,
+			&i.Account.UserID,
+			&i.Account.Name,
+			&i.Account.Currency,
+			&i.Account.Kind,
+			&i.Account.CreditLimit,
+			&i.Account.ArchivedAt,
+			&i.Account.CreatedAt,
+			&i.Balance,
+			&i.BankAccountID,
+			&i.Bank,
+			&i.BankName,
+			&i.BankCurrency,
+			&i.BankKind,
+			&i.BankBalance,
+			&i.BankCreditLimit,
+			&i.BankSyncedUntil,
 		); err != nil {
 			return nil, err
 		}

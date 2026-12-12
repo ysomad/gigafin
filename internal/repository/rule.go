@@ -48,14 +48,6 @@ func (r *Rules) ListAfter(ctx context.Context, userID, afterID int64, limit int)
 	return rules, nil
 }
 
-func (r *Rules) Count(ctx context.Context, userID int64) (int64, error) {
-	n, err := r.q.CountRules(ctx, userID)
-	if err != nil {
-		return 0, fmt.Errorf("count rules: %w", err)
-	}
-	return n, nil
-}
-
 func (r *Rules) Get(ctx context.Context, userID, id int64) (domain.Rule, error) {
 	row, err := r.q.GetRule(ctx, sqlc.GetRuleParams{ID: id, UserID: userID})
 	if err != nil {

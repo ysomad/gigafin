@@ -2,6 +2,7 @@
 package repotest
 
 import (
+	"log/slog"
 	"path/filepath"
 	"testing"
 
@@ -13,7 +14,7 @@ import (
 func New(t testing.TB) *repository.Store {
 	t.Helper()
 
-	d, err := repository.Open(t.Context(), filepath.Join(t.TempDir(), "gigafin.db"))
+	d, err := repository.Open(t.Context(), filepath.Join(t.TempDir(), "gigafin.db"), slog.New(slog.DiscardHandler))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, d.Close()) })
 	return d

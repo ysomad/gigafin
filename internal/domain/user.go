@@ -33,6 +33,8 @@ type Session struct {
 	LastUsedAt time.Time
 	// Current marks the session of the request that lists sessions.
 	Current bool
+	// Settings are the settings of User, read with the session by its token.
+	Settings Settings
 }
 
 func (s Session) IsLive(now time.Time) bool {

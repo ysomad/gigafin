@@ -14,7 +14,7 @@ import (
 	"github.com/ysomad/gigafin/internal/ui/kit"
 )
 
-func (h *Handler) loadBanks(r *http.Request, user domain.User, d *banksData) error {
+func (h *Handler) loadBanks(r *http.Request, user domain.User, d *banksData, accounts []domain.Account) error {
 	ctx := r.Context()
 	svc := h.app.Svc.Banks
 	conns, err := svc.Connections(ctx, user.ID)
@@ -35,10 +35,6 @@ func (h *Handler) loadBanks(r *http.Request, user domain.User, d *banksData) err
 		d.Banks = append(d.Banks, b)
 	}
 	if d.Accounts, err = svc.Accounts(ctx, user.ID); err != nil {
-		return err
-	}
-	accounts, err := h.app.Svc.Accounts.List(ctx, user.ID)
-	if err != nil {
 		return err
 	}
 	d.Linked = make(map[int64]domain.Account, len(accounts))

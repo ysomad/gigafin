@@ -32,6 +32,54 @@ func (r *Accounts) List(ctx context.Context, userID int64) ([]domain.Account, er
 	return out, nil
 }
 
+// Currencies returns the currencies of the active accounts, sorted.
+func (r *Accounts) Currencies(ctx context.Context, userID int64) ([]string, error) {
+	out, err := r.q.ListAccountCurrencies(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list account currencies: %w", err)
+	}
+	return out, nil
+}
+
+// ListWithBanks is List with the bank accounts at banks the accounts sync with, by
+// account id, of just what lists show.
+func (r *Accounts) ListWithBanks(
+	ctx context.Context, userID int64, banks []domain.Bank,
+) ([]domain.Account, map[int64]domain.BankAccount, error) {
+	rows, err := r.q.ListAccountsWithBank(ctx, sqlc.ListAccountsWithBankParams{UserID: userID, Banks: bankNames(banks)})
+	if err != nil {
+		return nil, nil, fmt.Errorf("list accounts with bank: %w", err)
+	}
+	accounts := make([]domain.Account, len(rows))
+	linked := make(map[int64]domain.BankAccount)
+	for i, row := range rows {
+		if accounts[i], err = accountFromRow(row.Account, row.Balance); err != nil {
+			return nil, nil, err
+		}
+		if !row.BankAccountID.Valid {
+			continue
+		}
+		balance, err := money.FromMinor(row.BankBalance.Int64, row.BankCurrency.String)
+		if err != nil {
+			return nil, nil, fmt.Errorf("bank account %d balance: %w", row.BankAccountID.Int64, err)
+		}
+		limit, err := money.FromMinor(row.BankCreditLimit.Int64, row.BankCurrency.String)
+		if err != nil {
+			return nil, nil, fmt.Errorf("bank account %d credit limit: %w", row.BankAccountID.Int64, err)
+		}
+		t := domain.BankAccount{
+			ID: row.BankAccountID.Int64, Bank: domain.Bank(row.Bank.String), Name: row.BankName.String,
+			Currency: row.BankCurrency.String, Kind: domain.AccountKind(row.BankKind.String),
+			Balance: balance, CreditLimit: limit, AccountID: row.Account.ID,
+		}
+		if row.BankSyncedUntil.Valid {
+			t.SyncedUntil = time.Unix(row.BankSyncedUntil.Int64, 0)
+		}
+		linked[row.Account.ID] = t
+	}
+	return accounts, linked, nil
+}
+
 func (r *Accounts) Get(ctx context.Context, userID, id int64) (domain.Account, error) {
 	row, err := r.q.GetAccount(ctx, sqlc.GetAccountParams{ID: id, UserID: userID})
 	if err != nil {

@@ -1,6 +1,7 @@
 package service_test
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -830,6 +831,41 @@ func TestAnalytics(t *testing.T) {
 	last := d.Trends[0].Last()
 	assert.Equal(t, "1000", last.Income.String())
 	assert.Equal(t, "400", last.Expense.String())
+
+	_, err = f.svc.Operations.Create(ctx, f.userID, domain.OperationInput{
+		Type: domain.OpExpense, AccountID: f.card.ID, Date: day(t, "2026-09-30"),
+		CategoryID: f.cafe.ID, Amount: dec("50"),
+	})
+	require.NoError(t, err)
+	for compare, want := range map[string]string{
+		"2026-09": "50",  // in the trend
+		"2025-10": "999", // before it
+		"2026-11": "0",   // after the month
+	} {
+		d, err = f.svc.Analytics.Get(ctx, f.userID, month(t, "2026-10"), month(t, compare))
+		require.NoError(t, err, compare)
+		require.Len(t, d.Expenses, 1, compare)
+		assert.Equal(t, "400", d.Expenses[0].Spent.String(), compare)
+		assert.Equal(t, want, d.Expenses[0].Prev.String(), compare)
+		require.Len(t, d.Trends, 1, compare)
+		assert.Equal(t, "2025-11", d.Trends[0].Months[0].Month.String(), compare)
+		assert.Equal(t, "400", d.Trends[0].Last().Expense.String(), compare, "the compare month is not in the trend")
+		assert.Equal(t, "2025-10", d.FirstMonth.String(), compare)
+		assert.Equal(t, "2026-10", d.LastMonth.String(), compare)
+	}
+
+	_, err = f.svc.Operations.Create(ctx, f.userID, domain.OperationInput{
+		Type: domain.OpExpense, AccountID: f.card.ID, Date: day(t, "2026-12-02"),
+		CategoryID: f.cafe.ID, Amount: dec("7"),
+	})
+	require.NoError(t, err)
+	d, err = f.svc.Analytics.Get(ctx, f.userID, month(t, "2026-10"), month(t, "2026-09"))
+	require.NoError(t, err)
+	assert.Equal(t, "2026-12", d.LastMonth.String(), "the last operation is after the month")
+	require.Len(t, d.NetWorth, 1)
+	nw := d.NetWorth[0].Months
+	assert.Equal(t, "2026-10", nw[len(nw)-1].Month.String(), "net worth ends at the month")
+	assert.Equal(t, "-449", nw[len(nw)-1].Balance.String(), "and leaves out the operations after it")
 }
 
 func TestOperationMonths(t *testing.T) {
@@ -866,6 +902,98 @@ func TestOperationMonths(t *testing.T) {
 	require.Len(t, months, 14, "widened to include")
 	assert.Equal(t, "2027-01", months[0].String())
 	assert.Equal(t, "2025-12", months[13].String())
+}
+
+func TestAnalyticsTopPayees(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+	create := func(typ domain.OpType, account domain.Account, payee, amount string) {
+		t.Helper()
+		in := domain.OperationInput{
+			Type: typ, AccountID: account.ID, Date: day(t, "2026-10-05"), Payee: payee, Amount: dec(amount),
+			CategoryID: f.groceries.ID,
+		}
+		if typ == domain.OpIncome {
+			in.CategoryID = f.salary.ID
+		}
+		_, err := f.svc.Operations.Create(ctx, f.userID, in)
+		require.NoError(t, err)
+	}
+	create(domain.OpExpense, f.card, "Shop", "30")
+	create(domain.OpExpense, f.card, "Shop", "20")
+	create(domain.OpExpense, f.card, "Cafe", "50") // ties with Shop
+	create(domain.OpExpense, f.card, "", "900")
+	create(domain.OpIncome, f.card, "Boss", "1000")
+	create(domain.OpExpense, f.usd, "Store", "5")
+	for i := range 9 {
+		create(domain.OpExpense, f.card, fmt.Sprintf("Small %d", i), strconv.Itoa(i+1))
+	}
+
+	d, err := f.svc.Analytics.Get(ctx, f.userID, month(t, "2026-10"), month(t, "2026-09"))
+	require.NoError(t, err)
+	var rub []string
+	for _, p := range d.Payees {
+		if p.Currency == "RUB" {
+			rub = append(rub, p.Payee+" "+p.Total.String())
+		}
+	}
+	assert.Equal(t, []string{
+		"Cafe 50", "Shop 50", "Small 8 9", "Small 7 8", "Small 6 7", "Small 5 6", "Small 4 5", "Small 3 4",
+		"Small 2 3", "Small 1 2",
+	}, rub, "expenses with a payee, top 10, largest first")
+	require.Len(t, d.Payees, 11)
+	assert.Equal(t, "Store", d.Payees[10].Payee, "per currency")
+	assert.Equal(t, int64(2), d.Payees[1].Count)
+}
+
+func TestAccountCurrencies(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+	got, err := f.svc.Accounts.Currencies(ctx, f.userID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"RUB", "USD"}, got)
+
+	other, err := f.svc.Auth.CreateUser(ctx, "nobody", "password1234", "UTC", "user")
+	require.NoError(t, err)
+	got, err = f.svc.Accounts.Currencies(ctx, other.ID)
+	require.NoError(t, err)
+	assert.Equal(t, money.Currencies(), got, "every currency without accounts")
+}
+
+func TestOperationListedFields(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+
+	lunch, err := f.svc.Operations.Create(ctx, f.userID, domain.OperationInput{
+		Type: domain.OpExpense, AccountID: f.card.ID, Date: day(t, "2026-10-02"), CategoryID: f.cafe.ID,
+		Amount: dec("30"), Tags: []string{"work", "food"},
+	})
+	require.NoError(t, err)
+	_, err = f.svc.Operations.Create(ctx, f.userID, domain.OperationInput{
+		Type: domain.OpTransfer, AccountID: f.card.ID, ToAccountID: f.cash.ID, Date: day(t, "2026-10-01"),
+		Amount: dec("100"),
+	})
+	require.NoError(t, err)
+
+	ops, _, err := f.svc.Operations.List(ctx, f.userID, domain.Filter{}, pagination.NewParams(domain.OpCursor{}, 10))
+	require.NoError(t, err)
+	require.Len(t, ops, 2)
+	assert.Equal(t, "Card", ops[0].AccountName)
+	assert.Equal(t, domain.Category{ID: f.cafe.ID, Name: "Cafe", Icon: f.cafe.Icon}, ops[0].Category)
+	assert.Equal(t, []string{"food", "work"}, ops[0].Tags)
+	assert.Equal(t, "Cash", ops[1].ToAccountName)
+	assert.Zero(t, ops[1].Category, "a transfer has no category")
+	assert.Empty(t, ops[1].Tags)
+
+	got, err := f.svc.Operations.Get(ctx, f.userID, lunch.ID)
+	require.NoError(t, err)
+	assert.Equal(t, ops[0], got)
 }
 
 func TestTags(t *testing.T) {
@@ -1272,7 +1400,7 @@ func TestDataBackup(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, out.Close())
 
-	store, err := repository.Open(ctx, restored)
+	store, err := repository.Open(ctx, restored, slog.New(slog.DiscardHandler))
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, store.Close()) })
 	accounts, err := store.Read().Accounts.List(ctx, bob.ID)
@@ -1352,21 +1480,20 @@ func TestSumMatchesList(t *testing.T) {
 			ops, err := store.Read().Operations.List(t.Context(), uid, tt.give, domain.OpCursor{}, 100)
 			require.NoError(t, err)
 			require.NotEmpty(t, ops)
-			totals := map[string]money.Amount{}
-			for _, op := range ops {
-				key := string(op.Type) + " " + op.Currency
-				totals[key] = totals[key].Add(op.Amount)
+			sums := make([]domain.TypeSum, len(ops))
+			for i, op := range ops {
+				sums[i] = domain.TypeSum{Type: op.Type, Currency: op.Currency, Total: op.Amount}
 			}
 			want := map[string]string{}
-			for key, total := range totals {
-				want[key] = total.String()
+			for _, c := range domain.CashFlows(sums) {
+				want[c.Currency] = c.Income.String() + " " + c.Expense.String()
 			}
 
-			sums, err := store.Read().Operations.Sum(t.Context(), uid, tt.give)
+			flows, err := store.Read().Operations.Sum(t.Context(), uid, tt.give)
 			require.NoError(t, err)
 			got := map[string]string{}
-			for _, s := range sums {
-				got[string(s.Type)+" "+s.Currency] = s.Total.String()
+			for _, c := range flows {
+				got[c.Currency] = c.Income.String() + " " + c.Expense.String()
 			}
 			assert.Equal(t, want, got)
 		})

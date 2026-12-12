@@ -29,8 +29,9 @@ WHERE r.user_id = @user_id AND r.source = @source
 ORDER BY r.currency;
 
 -- name: ListRateUsers :many
--- settings of every user with the first date of their operations and the currencies of
--- their accounts, for the rate sync to pick the ones it needs
+-- settings of user_id, or of every user when NULL, with the first date of their
+-- operations and the currencies of their accounts, for the rate sync to pick the ones
+-- it needs
 SELECT
     s.user_id,
     s.rate_source,
@@ -39,7 +40,8 @@ SELECT
     CAST(
         COALESCE((SELECT GROUP_CONCAT(DISTINCT a.currency) FROM accounts AS a WHERE a.user_id = s.user_id), '') AS TEXT
     ) AS currencies
-FROM user_settings AS s;
+FROM user_settings AS s
+WHERE s.user_id = sqlc.narg(user_id) OR sqlc.narg(user_id) IS NULL;
 
 -- name: ListRates :many
 SELECT * FROM exchange_rates

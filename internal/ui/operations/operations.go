@@ -28,6 +28,7 @@ func New(app *kit.App) *Handler { return &Handler{app: app} }
 func (h *Handler) Routes() map[string]kit.Handler {
 	return map[string]kit.Handler{
 		"GET /operations":               h.operations,
+		"GET /operations/filter":        h.filter,
 		"GET /operations/new":           h.newOperation,
 		"GET /operations/split":         h.operationSplit,
 		"POST /operations":              h.createOperation,
@@ -62,14 +63,6 @@ func (h *Handler) operations(w http.ResponseWriter, r *http.Request, user domain
 	if err != nil {
 		return err
 	}
-	accounts, err := h.app.Svc.Accounts.List(r.Context(), user.ID)
-	if err != nil {
-		return err
-	}
-	tree, err := h.app.Svc.Categories.Tree(r.Context(), user.ID)
-	if err != nil {
-		return err
-	}
 	days := kit.GroupByDay(ops)
 	if f.Sort.ByAmount() && len(ops) > 0 {
 		// an order by amount runs days apart, so the rows are listed with their dates
@@ -86,10 +79,6 @@ func (h *Handler) operations(w http.ResponseWriter, r *http.Request, user domain
 		Filter:      f,
 		Filtered:    f.IsFiltered(),
 		FilterCount: f.Count(),
-		Accounts:    accounts,
-		AccByID:     domain.AccountsByID(accounts),
-		Categories:  tree,
-		Cats:        domain.CategoriesByID(tree),
 		Changed:     -1,
 	}
 	// negative counts are not shown
@@ -109,10 +98,7 @@ func (h *Handler) operations(w http.ResponseWriter, r *http.Request, user domain
 		d.MoreURL = "/operations?" + q.Encode()
 	}
 	if !p.After.IsZero() && kit.IsHTMX(r) {
-		return h.app.Fragment(w, r, http.StatusOK, kit.OpRows(d.Days, d.Cats, d.AccByID, d.MoreURL))
-	}
-	if d.Tags, err = h.app.Svc.Operations.Tags(r.Context(), user.ID); err != nil {
-		return err
+		return h.app.Fragment(w, r, http.StatusOK, kit.OpRows(d.Days, d.MoreURL))
 	}
 	if err := h.loadBanks(r, user, &d); err != nil {
 		return err
@@ -129,33 +115,41 @@ func (h *Handler) operations(w http.ResponseWriter, r *http.Request, user domain
 	)
 }
 
+// filter answers the filter dialog, opened or of a type picked, with its fields.
+func (h *Handler) filter(w http.ResponseWriter, r *http.Request, user domain.User) error {
+	f, err := h.app.FilterFromQuery(r.URL.Query())
+	if err != nil {
+		return err
+	}
+	d := opList{Filter: f}
+	if d.Accounts, err = h.app.Svc.Accounts.List(r.Context(), user.ID); err != nil {
+		return err
+	}
+	if d.Categories, err = h.app.Svc.Categories.Tree(r.Context(), user.ID); err != nil {
+		return err
+	}
+	if d.Tags, err = h.app.Svc.Operations.Tags(r.Context(), user.ID); err != nil {
+		return err
+	}
+	return h.app.Fragment(w, r, http.StatusOK, filterFields(d))
+}
+
 // loadBanks sets in d whether the user syncs a bank and the bank accounts whose
-// balance differs from their accounts in d.AccByID.
+// balance differs from their accounts, which it sets in d.AccByID.
 func (h *Handler) loadBanks(r *http.Request, user domain.User, d *opList) error {
-	ctx := r.Context()
-	conns, err := h.app.Svc.Banks.Connections(ctx, user.ID)
+	st, err := h.app.Svc.Banks.State(r.Context(), user.ID)
 	if err != nil {
 		return err
 	}
-	enabled := h.app.Svc.Banks.Enabled()
-	for _, conn := range conns {
-		if !slices.Contains(enabled, conn.Bank) {
-			continue
-		}
-		if conn.IsConnected() {
-			d.BankSync = true
-		}
-	}
-	bankAccounts, err := h.app.Svc.Banks.Accounts(ctx, user.ID)
-	if err != nil {
-		return err
-	}
-	for _, t := range bankAccounts {
+	d.BankSync = slices.ContainsFunc(st.Connections, domain.BankConnection.IsConnected)
+	d.SyncDue = st.SyncDue
+	d.AccByID = st.Linked
+	for _, t := range st.Accounts {
 		// a failed sync leaves the synced period as it was, so it dates the last successful one
-		if slices.Contains(enabled, t.Bank) && t.SyncedUntil.After(d.BankSyncAt) {
+		if t.SyncedUntil.After(d.BankSyncAt) {
 			d.BankSyncAt = t.SyncedUntil
 		}
-		if t.IsMismatched(d.AccByID[t.AccountID]) {
+		if t.IsMismatched(st.Linked[t.AccountID]) {
 			d.Mismatched = append(d.Mismatched, t)
 		}
 	}
@@ -196,12 +190,9 @@ func (h *Handler) fillForm(r *http.Request, user domain.User, f *opForm) error {
 		}
 		f.Categories = domain.ByKind(tree, kind)
 		if f.ID != 0 && f.OriginID != 0 {
-			parts, err := h.app.Svc.Operations.SplitParts(r.Context(), user.ID, f.OriginID)
-			if err != nil {
+			if f.SplitParts, err = h.app.Svc.Operations.SplitParts(r.Context(), user.ID, f.OriginID, f.ID); err != nil {
 				return err
 			}
-			f.SplitParts = slices.DeleteFunc(parts, func(p domain.Operation) bool { return p.ID == f.ID })
-			f.Cats, f.AccByID = domain.CategoriesByID(tree), domain.AccountsByID(accounts)
 		}
 	}
 	return nil
@@ -440,10 +431,6 @@ func (h *Handler) renderSplit(
 	if err != nil {
 		return err
 	}
-	accounts, err := h.app.Svc.Accounts.List(r.Context(), user.ID)
-	if err != nil {
-		return err
-	}
 	amount := op.Amount.Fixed(op.Currency)
 	if len(parts) == 0 {
 		parts = []splitPart{{CategoryID: op.CategoryID, Amount: amount}}
@@ -454,8 +441,6 @@ func (h *Handler) renderSplit(
 	}
 	d := opSplit{
 		Op:         op,
-		Cats:       domain.CategoriesByID(tree),
-		AccByID:    domain.AccountsByID(accounts),
 		Amount:     amount,
 		Parts:      parts,
 		Categories: domain.ByKind(tree, kind),

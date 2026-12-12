@@ -43,9 +43,7 @@ type accountData struct {
 	// Linked is the bank account the account syncs with, zero when none.
 	Linked domain.BankAccount
 	// Days are the first page of the account's operations, MoreURL the next one.
-	Days    []kit.DayGroup
-	Cats    map[int64]domain.Category
-	AccByID map[int64]domain.Account
+	Days []kit.DayGroup
 	// Categories are the category tree the adjust balance form picks from.
 	Categories []domain.Category
 	MoreURL    string

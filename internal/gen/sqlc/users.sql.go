@@ -362,21 +362,32 @@ func (q *Queries) GetAPIKeyByPrefix(ctx context.Context, prefix string) (ApiKey,
 const getSession = `-- name: GetSession :one
 SELECT
     users.id, users.login, users.password_hash, users.timezone, users.role, users.totp_secret, users.totp_pending_secret, users.totp_last_step, users.totp_enabled_at, users.created_at, users.updated_at, sessions.id, sessions.user_agent, sessions.expires_at, sessions.last_used_at,
-    sessions.created_at
+    sessions.created_at, us.rate_source, us.primary_currency, us.language, us.theme,
+    -- coalesced, as the bool override of the columns cannot hold NULL
+    coalesce(us.show_minor_units, 0) AS show_minor_units,
+    coalesce(us.auto_category_rules, 0) AS auto_category_rules
 FROM sessions
 JOIN users ON users.id = sessions.user_id
+LEFT JOIN user_settings AS us ON us.user_id = users.id
 WHERE sessions.token_hash = ?
 `
 
 type GetSessionRow struct {
-	User       User
-	ID         int64
-	UserAgent  string
-	ExpiresAt  int64
-	LastUsedAt int64
-	CreatedAt  int64
+	User              User
+	ID                int64
+	UserAgent         string
+	ExpiresAt         int64
+	LastUsedAt        int64
+	CreatedAt         int64
+	RateSource        sql.NullString
+	PrimaryCurrency   sql.NullString
+	Language          sql.NullString
+	Theme             sql.NullString
+	ShowMinorUnits    bool
+	AutoCategoryRules bool
 }
 
+// the settings are NULL for a user who never changed them
 func (q *Queries) GetSession(ctx context.Context, tokenHash string) (GetSessionRow, error) {
 	row := q.db.QueryRowContext(ctx, getSession, tokenHash)
 	var i GetSessionRow
@@ -397,6 +408,12 @@ func (q *Queries) GetSession(ctx context.Context, tokenHash string) (GetSessionR
 		&i.ExpiresAt,
 		&i.LastUsedAt,
 		&i.CreatedAt,
+		&i.RateSource,
+		&i.PrimaryCurrency,
+		&i.Language,
+		&i.Theme,
+		&i.ShowMinorUnits,
+		&i.AutoCategoryRules,
 	)
 	return i, err
 }
@@ -523,26 +540,44 @@ func (q *Queries) ListRecoveryCodesByPrefix(ctx context.Context, arg ListRecover
 }
 
 const listSessions = `-- name: ListSessions :many
-SELECT id, user_id, token_hash, user_agent, expires_at, last_used_at, created_at FROM sessions WHERE user_id = ? ORDER BY id DESC
+SELECT
+    id, user_agent, expires_at, last_used_at, created_at,
+    token_hash = ?1 AS is_current
+FROM sessions
+WHERE user_id = ?2
+ORDER BY id DESC
 `
 
-func (q *Queries) ListSessions(ctx context.Context, userID int64) ([]Session, error) {
-	rows, err := q.db.QueryContext(ctx, listSessions, userID)
+type ListSessionsParams struct {
+	TokenHash string
+	UserID    int64
+}
+
+type ListSessionsRow struct {
+	ID         int64
+	UserAgent  string
+	ExpiresAt  int64
+	LastUsedAt int64
+	CreatedAt  int64
+	IsCurrent  bool
+}
+
+func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]ListSessionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSessions, arg.TokenHash, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Session
+	var items []ListSessionsRow
 	for rows.Next() {
-		var i Session
+		var i ListSessionsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.UserID,
-			&i.TokenHash,
 			&i.UserAgent,
 			&i.ExpiresAt,
 			&i.LastUsedAt,
 			&i.CreatedAt,
+			&i.IsCurrent,
 		); err != nil {
 			return nil, err
 		}

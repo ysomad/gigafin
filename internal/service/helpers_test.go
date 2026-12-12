@@ -63,6 +63,8 @@ func newServices(t *testing.T, store *repository.Store, clock timex.Clock, opts 
 	}
 	s, err := service.New(store, clock, slog.New(slog.DiscardHandler), opts)
 	require.NoError(t, err)
+	// before the store of the test closes, cleanups running last first
+	t.Cleanup(s.Auth.Wait)
 	return s
 }
 

@@ -13,6 +13,8 @@ type opList struct {
 	// successfully at BankSyncAt, zero before the first successful sync.
 	BankSync   bool
 	BankSyncAt time.Time
+	// SyncDue is set when opening the list syncs a bank, see domain.BankState.
+	SyncDue bool
 	// Mismatched are the bank accounts whose balance differs from the account each
 	// syncs with.
 	Mismatched []domain.BankAccount
@@ -22,11 +24,12 @@ type opList struct {
 	Filtered   bool
 	// FilterCount is the number of Filter fields set in the filter dialog, all but Query.
 	FilterCount int
-	Accounts    []domain.Account
-	AccByID     map[int64]domain.Account
-	Categories  []domain.Category
-	Cats        map[int64]domain.Category
-	Tags        []string
+	// AccByID are the accounts of Mismatched; Accounts, Categories and Tags are of the
+	// filter dialog only.
+	AccByID    map[int64]domain.Account
+	Accounts   []domain.Account
+	Categories []domain.Category
+	Tags       []string
 	// RunURL runs rules on the operations matching Filter.
 	RunURL string
 	// ResetURL lists all operations in the order of Filter.
@@ -67,11 +70,8 @@ type opForm struct {
 	Accounts   []domain.Account
 	Categories []domain.Category
 	AllTags    []string
-	// SplitParts are the other parts of the split the operation is a part of, shown
-	// with Cats and AccByID.
+	// SplitParts are the other parts of the split the operation is a part of.
 	SplitParts []domain.Operation
-	Cats       map[int64]domain.Category
-	AccByID    map[int64]domain.Account
 }
 
 // switchType makes the form of the stored operation op, switched from type from, a
@@ -102,8 +102,6 @@ func (f *opForm) switchType(op domain.Operation, from, to domain.OpType) {
 // the first one until the page is posted.
 type opSplit struct {
 	Op         domain.Operation
-	Cats       map[int64]domain.Category
-	AccByID    map[int64]domain.Account
 	Amount     string
 	Parts      []splitPart
 	Categories []domain.Category

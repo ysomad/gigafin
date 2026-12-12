@@ -168,7 +168,7 @@ func ErrText(d i18n.Dicts, lang string, err error) string {
 
 // OpCategory is the first line of op in a list: its category, or its kind for a
 // transfer or a balance adjustment.
-func OpCategory(ctx context.Context, op domain.Operation, cats map[int64]domain.Category) string {
+func OpCategory(ctx context.Context, op domain.Operation) string {
 	switch {
 	case op.Type == domain.OpTransfer:
 		return T(ctx, "Transfer")
@@ -177,17 +177,16 @@ func OpCategory(ctx context.Context, op domain.Operation, cats map[int64]domain.
 	case op.CategoryID == 0:
 		return T(ctx, "No category")
 	default:
-		return cats[op.CategoryID].Name
+		return op.Category.Name
 	}
 }
 
 // OpAccounts is the account of op in a list, both accounts of a transfer.
-func OpAccounts(op domain.Operation, accounts map[int64]domain.Account) string {
-	acc := accounts[op.AccountID].Name
+func OpAccounts(op domain.Operation) string {
 	if op.Type == domain.OpTransfer {
-		return acc + " → " + accounts[op.ToAccountID].Name
+		return op.AccountName + " → " + op.ToAccountName
 	}
-	return acc
+	return op.AccountName
 }
 
 // OpAmount formats the amount of op signed: an expense negative, a positive amount

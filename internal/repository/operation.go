@@ -207,15 +207,7 @@ func (r *Operations) Get(ctx context.Context, userID, id int64) (domain.Operatio
 	if err != nil {
 		return domain.Operation{}, notFound(err, "operation")
 	}
-	op, err := operationFromRow(row.Operation, row.Currency)
-	if err != nil {
-		return domain.Operation{}, err
-	}
-	ops := []domain.Operation{op}
-	if err := r.loadTags(ctx, ops); err != nil {
-		return domain.Operation{}, err
-	}
-	return ops[0], nil
+	return listedOperationFromRow(sqlc.ListOperationsRow(row))
 }
 
 // ByIDs returns the user's operations of ids by id; ids of none are left out.
@@ -241,22 +233,21 @@ func (r *Operations) ByIDs(ctx context.Context, userID int64, ids []int64) (map[
 }
 
 // ByOrigin returns the parts of the split of originID, in the order they were created.
-func (r *Operations) ByOrigin(ctx context.Context, userID, originID int64) ([]domain.Operation, error) {
+// ByOrigin returns the parts of split originID but exceptID, 0 for none.
+func (r *Operations) ByOrigin(ctx context.Context, userID, originID, exceptID int64) ([]domain.Operation, error) {
 	rows, err := r.q.ListOperationsByOrigin(ctx, sqlc.ListOperationsByOriginParams{
 		UserID:   userID,
 		OriginID: sql.NullInt64{Int64: originID, Valid: true},
+		ExceptID: exceptID,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("list operations by origin: %w", err)
 	}
 	ops := make([]domain.Operation, len(rows))
 	for i, row := range rows {
-		if ops[i], err = operationFromRow(row.Operation, row.Currency); err != nil {
+		if ops[i], err = listedOperationFromRow(sqlc.ListOperationsRow(row)); err != nil {
 			return nil, err
 		}
-	}
-	if err := r.loadTags(ctx, ops); err != nil {
-		return nil, err
 	}
 	return ops, nil
 }
@@ -329,20 +320,15 @@ func (r *Operations) List(
 	}
 	ops := make([]domain.Operation, len(rows))
 	for i, row := range rows {
-		op, err := operationFromRow(row.Operation, row.Currency)
-		if err != nil {
+		if ops[i], err = listedOperationFromRow(row); err != nil {
 			return nil, err
 		}
-		ops[i] = op
-	}
-	if err := r.loadTags(ctx, ops); err != nil {
-		return nil, err
 	}
 	return ops, nil
 }
 
-// Sum totals operations matching f per type and currency.
-func (r *Operations) Sum(ctx context.Context, userID int64, f domain.Filter) ([]domain.TypeSum, error) {
+// Sum totals the income and expense of operations matching f per currency.
+func (r *Operations) Sum(ctx context.Context, userID int64, f domain.Filter) ([]domain.CashFlow, error) {
 	params, err := filterParams(userID, f)
 	if err != nil {
 		return nil, err
@@ -351,15 +337,17 @@ func (r *Operations) Sum(ctx context.Context, userID int64, f domain.Filter) ([]
 	if err != nil {
 		return nil, fmt.Errorf("sum filtered operations: %w", err)
 	}
-	out := make([]domain.TypeSum, len(rows))
+	out := make([]domain.CashFlow, len(rows))
 	for i, s := range rows {
-		total, err := money.FromMinor(s.Total, s.Currency)
+		income, err := money.FromMinor(s.Income, s.Currency)
 		if err != nil {
-			return nil, fmt.Errorf("total: %w", err)
+			return nil, fmt.Errorf("income: %w", err)
 		}
-		out[i] = domain.TypeSum{
-			Type: domain.OpType(s.Type), Currency: s.Currency, Total: total,
+		expense, err := money.FromMinor(s.Expense, s.Currency)
+		if err != nil {
+			return nil, fmt.Errorf("expense: %w", err)
 		}
+		out[i] = domain.CashFlow{Currency: s.Currency, Income: income, Expense: expense}
 	}
 	return out, nil
 }
@@ -541,14 +529,14 @@ func (r *Operations) SumByCategory(
 			return nil, fmt.Errorf("total: %w", err)
 		}
 		out[i] = domain.CategorySum{
-			CategoryID: s.CategoryID, Currency: s.Currency, Total: total,
+			CategoryID: s.CategoryID.Int64, Currency: s.Currency, Total: total,
 		}
 	}
 	return out, nil
 }
 
-// SumByMonth totals operations per month, type and currency between the dates,
-// inclusive.
+// SumByMonth totals operations per month, type, category and currency between the
+// dates, inclusive.
 func (r *Operations) SumByMonth(
 	ctx context.Context, userID int64, from, to time.Time,
 ) ([]domain.MonthSum, error) {
@@ -569,37 +557,8 @@ func (r *Operations) SumByMonth(
 			return nil, fmt.Errorf("month %q: %w", s.Month, err)
 		}
 		out[i] = domain.MonthSum{
-			Month: month, Type: domain.OpType(s.Type), Currency: s.Currency,
-			Total: total,
-		}
-	}
-	return out, nil
-}
-
-// SumByCategoryMonth totals categorized operations per category, month and currency
-// between the dates, inclusive.
-func (r *Operations) SumByCategoryMonth(
-	ctx context.Context, userID int64, from, to time.Time,
-) ([]domain.CategoryMonthSum, error) {
-	rows, err := r.q.SumOperationsByCategoryMonth(ctx, sqlc.SumOperationsByCategoryMonthParams{
-		UserID: userID, DateFrom: timex.FormatDate(from), DateTo: timex.FormatDate(to),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("sum operations by category and month: %w", err)
-	}
-	out := make([]domain.CategoryMonthSum, len(rows))
-	for i, s := range rows {
-		total, err := money.FromMinor(s.Total, s.Currency)
-		if err != nil {
-			return nil, fmt.Errorf("total: %w", err)
-		}
-		month, err := timex.ParseMonth(s.Month)
-		if err != nil {
-			return nil, fmt.Errorf("month %q: %w", s.Month, err)
-		}
-		out[i] = domain.CategoryMonthSum{
-			CategoryID: s.CategoryID, Month: month, Currency: s.Currency,
-			Total: total,
+			Month: month, Type: domain.OpType(s.Type), CategoryID: s.CategoryID.Int64,
+			Currency: s.Currency, Total: total,
 		}
 	}
 	return out, nil
@@ -607,8 +566,10 @@ func (r *Operations) SumByCategoryMonth(
 
 // SumByPayee totals operations with a payee per payee, type and currency between the
 // dates, inclusive.
-func (r *Operations) SumByPayee(
-	ctx context.Context, userID int64, from, to time.Time,
+// TopPayees returns the n payees that took the most between the dates, inclusive, per
+// currency, largest first.
+func (r *Operations) TopPayees(
+	ctx context.Context, userID int64, from, to time.Time, n int,
 ) ([]domain.PayeeSum, error) {
 	rows, err := r.q.SumOperationsByPayee(ctx, sqlc.SumOperationsByPayeeParams{
 		UserID: userID, DateFrom: timex.FormatDate(from), DateTo: timex.FormatDate(to),
@@ -616,26 +577,27 @@ func (r *Operations) SumByPayee(
 	if err != nil {
 		return nil, fmt.Errorf("sum operations by payee: %w", err)
 	}
-	out := make([]domain.PayeeSum, len(rows))
-	for i, s := range rows {
+	var out []domain.PayeeSum
+	// sqlc cannot parse the window function that would rank them in the query
+	seen := make(map[string]int)
+	for _, s := range rows {
+		if seen[s.Currency] == n {
+			continue
+		}
+		seen[s.Currency]++
 		total, err := money.FromMinor(s.Total, s.Currency)
 		if err != nil {
 			return nil, fmt.Errorf("total: %w", err)
 		}
-		out[i] = domain.PayeeSum{
-			Payee: s.Payee, Type: domain.OpType(s.Type), Currency: s.Currency,
-			Total: total, Count: s.Ops,
-		}
+		out = append(out, domain.PayeeSum{Payee: s.Payee.String, Currency: s.Currency, Total: total, Count: s.Ops})
 	}
 	return out, nil
 }
 
-// BalanceChanges returns how much the balance of each account changed per month up to
-// the end of date to, oldest month first.
-func (r *Operations) BalanceChanges(ctx context.Context, userID int64, to time.Time) ([]domain.BalanceChange, error) {
-	rows, err := r.q.SumBalanceChangesByMonth(ctx, sqlc.SumBalanceChangesByMonthParams{
-		UserID: userID, DateTo: timex.FormatDate(to),
-	})
+// BalanceChanges returns how much the balance of each account changed per month,
+// oldest month first.
+func (r *Operations) BalanceChanges(ctx context.Context, userID int64) ([]domain.BalanceChange, error) {
+	rows, err := r.q.SumBalanceChangesByMonth(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("sum balance changes by month: %w", err)
 	}
@@ -655,6 +617,31 @@ func (r *Operations) BalanceChanges(ctx context.Context, userID int64, to time.T
 		}
 	}
 	return out, nil
+}
+
+// listedOperationFromRow is the operation of a read that lists it, the same columns
+// for every such read.
+func listedOperationFromRow(row sqlc.ListOperationsRow) (domain.Operation, error) {
+	op, err := operationFromRow(row.Operation, row.Currency)
+	if err != nil {
+		return domain.Operation{}, err
+	}
+	op.AccountName, op.ToAccountName = row.AccountName, row.ToAccountName.String
+	if op.CategoryID != 0 {
+		op.Category = domain.Category{
+			ID:   op.CategoryID,
+			Name: row.CategoryName.String,
+			Icon: domain.Icon{
+				Kind:  domain.IconKind(row.CategoryIconKind.String),
+				Value: row.CategoryIcon.String,
+				Color: row.CategoryIconColor.String,
+			},
+		}
+	}
+	if row.Tags != "" {
+		op.Tags = strings.Split(row.Tags, ",")
+	}
+	return op, nil
 }
 
 func operationFromRow(row sqlc.Operation, currency string) (domain.Operation, error) {

@@ -49,15 +49,15 @@ templ CategoryIcon(c domain.Category, size int) {
 	}
 }
 
-// OpIcon is the icon of the category of op, of cats, a muted icon for a transfer or an
+// OpIcon is the icon of the category of op, a muted icon for a transfer or an
 // adjustment.
-templ OpIcon(op domain.Operation, cats map[int64]domain.Category, size int) {
+templ OpIcon(op domain.Operation, size int) {
 	switch op.Type {
 		case domain.OpTransfer:
 			@BuiltinIcon("arrows-right-left", "", size)
 		case domain.OpAdjustment:
 			@BuiltinIcon("adjustments-horizontal", "", size)
 		default:
-			@CategoryIcon(cats[op.CategoryID], size)
+			@CategoryIcon(op.Category, size)
 	}
 }

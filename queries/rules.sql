@@ -18,9 +18,6 @@ SELECT * FROM rules WHERE user_id = ? ORDER BY id;
 -- name: ListRulesAfter :many
 SELECT * FROM rules WHERE user_id = ? AND id > ? ORDER BY id LIMIT ?;
 
--- name: CountRules :one
-SELECT COUNT(*) FROM rules WHERE user_id = ?;
-
 -- name: DeleteRule :execrows
 DELETE FROM rules WHERE id = ? AND user_id = ?;
 

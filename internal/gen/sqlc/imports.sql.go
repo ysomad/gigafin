@@ -158,6 +158,22 @@ func (q *Queries) GetImport(ctx context.Context, arg GetImportParams) (Import, e
 	return i, err
 }
 
+const getImportRowPair = `-- name: GetImportRowPair :one
+SELECT pair_row_id FROM import_rows WHERE import_id = ? AND id = ?
+`
+
+type GetImportRowPairParams struct {
+	ImportID int64
+	ID       int64
+}
+
+func (q *Queries) GetImportRowPair(ctx context.Context, arg GetImportRowPairParams) (sql.NullInt64, error) {
+	row := q.db.QueryRowContext(ctx, getImportRowPair, arg.ImportID, arg.ID)
+	var pair_row_id sql.NullInt64
+	err := row.Scan(&pair_row_id)
+	return pair_row_id, err
+}
+
 const listAccountMap = `-- name: ListAccountMap :many
 SELECT m.source_name, m.currency AS map_currency, a.id, a.user_id, a.name, a.currency, a.kind, a.credit_limit, a.archived_at, a.created_at
 FROM import_account_map AS m

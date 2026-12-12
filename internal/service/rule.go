@@ -62,33 +62,27 @@ func (s *Rules) Categorize(
 	return out, nil
 }
 
-func (s *Rules) Count(ctx context.Context, userID int64) (int, error) {
-	n, err := s.store.Read().Rules.Count(ctx, userID)
-	return int(n), err
-}
-
-// List returns the user's rules matching f, oldest first.
-func (s *Rules) List(ctx context.Context, userID int64, f domain.RuleFilter) ([]domain.Rule, error) {
+// List returns the user's rules matching f, oldest first, and the number of all
+// their rules. tree is the user's category tree, of the names f matches; unused
+// when f is not filtered.
+func (s *Rules) List(
+	ctx context.Context, userID int64, f domain.RuleFilter, tree []domain.Category,
+) ([]domain.Rule, int, error) {
 	if err := f.Validate(); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	r := s.store.Read()
-	rules, err := r.Rules.List(ctx, userID)
+	rules, err := s.store.Read().Rules.List(ctx, userID)
 	if err != nil || !f.IsFiltered() {
-		return rules, err
+		return rules, len(rules), err
 	}
-	cats, err := r.Categories.List(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	names := domain.CategoryNames(domain.NewTree(cats))
+	names := domain.CategoryNames(tree)
 	var out []domain.Rule
 	for _, rule := range rules {
 		if f.Matches(rule, names) {
 			out = append(out, rule)
 		}
 	}
-	return out, nil
+	return out, len(rules), nil
 }
 
 // Page returns a page of the user's rules, oldest first, and the cursor of the next

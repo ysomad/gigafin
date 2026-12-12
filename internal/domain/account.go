@@ -215,19 +215,3 @@ func AccountsByID(accounts []Account) map[int64]Account {
 	}
 	return m
 }
-
-// AccountCurrencies returns the sorted currencies of active accounts, or every
-// supported currency when there are none.
-func AccountCurrencies(accounts []Account) []string {
-	var out []string
-	for _, a := range accounts {
-		if !a.Archived && !slices.Contains(out, a.Currency) {
-			out = append(out, a.Currency)
-		}
-	}
-	if len(out) == 0 {
-		return money.Currencies()
-	}
-	slices.Sort(out)
-	return out
-}

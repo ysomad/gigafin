@@ -48,15 +48,9 @@ func (h *Handler) rules(w http.ResponseWriter, r *http.Request, user domain.User
 	if err != nil {
 		return err
 	}
-	rules, err := h.app.Svc.Rules.List(r.Context(), user.ID, f)
+	rules, total, err := h.app.Svc.Rules.List(r.Context(), user.ID, f, tree)
 	if err != nil {
 		return err
-	}
-	total := len(rules)
-	if f.IsFiltered() {
-		if total, err = h.app.Svc.Rules.Count(r.Context(), user.ID); err != nil {
-			return err
-		}
 	}
 	accounts, err := h.app.Svc.Accounts.List(r.Context(), user.ID)
 	if err != nil {
@@ -439,16 +433,7 @@ func (h *Handler) previewRule(w http.ResponseWriter, r *http.Request, user domai
 	if err != nil {
 		return err
 	}
-	tree, err := h.app.Svc.Categories.Tree(r.Context(), user.ID)
-	if err != nil {
-		return err
-	}
-	accounts, err := h.app.Svc.Accounts.List(r.Context(), user.ID)
-	if err != nil {
-		return err
-	}
-	d.Total, d.Days, d.Cats = total, kit.GroupByDay(ops), domain.CategoriesByID(tree)
-	d.AccByID = domain.AccountsByID(accounts)
+	d.Total, d.Days = total, kit.GroupByDay(ops)
 	return h.app.Fragment(w, r, http.StatusOK, previewList(d))
 }
 

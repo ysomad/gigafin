@@ -782,7 +782,7 @@ func categoryPage(v kit.Page, d categoryData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = kit.OpRows(d.Days, d.Cats, d.AccByID, d.MoreURL).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = kit.OpRows(d.Days, d.MoreURL).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

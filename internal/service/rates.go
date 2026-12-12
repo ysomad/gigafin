@@ -39,7 +39,7 @@ type Rates struct {
 // of the user to today, and returns how many daily rates it stored. A currency that
 // fails does not stop the others; their errors are joined.
 func (s *Rates) Sync(ctx context.Context) (int, error) {
-	users, err := s.store.Read().Rates.Users(ctx)
+	users, err := s.store.Read().Rates.Users(ctx, 0 /* every user */)
 	if err != nil {
 		return 0, err
 	}
@@ -47,11 +47,10 @@ func (s *Rates) Sync(ctx context.Context) (int, error) {
 }
 
 func (s *Rates) SyncUser(ctx context.Context, userID int64) (int, error) {
-	users, err := s.store.Read().Rates.Users(ctx)
+	users, err := s.store.Read().Rates.Users(ctx, userID)
 	if err != nil {
 		return 0, err
 	}
-	users = slices.DeleteFunc(users, func(u repository.RateUser) bool { return u.UserID != userID })
 	return s.sync(ctx, users)
 }
 
@@ -120,35 +119,13 @@ func (s *Rates) sync(ctx context.Context, users []repository.RateUser) (int, err
 	return stored, errors.Join(errs...)
 }
 
-// Latest returns the last stored rate of each currency of the user's rate source, none
-// when the user has rates off.
-func (s *Rates) Latest(ctx context.Context, userID int64) ([]domain.Rate, error) {
-	settings, err := s.store.Read().Settings.Get(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	if settings.RateSource == domain.RateSourceNone {
+// Latest returns the last stored rate of each currency of src, the user's rate source,
+// none when rates are off.
+func (s *Rates) Latest(ctx context.Context, userID int64, src domain.RateSource) ([]domain.Rate, error) {
+	if src == domain.RateSourceNone {
 		return nil, nil
 	}
-	return s.store.Read().Rates.Latest(ctx, userID, settings.RateSource)
-}
-
-// Currencies returns the currencies the user needs rates of, none when the user has
-// rates off or every account and the primary currency are in the pivot currency.
-func (s *Rates) Currencies(ctx context.Context, userID int64) ([]string, error) {
-	settings, err := s.store.Read().Settings.Get(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	accounts, err := s.store.Read().Accounts.List(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	currencies := make([]string, len(accounts))
-	for i, a := range accounts {
-		currencies[i] = a.Currency
-	}
-	return domain.RateCurrencies(settings.RateSource, settings.PrimaryCurrency, currencies), nil
+	return s.store.Read().Rates.Latest(ctx, userID, src)
 }
 
 // Set stores the rate of currency on date entered by the user, priced in the pivot

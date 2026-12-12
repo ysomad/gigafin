@@ -108,7 +108,7 @@ func TestBuildCategoryTrends(t *testing.T) {
 		{ID: 3, Name: "Home", Kind: domain.KindExpense},
 		{ID: 4, Name: "Work", Kind: domain.KindIncome},
 	})
-	sums := []domain.CategoryMonthSum{
+	sums := []domain.MonthSum{
 		{CategoryID: 1, Month: month("2026-09"), Currency: "RUB", Total: money.FromInt(100)},
 		{CategoryID: 2, Month: month("2026-09"), Currency: "RUB", Total: money.FromInt(50)},
 		{CategoryID: 2, Month: month("2026-11"), Currency: "RUB", Total: money.FromInt(30)},
@@ -154,25 +154,6 @@ func TestBuildNetWorth(t *testing.T) {
 	assert.Equal(t, "1000", rub.Months[0].Balance.String(), "changes before from count")
 	assert.Equal(t, "700", rub.Months[1].Balance.String(), "debts subtract")
 	assert.Equal(t, "750", rub.Months[2].Balance.String())
-}
-
-func TestTopPayees(t *testing.T) {
-	t.Parallel()
-
-	sums := []domain.PayeeSum{
-		{Payee: "A", Type: domain.OpExpense, Currency: "RUB", Total: money.FromInt(10)},
-		{Payee: "B", Type: domain.OpExpense, Currency: "RUB", Total: money.FromInt(30)},
-		{Payee: "C", Type: domain.OpExpense, Currency: "RUB", Total: money.FromInt(20)},
-		{Payee: "Boss", Type: domain.OpIncome, Currency: "RUB", Total: money.FromInt(900)},
-		{Payee: " ", Type: domain.OpExpense, Currency: "RUB", Total: money.FromInt(900)},
-		{Payee: "D", Type: domain.OpExpense, Currency: "USD", Total: money.FromInt(1)},
-	}
-
-	top := domain.TopPayees(sums, 2)
-	require.Len(t, top, 3)
-	assert.Equal(t, "B", top[0].Payee)
-	assert.Equal(t, "C", top[1].Payee)
-	assert.Equal(t, "D", top[2].Payee)
 }
 
 func TestTrendsWithoutMonths(t *testing.T) {

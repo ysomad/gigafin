@@ -26,6 +26,9 @@ RETURNING id;
 -- name: ListImportRows :many
 SELECT * FROM import_rows WHERE import_id = ? ORDER BY line;
 
+-- name: GetImportRowPair :one
+SELECT pair_row_id FROM import_rows WHERE import_id = ? AND id = ?;
+
 -- name: SetImportRowPair :exec
 UPDATE import_rows SET pair_row_id = ? WHERE id = ?;
 

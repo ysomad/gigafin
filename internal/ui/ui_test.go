@@ -47,6 +47,7 @@ func newBrowser(t *testing.T, configure ...func(*ui.Config)) (browser, *service.
 		TOTPKey: bytes.Repeat([]byte{7}, 32),
 	})
 	require.NoError(t, err)
+	t.Cleanup(svc.Auth.Wait)
 	cfg := ui.Config{
 		Services: svc, Log: slog.New(slog.DiscardHandler), SessionTTL: _session.Max, MaxUploadSize: 10 << 20,
 	}
@@ -567,6 +568,7 @@ func TestPages_OK(t *testing.T) {
 		"/plans", "/plans?month=2026-10", "/plans/new?month=2026-10",
 		"/imports", "/imports/new", "/settings",
 		"/operations?type=expense&q=Mark", "/operations?min=1&max=1+000,50", "/operations/new?type=transfer",
+		"/operations/filter?type=expense&cat=-1&min=1",
 	} {
 		status, body := b.get(path)
 		assert.Equal(t, http.StatusOK, status, path+": "+body)
@@ -634,6 +636,10 @@ func TestOperation_Tags(t *testing.T) {
 	status, body = b.get("/operations?tag=trip&tag=nope")
 	require.Equal(t, http.StatusOK, status)
 	assert.Contains(t, visible(body), "-100 ₽", "the operation of the tag is listed")
+	assert.Contains(t, body, `name="tag" value="trip"`, "the tag filter is kept until the dialog loads")
+
+	status, body = b.get("/operations/filter?tag=trip&tag=nope")
+	require.Equal(t, http.StatusOK, status)
 	assert.Contains(t, body, `value="trip" checked`, "the tag filter is kept")
 }
 
@@ -815,7 +821,7 @@ func TestRevokeSession(t *testing.T) {
 	status, body = b.post("/settings/sessions/"+strconv.FormatInt(otherID, 10)+"/revoke", nil)
 	require.Equal(t, http.StatusOK, status, body)
 	assert.NotContains(t, body, "OtherBrowser/1.0")
-	_, err = svc.Auth.SessionUser(t.Context(), other.Token)
+	_, _, err = svc.Auth.SessionUser(t.Context(), other.Token)
 	require.ErrorIs(t, err, errors.ErrUnauthorized)
 }
 
@@ -941,6 +947,8 @@ func TestImportUpload(t *testing.T) {
 	status, body = b.get("/operations")
 	require.Equal(t, http.StatusOK, status)
 	assert.Contains(t, visible(body), "-1 040 ₽")
+	status, body = b.get("/operations/filter")
+	require.Equal(t, http.StatusOK, status)
 	assert.Contains(t, body, "Food / Groceries", `"Parent / Child" created a nested category`)
 }
 
@@ -1147,7 +1155,7 @@ func TestImportRates(t *testing.T) {
 	assert.Equal(t, http.StatusOK, status)
 	assert.Contains(t, body, "3 daily rates · 2 new · 1 change a stored rate")
 	assert.Contains(t, visible(body), "changed", "the carried 2 October rate replaces 85")
-	latest, err := svc.Rates.Latest(ctx, userID)
+	latest, err := svc.Rates.Latest(ctx, userID, domain.RateSourceCBR)
 	require.NoError(t, err)
 	require.Len(t, latest, 1)
 	assert.Equal(t, "2026-10-02", timex.FormatDate(latest[0].Date), "preview stores nothing")
@@ -1155,7 +1163,7 @@ func TestImportRates(t *testing.T) {
 	status, body = b.postFrom("/imports/rates/commit", "/imports/rates", form{"content": file})
 	assert.Equal(t, http.StatusOK, status)
 	assert.Contains(t, body, "Imported 3 daily rates.")
-	latest, err = svc.Rates.Latest(ctx, userID)
+	latest, err = svc.Rates.Latest(ctx, userID, domain.RateSourceCBR)
 	require.NoError(t, err)
 	require.Len(t, latest, 1)
 	assert.Equal(t, "2026-10-03", timex.FormatDate(latest[0].Date))
@@ -1251,7 +1259,7 @@ func TestRulesFlow(t *testing.T) {
 	assert.Contains(t, text, "Amount is between 100 | 500")
 	assert.Contains(t, text, "Set category Cafe")
 	assert.Contains(t, text, "Add tag coffee")
-	rules, err := svc.Rules.List(ctx, userID, domain.RuleFilter{})
+	rules, _, err := svc.Rules.List(ctx, userID, domain.RuleFilter{}, nil)
 	require.NoError(t, err)
 	require.Len(t, rules, 1)
 	assert.Equal(t, []string{"100", "500"}, rules[0].Conditions[1].Values)

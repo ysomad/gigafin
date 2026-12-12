@@ -297,25 +297,39 @@ func (r *Sessions) Create(
 	return nil
 }
 
-// Get returns the session with tokenHash, live or not.
+// Get returns the session with tokenHash, live or not, with its user's settings.
 func (r *Sessions) Get(ctx context.Context, tokenHash string) (domain.Session, error) {
 	row, err := r.q.GetSession(ctx, tokenHash)
 	if err != nil {
 		return domain.Session{}, notFound(err, "session")
 	}
-	return domain.Session{
+	sess := domain.Session{
 		ID:         row.ID,
 		User:       domain.NewUser(row.User.ID, row.User.Login, row.User.Timezone, domain.Role(row.User.Role)),
 		UserAgent:  row.UserAgent,
 		CreatedAt:  time.Unix(row.CreatedAt, 0),
 		ExpiresAt:  time.Unix(row.ExpiresAt, 0),
 		LastUsedAt: time.Unix(row.LastUsedAt, 0),
-	}, nil
+		Settings:   domain.DefaultSettings(),
+	}
+	// rate_source is NOT NULL, so it is NULL only without a settings row
+	if row.RateSource.Valid {
+		sess.Settings = domain.Settings{
+			ShowMinorUnits:    row.ShowMinorUnits,
+			RateSource:        domain.RateSource(row.RateSource.String),
+			PrimaryCurrency:   row.PrimaryCurrency.String,
+			Language:          row.Language.String,
+			AutoCategoryRules: row.AutoCategoryRules,
+			Theme:             domain.Theme(row.Theme.String),
+		}
+	}
+	return sess, nil
 }
 
-// List returns the user's sessions, live or not, newest first, without their User.
-func (r *Sessions) List(ctx context.Context, userID int64) ([]domain.Session, error) {
-	rows, err := r.q.ListSessions(ctx, userID)
+// List returns the user's sessions, live or not, newest first, without their User;
+// the one of tokenHash is Current.
+func (r *Sessions) List(ctx context.Context, userID int64, tokenHash string) ([]domain.Session, error) {
+	rows, err := r.q.ListSessions(ctx, sqlc.ListSessionsParams{TokenHash: tokenHash, UserID: userID})
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}
@@ -327,6 +341,7 @@ func (r *Sessions) List(ctx context.Context, userID int64) ([]domain.Session, er
 			CreatedAt:  time.Unix(s.CreatedAt, 0),
 			ExpiresAt:  time.Unix(s.ExpiresAt, 0),
 			LastUsedAt: time.Unix(s.LastUsedAt, 0),
+			Current:    s.IsCurrent,
 		}
 	}
 	return out, nil

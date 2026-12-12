@@ -125,9 +125,23 @@ func (q *Queries) DeleteUserOperations(ctx context.Context, userID int64) error 
 }
 
 const getOperation = `-- name: GetOperation :one
-SELECT o.id, o.user_id, o.type, o.account_id, o.to_account_id, o.category_id, o.origin_id, o.amount, o.date, o.time, o.payee, o.source_payee, o.note, o.mcc, o.import_id, o.import_hash, o.created_at, o.updated_at, a.currency
+SELECT
+    o.id, o.user_id, o.type, o.account_id, o.to_account_id, o.category_id, o.origin_id, o.amount, o.date, o.time, o.payee, o.source_payee, o.note, o.mcc, o.import_id, o.import_hash, o.created_at, o.updated_at, a.currency, a.name AS account_name,
+    ta.name AS to_account_name, c.name AS category_name, c.icon_kind AS category_icon_kind,
+    c.icon AS category_icon, c.icon_color AS category_icon_color,
+    -- tag names have no commas; the cast types the subquery for sqlc, which leaves it
+    -- any; group_concat keeps the order of the sorted subquery, as sqlc cannot parse
+    -- ORDER BY within it
+    cast(coalesce((
+        SELECT group_concat(s.name, ',') FROM (
+            SELECT t.name FROM operation_tags AS ot JOIN tags AS t ON t.id = ot.tag_id
+            WHERE ot.operation_id = o.id ORDER BY t.name
+        ) AS s
+    ), '') AS TEXT) AS tags
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
+LEFT JOIN accounts AS ta ON ta.id = o.to_account_id
+LEFT JOIN categories AS c ON c.id = o.category_id
 WHERE o.id = ? AND o.user_id = ?
 `
 
@@ -137,8 +151,15 @@ type GetOperationParams struct {
 }
 
 type GetOperationRow struct {
-	Operation Operation
-	Currency  string
+	Operation         Operation
+	Currency          string
+	AccountName       string
+	ToAccountName     sql.NullString
+	CategoryName      sql.NullString
+	CategoryIconKind  sql.NullString
+	CategoryIcon      sql.NullString
+	CategoryIconColor sql.NullString
+	Tags              string
 }
 
 func (q *Queries) GetOperation(ctx context.Context, arg GetOperationParams) (GetOperationRow, error) {
@@ -164,6 +185,13 @@ func (q *Queries) GetOperation(ctx context.Context, arg GetOperationParams) (Get
 		&i.Operation.CreatedAt,
 		&i.Operation.UpdatedAt,
 		&i.Currency,
+		&i.AccountName,
+		&i.ToAccountName,
+		&i.CategoryName,
+		&i.CategoryIconKind,
+		&i.CategoryIcon,
+		&i.CategoryIconColor,
+		&i.Tags,
 	)
 	return i, err
 }
@@ -175,9 +203,23 @@ WITH sort AS (
         cast(?22 AS INTEGER) AS by_amount
 )
 
-SELECT o.id, o.user_id, o.type, o.account_id, o.to_account_id, o.category_id, o.origin_id, o.amount, o.date, o.time, o.payee, o.source_payee, o.note, o.mcc, o.import_id, o.import_hash, o.created_at, o.updated_at, a.currency
+SELECT
+    o.id, o.user_id, o.type, o.account_id, o.to_account_id, o.category_id, o.origin_id, o.amount, o.date, o.time, o.payee, o.source_payee, o.note, o.mcc, o.import_id, o.import_hash, o.created_at, o.updated_at, a.currency, a.name AS account_name,
+    ta.name AS to_account_name, c.name AS category_name, c.icon_kind AS category_icon_kind,
+    c.icon AS category_icon, c.icon_color AS category_icon_color,
+    -- tag names have no commas; the cast types the subquery for sqlc, which leaves it
+    -- any; group_concat keeps the order of the sorted subquery, as sqlc cannot parse
+    -- ORDER BY within it
+    cast(coalesce((
+        SELECT group_concat(s.name, ',') FROM (
+            SELECT t.name FROM operation_tags AS ot JOIN tags AS t ON t.id = ot.tag_id
+            WHERE ot.operation_id = o.id ORDER BY t.name
+        ) AS s
+    ), '') AS TEXT) AS tags
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
+LEFT JOIN accounts AS ta ON ta.id = o.to_account_id
+LEFT JOIN categories AS c ON c.id = o.category_id
 CROSS JOIN sort
 WHERE
     o.user_id = ?1
@@ -198,7 +240,7 @@ WHERE
             WHERE c.user_id = ?1 AND instr(?6, ',' || c.parent_id || ',') > 0
         )
         OR (
-            cast(?7 AS INTEGER)
+            ?7
             AND o.type IN ('expense', 'income') AND o.category_id IS NULL
         )
     )
@@ -235,7 +277,7 @@ WHERE
             < (
                 cast(?16 AS INTEGER), cast(?17 AS TEXT),
                 cast(?18 AS TEXT), cast(?19 AS INTEGER),
-                cast(?15 AS INTEGER)
+                ?15
             )
         )
         OR (
@@ -245,9 +287,9 @@ WHERE
                 o.date, coalesce(o.time, ''), coalesce(o.origin_id, o.id), o.id
             )
             > (
-                cast(?16 AS INTEGER), cast(?17 AS TEXT),
-                cast(?18 AS TEXT), cast(?19 AS INTEGER),
-                cast(?15 AS INTEGER)
+                ?16, ?17,
+                ?18, ?19,
+                ?15
             )
         )
     )
@@ -291,8 +333,15 @@ type ListOperationsParams struct {
 }
 
 type ListOperationsRow struct {
-	Operation Operation
-	Currency  string
+	Operation         Operation
+	Currency          string
+	AccountName       string
+	ToAccountName     sql.NullString
+	CategoryName      sql.NullString
+	CategoryIconKind  sql.NullString
+	CategoryIcon      sql.NullString
+	CategoryIconColor sql.NullString
+	Tags              string
 }
 
 // the order is bound once here, as sqlc leaves arguments in ORDER BY unbound
@@ -348,6 +397,13 @@ func (q *Queries) ListOperations(ctx context.Context, arg ListOperationsParams) 
 			&i.Operation.CreatedAt,
 			&i.Operation.UpdatedAt,
 			&i.Currency,
+			&i.AccountName,
+			&i.ToAccountName,
+			&i.CategoryName,
+			&i.CategoryIconKind,
+			&i.CategoryIcon,
+			&i.CategoryIconColor,
+			&i.Tags,
 		); err != nil {
 			return nil, err
 		}
@@ -434,25 +490,48 @@ func (q *Queries) ListOperationsByIDs(ctx context.Context, arg ListOperationsByI
 }
 
 const listOperationsByOrigin = `-- name: ListOperationsByOrigin :many
-SELECT o.id, o.user_id, o.type, o.account_id, o.to_account_id, o.category_id, o.origin_id, o.amount, o.date, o.time, o.payee, o.source_payee, o.note, o.mcc, o.import_id, o.import_hash, o.created_at, o.updated_at, a.currency
+SELECT
+    o.id, o.user_id, o.type, o.account_id, o.to_account_id, o.category_id, o.origin_id, o.amount, o.date, o.time, o.payee, o.source_payee, o.note, o.mcc, o.import_id, o.import_hash, o.created_at, o.updated_at, a.currency, a.name AS account_name,
+    ta.name AS to_account_name, c.name AS category_name, c.icon_kind AS category_icon_kind,
+    c.icon AS category_icon, c.icon_color AS category_icon_color,
+    -- tag names have no commas; the cast types the subquery for sqlc, which leaves it
+    -- any; group_concat keeps the order of the sorted subquery, as sqlc cannot parse
+    -- ORDER BY within it
+    cast(coalesce((
+        SELECT group_concat(s.name, ',') FROM (
+            SELECT t.name FROM operation_tags AS ot JOIN tags AS t ON t.id = ot.tag_id
+            WHERE ot.operation_id = o.id ORDER BY t.name
+        ) AS s
+    ), '') AS TEXT) AS tags
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
-WHERE o.user_id = ? AND o.origin_id = ?
+LEFT JOIN accounts AS ta ON ta.id = o.to_account_id
+LEFT JOIN categories AS c ON c.id = o.category_id
+WHERE o.user_id = ?1 AND o.origin_id = ?2 AND o.id != ?3
 ORDER BY o.id
 `
 
 type ListOperationsByOriginParams struct {
 	UserID   int64
 	OriginID sql.NullInt64
+	ExceptID int64
 }
 
 type ListOperationsByOriginRow struct {
-	Operation Operation
-	Currency  string
+	Operation         Operation
+	Currency          string
+	AccountName       string
+	ToAccountName     sql.NullString
+	CategoryName      sql.NullString
+	CategoryIconKind  sql.NullString
+	CategoryIcon      sql.NullString
+	CategoryIconColor sql.NullString
+	Tags              string
 }
 
+// except_id leaves out one part, 0 none
 func (q *Queries) ListOperationsByOrigin(ctx context.Context, arg ListOperationsByOriginParams) ([]ListOperationsByOriginRow, error) {
-	rows, err := q.db.QueryContext(ctx, listOperationsByOrigin, arg.UserID, arg.OriginID)
+	rows, err := q.db.QueryContext(ctx, listOperationsByOrigin, arg.UserID, arg.OriginID, arg.ExceptID)
 	if err != nil {
 		return nil, err
 	}
@@ -480,6 +559,13 @@ func (q *Queries) ListOperationsByOrigin(ctx context.Context, arg ListOperations
 			&i.Operation.CreatedAt,
 			&i.Operation.UpdatedAt,
 			&i.Currency,
+			&i.AccountName,
+			&i.ToAccountName,
+			&i.CategoryName,
+			&i.CategoryIconKind,
+			&i.CategoryIcon,
+			&i.CategoryIconColor,
+			&i.Tags,
 		); err != nil {
 			return nil, err
 		}
@@ -601,7 +687,7 @@ func (q *Queries) SetOperationOrigin(ctx context.Context, arg SetOperationOrigin
 
 const sumBalanceChangesByMonth = `-- name: SumBalanceChangesByMonth :many
 SELECT
-    cast(c.month AS TEXT) AS month, c.account_id, cast(c.currency AS TEXT) AS currency,
+    c.month, c.account_id, c.currency,
     cast(sum(c.delta) AS INTEGER) AS total
 FROM (
     SELECT
@@ -609,21 +695,16 @@ FROM (
         CASE WHEN o.type IN ('expense', 'transfer') THEN -o.amount ELSE o.amount END AS delta
     FROM operations AS o
     JOIN accounts AS a ON a.id = o.account_id
-    WHERE o.user_id = ?1 AND o.date <= ?2
+    WHERE o.user_id = ?1
     UNION ALL
     SELECT substr(o.date, 1, 7), a.id, a.currency, o.amount
     FROM operations AS o
     JOIN accounts AS a ON a.id = o.to_account_id
-    WHERE o.user_id = ?1 AND o.date <= ?2
+    WHERE o.user_id = ?1
 ) AS c
 GROUP BY c.month, c.account_id, c.currency
 ORDER BY c.month
 `
-
-type SumBalanceChangesByMonthParams struct {
-	UserID int64
-	DateTo string
-}
 
 type SumBalanceChangesByMonthRow struct {
 	Month     string
@@ -632,10 +713,10 @@ type SumBalanceChangesByMonthRow struct {
 	Total     int64
 }
 
-// balance changes of each account per month up to date_to, with the signs of the
-// account_balances view
-func (q *Queries) SumBalanceChangesByMonth(ctx context.Context, arg SumBalanceChangesByMonthParams) ([]SumBalanceChangesByMonthRow, error) {
-	rows, err := q.db.QueryContext(ctx, sumBalanceChangesByMonth, arg.UserID, arg.DateTo)
+// balance changes of each account per month, with the signs of the account_balances
+// view; its first and last months are those of the first and last operations
+func (q *Queries) SumBalanceChangesByMonth(ctx context.Context, userID int64) ([]SumBalanceChangesByMonthRow, error) {
+	rows, err := q.db.QueryContext(ctx, sumBalanceChangesByMonth, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -663,7 +744,10 @@ func (q *Queries) SumBalanceChangesByMonth(ctx context.Context, arg SumBalanceCh
 }
 
 const sumFilteredOperations = `-- name: SumFilteredOperations :many
-SELECT o.type, a.currency, cast(sum(o.amount) AS INTEGER) AS total
+SELECT
+    a.currency,
+    cast(sum(CASE WHEN o.type = 'income' THEN o.amount ELSE 0 END) AS INTEGER) AS income,
+    cast(sum(CASE WHEN o.type = 'expense' THEN o.amount ELSE 0 END) AS INTEGER) AS expense
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
 WHERE
@@ -682,7 +766,7 @@ WHERE
             WHERE c.user_id = ?1 AND instr(?6, ',' || c.parent_id || ',') > 0
         )
         OR (
-            cast(?7 AS INTEGER)
+            ?7
             AND o.type IN ('expense', 'income') AND o.category_id IS NULL
         )
     )
@@ -702,7 +786,9 @@ WHERE
         WHERE t.user_id = ?1 AND instr(?14, ',' || t.name || ',') > 0
     )
     OR ?14 IS NULL)
-GROUP BY o.type, a.currency
+    AND o.type IN ('income', 'expense')
+GROUP BY a.currency
+ORDER BY a.currency
 `
 
 type SumFilteredOperationsParams struct {
@@ -723,13 +809,13 @@ type SumFilteredOperationsParams struct {
 }
 
 type SumFilteredOperationsRow struct {
-	Type     string
 	Currency string
-	Total    int64
+	Income   int64
+	Expense  int64
 }
 
-// totals of the operations ListOperations matches, by type and currency; keep the
-// conditions the same
+// income and expense of the operations ListOperations matches, by currency; keep the
+// conditions the same, but the last one, as transfers and adjustments are neither
 func (q *Queries) SumFilteredOperations(ctx context.Context, arg SumFilteredOperationsParams) ([]SumFilteredOperationsRow, error) {
 	rows, err := q.db.QueryContext(ctx, sumFilteredOperations,
 		arg.UserID,
@@ -754,7 +840,7 @@ func (q *Queries) SumFilteredOperations(ctx context.Context, arg SumFilteredOper
 	var items []SumFilteredOperationsRow
 	for rows.Next() {
 		var i SumFilteredOperationsRow
-		if err := rows.Scan(&i.Type, &i.Currency, &i.Total); err != nil {
+		if err := rows.Scan(&i.Currency, &i.Income, &i.Expense); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -769,7 +855,7 @@ func (q *Queries) SumFilteredOperations(ctx context.Context, arg SumFilteredOper
 }
 
 const sumOperationsByCategory = `-- name: SumOperationsByCategory :many
-SELECT cast(o.category_id AS INTEGER) AS category_id, a.currency, cast(sum(o.amount) AS INTEGER) AS total
+SELECT o.category_id, a.currency, cast(sum(o.amount) AS INTEGER) AS total
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
 WHERE
@@ -785,7 +871,7 @@ type SumOperationsByCategoryParams struct {
 }
 
 type SumOperationsByCategoryRow struct {
-	CategoryID int64
+	CategoryID sql.NullInt64
 	Currency   string
 	Total      int64
 }
@@ -813,42 +899,43 @@ func (q *Queries) SumOperationsByCategory(ctx context.Context, arg SumOperations
 	return items, nil
 }
 
-const sumOperationsByCategoryMonth = `-- name: SumOperationsByCategoryMonth :many
+const sumOperationsByMonth = `-- name: SumOperationsByMonth :many
 SELECT
-    cast(substr(o.date, 1, 7) AS TEXT) AS month, cast(o.category_id AS INTEGER) AS category_id, a.currency,
+    substr(o.date, 1, 7) AS month, o.type, o.category_id, a.currency,
     cast(sum(o.amount) AS INTEGER) AS total
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
-WHERE
-    o.user_id = ?1 AND o.date >= ?2 AND o.date <= ?3
-    AND o.category_id IS NOT NULL
-GROUP BY month, o.category_id, a.currency
+WHERE o.user_id = ?1 AND o.date >= ?2 AND o.date <= ?3
+GROUP BY month, o.type, o.category_id, a.currency
+ORDER BY month
 `
 
-type SumOperationsByCategoryMonthParams struct {
+type SumOperationsByMonthParams struct {
 	UserID   int64
 	DateFrom string
 	DateTo   string
 }
 
-type SumOperationsByCategoryMonthRow struct {
+type SumOperationsByMonthRow struct {
 	Month      string
-	CategoryID int64
+	Type       string
+	CategoryID sql.NullInt64
 	Currency   string
 	Total      int64
 }
 
-func (q *Queries) SumOperationsByCategoryMonth(ctx context.Context, arg SumOperationsByCategoryMonthParams) ([]SumOperationsByCategoryMonthRow, error) {
-	rows, err := q.db.QueryContext(ctx, sumOperationsByCategoryMonth, arg.UserID, arg.DateFrom, arg.DateTo)
+func (q *Queries) SumOperationsByMonth(ctx context.Context, arg SumOperationsByMonthParams) ([]SumOperationsByMonthRow, error) {
+	rows, err := q.db.QueryContext(ctx, sumOperationsByMonth, arg.UserID, arg.DateFrom, arg.DateTo)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SumOperationsByCategoryMonthRow
+	var items []SumOperationsByMonthRow
 	for rows.Next() {
-		var i SumOperationsByCategoryMonthRow
+		var i SumOperationsByMonthRow
 		if err := rows.Scan(
 			&i.Month,
+			&i.Type,
 			&i.CategoryID,
 			&i.Currency,
 			&i.Total,
@@ -866,66 +953,16 @@ func (q *Queries) SumOperationsByCategoryMonth(ctx context.Context, arg SumOpera
 	return items, nil
 }
 
-const sumOperationsByMonth = `-- name: SumOperationsByMonth :many
-SELECT cast(substr(o.date, 1, 7) AS TEXT) AS month, o.type, a.currency, cast(sum(o.amount) AS INTEGER) AS total
-FROM operations AS o
-JOIN accounts AS a ON a.id = o.account_id
-WHERE o.user_id = ?1 AND o.date >= ?2 AND o.date <= ?3
-GROUP BY month, o.type, a.currency
-ORDER BY month
-`
-
-type SumOperationsByMonthParams struct {
-	UserID   int64
-	DateFrom string
-	DateTo   string
-}
-
-type SumOperationsByMonthRow struct {
-	Month    string
-	Type     string
-	Currency string
-	Total    int64
-}
-
-func (q *Queries) SumOperationsByMonth(ctx context.Context, arg SumOperationsByMonthParams) ([]SumOperationsByMonthRow, error) {
-	rows, err := q.db.QueryContext(ctx, sumOperationsByMonth, arg.UserID, arg.DateFrom, arg.DateTo)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SumOperationsByMonthRow
-	for rows.Next() {
-		var i SumOperationsByMonthRow
-		if err := rows.Scan(
-			&i.Month,
-			&i.Type,
-			&i.Currency,
-			&i.Total,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const sumOperationsByPayee = `-- name: SumOperationsByPayee :many
-SELECT
-    cast(o.payee AS TEXT) AS payee, o.type, a.currency, cast(sum(o.amount) AS INTEGER) AS total,
-    count(*) AS ops
+SELECT o.payee, a.currency, cast(sum(o.amount) AS INTEGER) AS total, count(*) AS ops
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
 WHERE
     o.user_id = ?1 AND o.date >= ?2 AND o.date <= ?3
-    AND o.payee IS NOT NULL
-GROUP BY o.payee, o.type, a.currency
+    AND o.type = 'expense' AND trim(o.payee) != ''
+GROUP BY o.payee, a.currency
+HAVING sum(o.amount) > 0
+ORDER BY a.currency, total DESC, o.payee
 `
 
 type SumOperationsByPayeeParams struct {
@@ -935,13 +972,13 @@ type SumOperationsByPayeeParams struct {
 }
 
 type SumOperationsByPayeeRow struct {
-	Payee    string
-	Type     string
+	Payee    sql.NullString
 	Currency string
 	Total    int64
 	Ops      int64
 }
 
+// expenses by payee, largest first per currency
 func (q *Queries) SumOperationsByPayee(ctx context.Context, arg SumOperationsByPayeeParams) ([]SumOperationsByPayeeRow, error) {
 	rows, err := q.db.QueryContext(ctx, sumOperationsByPayee, arg.UserID, arg.DateFrom, arg.DateTo)
 	if err != nil {
@@ -953,7 +990,6 @@ func (q *Queries) SumOperationsByPayee(ctx context.Context, arg SumOperationsByP
 		var i SumOperationsByPayeeRow
 		if err := rows.Scan(
 			&i.Payee,
-			&i.Type,
 			&i.Currency,
 			&i.Total,
 			&i.Ops,

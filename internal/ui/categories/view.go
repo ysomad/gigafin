@@ -97,8 +97,6 @@ type categoryData struct {
 	ColorGroup  bool   `form:"color_group"` // see service.Categories.Update
 	// Days are the first page of the category's operations, MoreURL the next one.
 	Days    []kit.DayGroup
-	Cats    map[int64]domain.Category
-	AccByID map[int64]domain.Account
 	MoreURL string
 }
 

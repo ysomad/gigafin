@@ -135,7 +135,7 @@ func (a *App) prefs(r *http.Request, settings domain.Settings) Prefs {
 // redirects others to the login page.
 func (a *App) Authed(h Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		user, err := a.Svc.Auth.SessionUser(r.Context(), a.SessionToken(r))
+		user, settings, err := a.Svc.Auth.SessionUser(r.Context(), a.SessionToken(r))
 		if errors.Is(err, errors.ErrUnauthorized) {
 			Redirect(w, r, "/login")
 			return
@@ -146,12 +146,6 @@ func (a *App) Authed(h Handler) http.Handler {
 		}
 
 		logger.WithAttrs(r.Context(), slog.Int64("user_id", user.ID))
-
-		settings, err := a.Svc.Settings.Get(r.Context(), user.ID)
-		if err != nil {
-			a.ServerError(w, r, err)
-			return
-		}
 
 		p := a.prefs(r, settings)
 		p.Today = a.Svc.Today(user)

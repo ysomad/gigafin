@@ -432,7 +432,7 @@ func TestImportLearnsRules(t *testing.T) {
 	_, err = e.imp.Commit(ctx, e.userID, im.ID, time.UTC)
 	require.NoError(t, err)
 
-	rules, err := e.fin.Rules.List(ctx, e.userID, domain.RuleFilter{})
+	rules, _, err := e.fin.Rules.List(ctx, e.userID, domain.RuleFilter{}, nil)
 	require.NoError(t, err)
 	require.Len(t, rules, 1, "the file's categories teach a rule")
 	assert.Equal(t, domain.RuleOriginLearned, rules[0].Origin)

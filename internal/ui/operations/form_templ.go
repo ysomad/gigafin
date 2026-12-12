@@ -542,7 +542,7 @@ func splitParts(d opForm) templ.Component {
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}
-			templ_7745c5c3_Err = kit.OpRows([]kit.DayGroup{{Date: d.SplitParts[0].Date, Ops: d.SplitParts, Continued: true}}, d.Cats, d.AccByID, "").Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = kit.OpRows([]kit.DayGroup{{Date: d.SplitParts[0].Date, Ops: d.SplitParts, Continued: true}}, "").Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

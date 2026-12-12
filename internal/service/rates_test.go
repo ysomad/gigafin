@@ -81,7 +81,7 @@ func TestRates(t *testing.T) {
 	assert.Equal(t, 14, n)
 	assert.Len(t, fetcher.calls, 2)
 
-	latest, err := svc.Rates.Latest(ctx, userID)
+	latest, err := svc.Rates.Latest(ctx, userID, domain.RateSourceCBR)
 	require.NoError(t, err)
 	require.Len(t, latest, 2)
 	assert.Equal(t, "EUR", latest[0].Currency)
@@ -95,13 +95,13 @@ func TestRates(t *testing.T) {
 
 	// manual rate on the last day survives a sync and is reset to the source one
 	require.NoError(t, svc.Rates.Set(ctx, userID, "usd", "2026-10-11", "95,5"))
-	latest, err = svc.Rates.Latest(ctx, userID)
+	latest, err = svc.Rates.Latest(ctx, userID, domain.RateSourceCBR)
 	require.NoError(t, err)
 	assert.True(t, latest[1].Manual)
 	assert.True(t, decimal.RequireFromString("95.5").Equal(latest[1].Rate))
 
 	require.NoError(t, svc.Rates.Reset(ctx, userID, "USD", "2026-10-11"))
-	latest, err = svc.Rates.Latest(ctx, userID)
+	latest, err = svc.Rates.Latest(ctx, userID, domain.RateSourceCBR)
 	require.NoError(t, err)
 	assert.False(t, latest[1].Manual)
 	assert.True(t, decimal.NewFromInt(109).Equal(latest[1].Rate))
@@ -144,12 +144,12 @@ func TestRatesPerUser(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 1, n)
 
-	latest, err := svc.Rates.Latest(ctx, alice)
+	latest, err := svc.Rates.Latest(ctx, alice, domain.RateSourceCBR)
 	require.NoError(t, err)
 	require.Len(t, latest, 1)
 	assert.True(t, decimal.NewFromInt(51).Equal(latest[0].Rate))
 
-	latest, err = svc.Rates.Latest(ctx, bob)
+	latest, err = svc.Rates.Latest(ctx, bob, domain.RateSourceCBR)
 	require.NoError(t, err)
 	require.Len(t, latest, 1)
 	assert.False(t, latest[0].Manual, "another user's rate does not change bob's")
@@ -162,7 +162,7 @@ func TestRatesPerUser(t *testing.T) {
 	n, err = svc.Rates.SyncUser(ctx, bob)
 	require.NoError(t, err)
 	assert.Zero(t, n)
-	latest, err = svc.Rates.Latest(ctx, carol)
+	latest, err = svc.Rates.Latest(ctx, carol, domain.RateSourceCBR)
 	require.NoError(t, err)
 	assert.Empty(t, latest)
 }

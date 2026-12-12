@@ -31,15 +31,7 @@ func (s *Analytics) Get(ctx context.Context, userID int64, month, compareMonth t
 	if err != nil {
 		return domain.Analytics{}, err
 	}
-	sums, err := r.Operations.SumByCategory(ctx, userID, month.First(), month.Last())
-	if err != nil {
-		return domain.Analytics{}, err
-	}
-	compareSums, err := r.Operations.SumByCategory(ctx, userID, compareMonth.First(), compareMonth.Last())
-	if err != nil {
-		return domain.Analytics{}, err
-	}
-	payees, err := r.Operations.SumByPayee(ctx, userID, month.First(), month.Last())
+	payees, err := r.Operations.TopPayees(ctx, userID, month.First(), month.Last(), _topPayees)
 	if err != nil {
 		return domain.Analytics{}, err
 	}
@@ -47,15 +39,21 @@ func (s *Analytics) Get(ctx context.Context, userID int64, month, compareMonth t
 	for range _trendMonths - 1 {
 		from = from.Prev()
 	}
-	monthly, err := r.Operations.SumByMonth(ctx, userID, from.First(), month.Last())
+	// widened to compareMonth, which the trends leave out, so it is not queried apart
+	sumFrom, sumTo := from, month
+	if compareMonth.First().Before(sumFrom.First()) {
+		sumFrom = compareMonth
+	}
+	if compareMonth.First().After(sumTo.First()) {
+		sumTo = compareMonth
+	}
+	monthly, err := r.Operations.SumByMonth(ctx, userID, sumFrom.First(), sumTo.Last())
 	if err != nil {
 		return domain.Analytics{}, err
 	}
-	catMonthly, err := r.Operations.SumByCategoryMonth(ctx, userID, from.First(), month.Last())
-	if err != nil {
-		return domain.Analytics{}, err
-	}
-	changes, err := r.Operations.BalanceChanges(ctx, userID, month.Last())
+	// all months, so the first and last are those of the operations; net worth leaves
+	// out the months after month
+	changes, err := r.Operations.BalanceChanges(ctx, userID)
 	if err != nil {
 		return domain.Analytics{}, err
 	}
@@ -68,19 +66,23 @@ func (s *Analytics) Get(ctx context.Context, userID int64, month, compareMonth t
 		months = append(months, m)
 	}
 	tree := domain.NewTree(cats)
-	return domain.Analytics{
+	an := domain.Analytics{
 		Month:        month,
 		Totals:       domain.Totals(accounts),
 		Trends:       domain.NewTrends(monthly, from, month),
 		CompareMonth: compareMonth,
 		Expenses: domain.CategoryShares(
-			domain.PlanReport(tree, sums, nil, domain.KindExpense),
-			domain.PlanReport(tree, compareSums, nil, domain.KindExpense),
+			domain.PlanReport(tree, domain.MonthSums(monthly, month), nil, domain.KindExpense),
+			domain.PlanReport(tree, domain.MonthSums(monthly, compareMonth), nil, domain.KindExpense),
 		),
 		TrendMonths:    months,
-		CategoryTrends: domain.NewCategoryTrends(tree, catMonthly, domain.KindExpense, from, month),
+		CategoryTrends: domain.NewCategoryTrends(tree, monthly, domain.KindExpense, from, month),
 		NetWorth:       domain.NewNetWorth(accounts, changes, from, month),
 		Planned:        domain.NewPlanTrends(tree, plans, from, month),
-		Payees:         domain.TopPayees(payees, _topPayees),
-	}, nil
+		Payees:         payees,
+	}
+	if len(changes) > 0 {
+		an.FirstMonth, an.LastMonth = changes[0].Month, changes[len(changes)-1].Month
+	}
+	return an, nil
 }

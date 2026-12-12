@@ -236,9 +236,9 @@ func CategoryIcon(c domain.Category, size int) templ.Component {
 	})
 }
 
-// OpIcon is the icon of the category of op, of cats, a muted icon for a transfer or an
+// OpIcon is the icon of the category of op, a muted icon for a transfer or an
 // adjustment.
-func OpIcon(op domain.Operation, cats map[int64]domain.Category, size int) templ.Component {
+func OpIcon(op domain.Operation, size int) templ.Component {
 	return templruntime.GeneratedTemplate(func(templ_7745c5c3_Input templruntime.GeneratedComponentInput) (templ_7745c5c3_Err error) {
 		templ_7745c5c3_W, ctx := templ_7745c5c3_Input.Writer, templ_7745c5c3_Input.Context
 		if templ_7745c5c3_CtxErr := ctx.Err(); templ_7745c5c3_CtxErr != nil {
@@ -267,7 +267,7 @@ func OpIcon(op domain.Operation, cats map[int64]domain.Category, size int) templ
 				return templ_7745c5c3_Err
 			}
 		default:
-			templ_7745c5c3_Err = CategoryIcon(cats[op.CategoryID], size).Render(ctx, templ_7745c5c3_Buffer)
+			templ_7745c5c3_Err = CategoryIcon(op.Category, size).Render(ctx, templ_7745c5c3_Buffer)
 			if templ_7745c5c3_Err != nil {
 				return templ_7745c5c3_Err
 			}

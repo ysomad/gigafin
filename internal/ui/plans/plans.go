@@ -112,11 +112,9 @@ func (h *Handler) renderPlanForm(
 	if d.Categories, err = h.app.Svc.Categories.Tree(r.Context(), user.ID); err != nil {
 		return err
 	}
-	accounts, err := h.app.Svc.Accounts.List(r.Context(), user.ID)
-	if err != nil {
+	if d.Currencies, err = h.app.Svc.Accounts.Currencies(r.Context(), user.ID); err != nil {
 		return err
 	}
-	d.Currencies = domain.AccountCurrencies(accounts)
 	d.Months, err = h.app.Svc.Operations.Months(r.Context(), user.ID, timex.MonthOf(today).Next(), d.Month)
 	if err != nil {
 		return err

@@ -166,3 +166,13 @@ func (s *Accounts) SetBalance(
 	}
 	return op, nil
 }
+
+// Currencies returns the sorted currencies of the active accounts, or every supported
+// currency when there are none.
+func (s *Accounts) Currencies(ctx context.Context, userID int64) ([]string, error) {
+	out, err := s.store.Read().Accounts.Currencies(ctx, userID)
+	if err != nil || len(out) > 0 {
+		return out, err
+	}
+	return money.Currencies(), nil
+}

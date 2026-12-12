@@ -27,13 +27,17 @@ type Analytics struct {
 	Planned []PlanTrend
 	// Payees are the payees of Month that took the most, per currency.
 	Payees []PayeeSum
+	// FirstMonth and LastMonth are the months of the first and last operations, zero
+	// without operations.
+	FirstMonth, LastMonth timex.Month
 }
 
 type MonthSum struct {
-	Month    timex.Month
-	Type     OpType
-	Currency string
-	Total    money.Amount
+	Month      timex.Month
+	Type       OpType
+	CategoryID int64 // zero without a category
+	Currency   string
+	Total      money.Amount
 }
 
 type MonthTotal struct {
@@ -161,11 +165,16 @@ func CategoryShares(rows, prev []PlanRow) []CategoryShare {
 	return shares
 }
 
-type CategoryMonthSum struct {
-	CategoryID int64
-	Month      timex.Month
-	Currency   string
-	Total      money.Amount
+// MonthSums returns the sums of sums in m, as Operations.SumByCategory would for its
+// dates.
+func MonthSums(sums []MonthSum, m timex.Month) []CategorySum {
+	var out []CategorySum
+	for _, s := range sums {
+		if s.CategoryID != 0 && s.Month.String() == m.String() {
+			out = append(out, CategorySum{CategoryID: s.CategoryID, Currency: s.Currency, Total: s.Total})
+		}
+	}
+	return out
 }
 
 // CategoryTrend is what a top level category took in one currency per month, oldest
@@ -188,7 +197,7 @@ func (t CategoryTrend) Average() money.Amount {
 // NewCategoryTrends returns a trend per top level category of kind in tree and
 // currency with spending in sums, a cat2 counted in its cat1, covering every month
 // from..to; ordered by currency, then largest total first.
-func NewCategoryTrends(tree []Category, sums []CategoryMonthSum, kind Kind, from, to timex.Month) []CategoryTrend {
+func NewCategoryTrends(tree []Category, sums []MonthSum, kind Kind, from, to timex.Month) []CategoryTrend {
 	var months []timex.Month
 	for m := from; !m.First().After(to.First()); m = m.Next() {
 		months = append(months, m)
@@ -353,37 +362,28 @@ func NewNetWorth(accounts []Account, changes []BalanceChange, from, to timex.Mon
 
 type PayeeSum struct {
 	Payee    string
-	Type     OpType
 	Currency string
 	Total    money.Amount
 	Count    int64
 }
 
-// TopPayees returns up to n payees of expenses per currency, ordered by currency, then
-// largest total first.
-func TopPayees(sums []PayeeSum, n int) []PayeeSum {
-	var out []PayeeSum
-	for _, s := range sums {
-		if s.Type == OpExpense && strings.TrimSpace(s.Payee) != "" && s.Total.IsPositive() {
-			out = append(out, s)
+// MonthRange returns the months between the first and last of operations, widened to
+// hold include, latest first; from and to are zero without operations.
+func MonthRange(from, to timex.Month, include ...timex.Month) []timex.Month {
+	for _, m := range include {
+		if from.IsZero() || m.First().Before(from.First()) {
+			from = m
+		}
+		if to.IsZero() || m.First().After(to.First()) {
+			to = m
 		}
 	}
-	slices.SortFunc(out, func(a, b PayeeSum) int {
-		if c := strings.Compare(a.Currency, b.Currency); c != 0 {
-			return c
-		}
-		if c := b.Total.Cmp(a.Total); c != 0 {
-			return c
-		}
-		return strings.Compare(a.Payee, b.Payee)
-	})
-	top := out[:0]
-	seen := make(map[string]int)
-	for _, s := range out {
-		if seen[s.Currency] < n {
-			seen[s.Currency]++
-			top = append(top, s)
-		}
+	if from.IsZero() {
+		return nil
 	}
-	return top
+	var months []timex.Month
+	for m := to; !m.First().Before(from.First()); m = m.Prev() {
+		months = append(months, m)
+	}
+	return months
 }

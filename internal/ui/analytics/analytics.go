@@ -44,16 +44,7 @@ func (h *Handler) analytics(w http.ResponseWriter, r *http.Request, user domain.
 	if err != nil {
 		return err
 	}
-	months, err := h.app.Svc.Operations.Months(
-		r.Context(),
-		user.ID,
-		timex.MonthOf(h.app.Svc.Today(user)),
-		month,
-		compareMonth,
-	)
-	if err != nil {
-		return err
-	}
+	months := domain.MonthRange(an.FirstMonth, an.LastMonth, timex.MonthOf(h.app.Svc.Today(user)), month, compareMonth)
 	d := analyticsData{
 		An:     an,
 		From:   timex.FormatDate(month.First()),

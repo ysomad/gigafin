@@ -13,7 +13,7 @@ import (
 templ listPage(v kit.Page, d opList) {
 	@kit.Layout(v, len(d.Days) > 0, nil) {
 		// opening the list syncs the banks, at most once in the sync interval
-		if d.BankSync {
+		if d.SyncDue {
 			<div id="bank-sync" hx-post="/settings/banks/autosync" hx-trigger="load" hx-swap="outerHTML"></div>
 		}
 		<div class="hstack justify-between mb-4">
@@ -86,7 +86,7 @@ templ listPage(v kit.Page, d opList) {
 			<form id="op-sync" method="post" action="/operations/sync" hx-disable="#op-sync-button"></form>
 		}
 		@kit.FilterDialog("/operations") {
-			@filterFields(d)
+			@filterLoader(d.Filter)
 		}
 		<div id="list-results">
 			@listResults(d)
@@ -146,13 +146,55 @@ templ listResults(d opList) {
 	}
 	if len(d.Days) > 0 {
 		<ul class="unstyled vstack gap-1">
-			@kit.OpRows(d.Days, d.Cats, d.AccByID, d.MoreURL)
+			@kit.OpRows(d.Days, d.MoreURL)
 		</ul>
 	} else if d.Filtered {
 		<p class="text-light">{ kit.T(ctx, "Nothing found.") }</p>
 	} else {
 		@kit.NoOperations()
 	}
+}
+
+// filterLoader stands in for filterFields until the filter dialog is first opened,
+// holding the filter in hidden inputs, which the search and the sort submit with the
+// form.
+templ filterLoader(f domain.Filter) {
+	<div
+		class="col-12"
+		aria-busy="true"
+		hx-get="/operations/filter"
+		hx-include="closest form"
+		hx-trigger="click from:#filter-button once"
+		hx-swap="outerHTML"
+	>
+		if f.AccountID != 0 {
+			<input type="hidden" name="account" value={ f.AccountID }/>
+		}
+		if f.Type != "" {
+			<input type="hidden" name="type" value={ string(f.Type) }/>
+		}
+		if f.Uncategorized {
+			<input type="hidden" name="cat" value={ kit.NoCategory }/>
+		}
+		for _, id := range f.CategoryIDs {
+			<input type="hidden" name="cat" value={ id }/>
+		}
+		if !f.DateFrom.IsZero() {
+			<input type="hidden" name="from" value={ timex.FormatDate(f.DateFrom) }/>
+		}
+		if !f.DateTo.IsZero() {
+			<input type="hidden" name="to" value={ timex.FormatDate(f.DateTo) }/>
+		}
+		if f.AmountMin.Valid {
+			<input type="hidden" name="min" value={ kit.AmountInput(ctx, f.AmountMin.Amount.String()) }/>
+		}
+		if f.AmountMax.Valid {
+			<input type="hidden" name="max" value={ kit.AmountInput(ctx, f.AmountMax.Amount.String()) }/>
+		}
+		for _, tag := range f.Tags {
+			<input type="hidden" name="tag" value={ tag }/>
+		}
+	</div>
 }
 
 // filterFields are the fields of the filter dialog of the operations of d, but the query
@@ -168,7 +210,7 @@ templ filterFields(d opList) {
 	}
 	@kit.Field("col-6", kit.T(ctx, "Type"), "", "", nil) {
 		// the categories are of the picked type, so the field is got anew with it
-		<select name="type" hx-get="/operations" hx-include="closest form" hx-select="#category-filter" hx-target="#category-filter" hx-swap="outerHTML">
+		<select name="type" hx-get="/operations/filter" hx-include="closest form" hx-select="#category-filter" hx-target="#category-filter" hx-swap="outerHTML">
 			<option value="">{ kit.T(ctx, "All") }</option>
 			for _, typ := range domain.OpTypes() {
 				<option value={ string(typ) } selected?={ typ == d.Filter.Type }>{ kit.T(ctx, string(typ)) }</option>

@@ -96,9 +96,15 @@ type Operation struct {
 	// kept on update; empty when the source has none.
 	MCC string
 	// Tags are tag names, sorted.
-	Tags      []string
-	ImportID  int64
-	CreatedAt time.Time
+	Tags []string
+	// AccountName, ToAccountName and Category are what a list shows of the accounts and
+	// the category, set by the reads that list operations; Category has just its ID,
+	// Name and Icon, and is zero without a category.
+	AccountName   string
+	ToAccountName string
+	Category      Category
+	ImportID      int64
+	CreatedAt     time.Time
 	// UpdatedAt is zero until the operation is first changed.
 	UpdatedAt time.Time
 }

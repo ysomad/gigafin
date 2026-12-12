@@ -102,13 +102,3 @@ func TestTotals(t *testing.T) {
 	assert.True(t, got[0].Net().Equal(money.FromInt(70)))
 	assert.Equal(t, "USD", got[1].Currency)
 }
-
-func TestAccountCurrencies(t *testing.T) {
-	t.Parallel()
-
-	accounts := []domain.Account{
-		{Currency: "USD"}, {Currency: "RUB"}, {Currency: "USD"}, {Currency: "EUR", Archived: true},
-	}
-	assert.Equal(t, []string{"RUB", "USD"}, domain.AccountCurrencies(accounts))
-	assert.Equal(t, money.Currencies(), domain.AccountCurrencies(nil))
-}

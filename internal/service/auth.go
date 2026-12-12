@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/ysomad/gigafin/internal/credential"
@@ -15,6 +16,9 @@ import (
 	"github.com/ysomad/gigafin/internal/timex"
 	"github.com/ysomad/gigafin/internal/totp"
 )
+
+// _touchTimeout bounds a background session touch, past the busy timeout of the store.
+const _touchTimeout = 10 * time.Second
 
 var (
 	errInvalidCredentials   = domain.NewError(errors.ErrUnauthorized, "invalid login or password")
@@ -34,6 +38,11 @@ type Auth struct {
 	// box encrypts TOTP secrets, nil without a key, which disables setting up
 	// two-factor authentication
 	box *secretbox.Box
+	// touching are the ids of the sessions touched in the background, so a burst of
+	// requests touches a session once; touches waits for them
+	touchMu  sync.Mutex
+	touching map[int64]struct{}
+	touches  sync.WaitGroup
 }
 
 func (s *Auth) CreateUser(ctx context.Context, login, pass, timezone, role string) (domain.User, error) {
@@ -301,7 +310,12 @@ func (s *Auth) Login(ctx context.Context, login, pass, userAgent string) (SignIn
 func (s *Auth) LoginTwoFactor(ctx context.Context, challenge, code string) (string, error) {
 	now := s.clock.Now()
 
-	ch, err := s.store.Write().Challenges.TakeAttempt(ctx, credential.Hash(challenge), domain.LoginChallengeAttempts, now)
+	ch, err := s.store.Write().Challenges.TakeAttempt(
+		ctx,
+		credential.Hash(challenge),
+		domain.LoginChallengeAttempts,
+		now,
+	)
 	if errors.Is(err, errors.ErrNotFound) {
 		return "", domain.ErrLoginExpired
 	}
@@ -641,31 +655,64 @@ func (s *Auth) openTOTP(userID int64, sealed []byte) (string, error) {
 
 // SessionUser returns the user of a live session or errors.ErrUnauthorized, and
 // extends the session's idle expiry.
-func (s *Auth) SessionUser(ctx context.Context, tok string) (domain.User, error) {
+func (s *Auth) SessionUser(ctx context.Context, tok string) (domain.User, domain.Settings, error) {
 	if tok == "" {
-		return domain.User{}, errors.ErrUnauthorized
+		return domain.User{}, domain.Settings{}, errors.ErrUnauthorized
 	}
 
 	hash, now := credential.Hash(tok), s.clock.Now()
 
 	sess, err := s.store.Read().Sessions.Get(ctx, hash)
 	if errors.Is(err, errors.ErrNotFound) {
-		return domain.User{}, errors.ErrUnauthorized
+		return domain.User{}, domain.Settings{}, errors.ErrUnauthorized
 	}
 	if err != nil {
-		return domain.User{}, err
+		return domain.User{}, domain.Settings{}, err
 	}
 	if !sess.IsLive(now) {
-		return domain.User{}, errors.ErrUnauthorized
+		return domain.User{}, domain.Settings{}, errors.ErrUnauthorized
 	}
 
 	if exp, ok := sess.Touch(now, s.session); ok {
-		if err := s.store.Write().Sessions.Touch(ctx, sess.ID, exp, now); err != nil {
-			return domain.User{}, err
-		}
+		s.touch(ctx, sess.ID, exp, now)
 	}
 
-	return sess.User, nil
+	return sess.User, sess.Settings, nil
+}
+
+// touch stores the new expiry of session id in the background, so the request does not
+// wait for the one write connection, which an import or a bank sync may hold.
+func (s *Auth) touch(ctx context.Context, id int64, exp, now time.Time) {
+	s.touchMu.Lock()
+	defer s.touchMu.Unlock()
+
+	if _, ok := s.touching[id]; ok {
+		return
+	}
+	if s.touching == nil {
+		s.touching = make(map[int64]struct{})
+	}
+
+	s.touching[id] = struct{}{}
+
+	s.touches.Go(func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), _touchTimeout)
+		defer cancel()
+
+		if err := s.store.Write().Sessions.Touch(ctx, id, exp, now); err != nil {
+			s.log.WarnContext(ctx, "touch session", slog.Int64("session_id", id), slog.Any("error", err))
+		}
+
+		s.touchMu.Lock()
+		delete(s.touching, id)
+		s.touchMu.Unlock()
+	})
+}
+
+// Wait waits for the sessions touched in the background, to be called before the
+// store closes.
+func (s *Auth) Wait() {
+	s.touches.Wait()
 }
 
 func (s *Auth) Logout(ctx context.Context, tok string) error {
@@ -675,20 +722,9 @@ func (s *Auth) Logout(ctx context.Context, tok string) error {
 // ListSessions returns the user's live sessions, newest first, with the one of token
 // marked current.
 func (s *Auth) ListSessions(ctx context.Context, userID int64, token string) ([]domain.Session, error) {
-	all, err := s.store.Read().Sessions.List(ctx, userID)
+	all, err := s.store.Read().Sessions.List(ctx, userID, credential.Hash(token))
 	if err != nil {
 		return nil, err
-	}
-
-	var current int64
-
-	if token != "" {
-		cur, err := s.store.Read().Sessions.Get(ctx, credential.Hash(token))
-		if err != nil && !errors.Is(err, errors.ErrNotFound) {
-			return nil, err
-		}
-
-		current = cur.ID
 	}
 
 	now := s.clock.Now()
@@ -697,7 +733,6 @@ func (s *Auth) ListSessions(ctx context.Context, userID int64, token string) ([]
 		if !sess.IsLive(now) {
 			continue
 		}
-		sess.Current = sess.ID == current
 		live = append(live, sess)
 	}
 

@@ -60,7 +60,7 @@ func TestRulesCRUD(t *testing.T) {
 	err = f.svc.Categories.Delete(ctx, f.userID, f.cafe.ID)
 	require.ErrorIs(t, err, errors.ErrConflict, "used by the rule")
 
-	list, err := rules.List(ctx, f.userID, domain.RuleFilter{})
+	list, _, err := rules.List(ctx, f.userID, domain.RuleFilter{}, nil)
 	require.NoError(t, err)
 	assert.Len(t, list, 1)
 	require.NoError(t, rules.Delete(ctx, f.userID, rule.ID))
@@ -179,7 +179,7 @@ func TestLearnCategory(t *testing.T) {
 	}
 	learned := func() []domain.Rule {
 		t.Helper()
-		rules, err := f.svc.Rules.List(ctx, f.userID, domain.RuleFilter{})
+		rules, _, err := f.svc.Rules.List(ctx, f.userID, domain.RuleFilter{}, nil)
 		require.NoError(t, err)
 		return rules
 	}
@@ -280,6 +280,8 @@ func TestRulesListFilter(t *testing.T) {
 	_, err = f.svc.Rules.Create(ctx, f.userID, payeeRule(domain.CondIs, "shop", f.cafe.ID))
 	require.NoError(t, err)
 
+	tree, err := f.svc.Categories.Tree(ctx, f.userID)
+	require.NoError(t, err)
 	for name, tc := range map[string]struct {
 		filter domain.RuleFilter
 		want   []int64
@@ -290,15 +292,16 @@ func TestRulesListFilter(t *testing.T) {
 		"category id":   {domain.RuleFilter{CategoryIDs: []int64{f.groceries.ID}}, []int64{samokat.ID}},
 		"no match":      {domain.RuleFilter{Origin: domain.RuleOriginLearned}, nil},
 	} {
-		rules, err := f.svc.Rules.List(ctx, f.userID, tc.filter)
+		rules, total, err := f.svc.Rules.List(ctx, f.userID, tc.filter, tree)
 		require.NoError(t, err, name)
+		assert.Equal(t, 2, total, name)
 		var ids []int64
 		for _, r := range rules {
 			ids = append(ids, r.ID)
 		}
 		assert.Equal(t, tc.want, ids, name)
 	}
-	_, err = f.svc.Rules.List(ctx, f.userID, domain.RuleFilter{Stage: "later"})
+	_, _, err = f.svc.Rules.List(ctx, f.userID, domain.RuleFilter{Stage: "later"}, tree)
 	require.ErrorIs(t, err, errors.ErrInvalid)
 }
 
@@ -449,7 +452,7 @@ func TestLearnCategoryOldOperation(t *testing.T) {
 		Date: old.Date, Payee: "Samokat",
 	})
 	require.NoError(t, err)
-	rules, err := f.svc.Rules.List(ctx, f.userID, domain.RuleFilter{})
+	rules, _, err := f.svc.Rules.List(ctx, f.userID, domain.RuleFilter{}, nil)
 	require.NoError(t, err)
 	require.Len(t, rules, 1, "learned from the operations around the old one")
 	assert.True(t, rules[0].UsesCategory(f.groceries.ID))

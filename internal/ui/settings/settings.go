@@ -87,7 +87,10 @@ var (
 	}
 	_banksCard = card{
 		load: func(h *Handler, r *http.Request, user domain.User, d *pageData) error {
-			return h.loadBanks(r, user, &d.Banks)
+			if err := h.readAccounts(r, user, d); err != nil {
+				return err
+			}
+			return h.loadBanks(r, user, &d.Banks, d.accounts)
 		},
 		render: func(v kit.Page, d pageData) templ.Component { return banksCard(v, d.Banks, true) },
 	}
@@ -96,9 +99,32 @@ var (
 	}
 )
 
-func (h *Handler) loadGeneral(r *http.Request, user domain.User, d *pageData) error {
+func (h *Handler) readSettings(r *http.Request, user domain.User, d *pageData) error {
+	if d.settingsRead {
+		return nil
+	}
 	var err error
 	if d.Settings, err = h.app.Svc.Settings.Get(r.Context(), user.ID); err != nil {
+		return err
+	}
+	d.settingsRead = true
+	return nil
+}
+
+func (h *Handler) readAccounts(r *http.Request, user domain.User, d *pageData) error {
+	if d.accountsRead {
+		return nil
+	}
+	var err error
+	if d.accounts, err = h.app.Svc.Accounts.List(r.Context(), user.ID); err != nil {
+		return err
+	}
+	d.accountsRead = true
+	return nil
+}
+
+func (h *Handler) loadGeneral(r *http.Request, user domain.User, d *pageData) error {
+	if err := h.readSettings(r, user, d); err != nil {
 		return err
 	}
 	d.Currencies = money.Currencies()
@@ -128,18 +154,22 @@ func (h *Handler) loadTwoFactor(r *http.Request, user domain.User, d *pageData) 
 }
 
 func (h *Handler) loadRates(r *http.Request, user domain.User, d *pageData) error {
-	ctx := r.Context()
-	var err error
-	if d.Settings, err = h.app.Svc.Settings.Get(ctx, user.ID); err != nil {
+	if err := h.readSettings(r, user, d); err != nil {
+		return err
+	}
+	if err := h.readAccounts(r, user, d); err != nil {
 		return err
 	}
 	d.Currencies = money.Currencies()
-	if d.Rates, err = h.app.Svc.Rates.Latest(ctx, user.ID); err != nil {
+	var err error
+	if d.Rates, err = h.app.Svc.Rates.Latest(r.Context(), user.ID, d.Settings.RateSource); err != nil {
 		return err
 	}
-	if d.RateCurrencies, err = h.app.Svc.Rates.Currencies(ctx, user.ID); err != nil {
-		return err
+	currencies := make([]string, len(d.accounts))
+	for i, a := range d.accounts {
+		currencies[i] = a.Currency
 	}
+	d.RateCurrencies = domain.RateCurrencies(d.Settings.RateSource, d.Settings.PrimaryCurrency, currencies)
 	return nil
 }
 

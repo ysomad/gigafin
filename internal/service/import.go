@@ -205,18 +205,17 @@ func (s *Imports) Unpair(ctx context.Context, userID, importID, rowID int64) err
 		if err := im.CheckStatus(domain.ImportStaged); err != nil {
 			return err
 		}
-		rows, err := r.Imports.ListRows(ctx, importID)
+		pair, err := r.Imports.Pair(ctx, importID, rowID)
 		if err != nil {
 			return err
 		}
-		i := slices.IndexFunc(rows, func(row domain.ImportRow) bool { return row.ID == rowID })
-		if i < 0 || rows[i].PairID == 0 {
+		if pair == 0 {
 			return fmt.Errorf("paired row: %w", errors.ErrNotFound)
 		}
 		if err := r.Imports.SetPair(ctx, rowID, 0); err != nil {
 			return err
 		}
-		return r.Imports.SetPair(ctx, rows[i].PairID, 0)
+		return r.Imports.SetPair(ctx, pair, 0)
 	})
 	if err != nil {
 		return err

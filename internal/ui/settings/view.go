@@ -42,6 +42,12 @@ type pageData struct {
 	RateCurrencies []string
 
 	Banks banksData
+
+	// accounts are read once for every card of a reply that needs them; settingsRead
+	// marks Settings read likewise, as the zero Settings is not the defaults
+	accounts     []domain.Account
+	accountsRead bool
+	settingsRead bool
 }
 
 // banksData is the state of the banks card: a section per enabled bank and the

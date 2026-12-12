@@ -9,6 +9,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log/slog"
+	"strings"
+	"time"
 
 	"github.com/pressly/goose/v3"
 
@@ -41,12 +44,14 @@ type Repos struct {
 // Store holds one write connection and a pool of read connections, since SQLite allows
 // a single writer at a time.
 type Store struct {
-	w *sql.DB
-	r *sql.DB
+	w   *sql.DB
+	r   *sql.DB
+	log *slog.Logger
 }
 
-// Open opens the database at path, creating it if missing, and applies pending migrations.
-func Open(ctx context.Context, path string) (*Store, error) {
+// Open opens the database at path, creating it if missing, and applies pending
+// migrations. Queries are logged to log at debug level.
+func Open(ctx context.Context, path string, log *slog.Logger) (*Store, error) {
 	m, err := open(ctx, path, "" /* extra */, 1 /* conns */)
 	if err != nil {
 		return nil, err
@@ -67,7 +72,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if err != nil {
 		return nil, errors.Join(err, w.Close())
 	}
-	return &Store{w: w, r: r}, nil
+	return &Store{w: w, r: r, log: log}, nil
 }
 
 func (s *Store) Close() error {
@@ -75,12 +80,12 @@ func (s *Store) Close() error {
 }
 
 func (s *Store) Read() Repos {
-	return newRepos(sqlc.New(s.r))
+	return newRepos(sqlc.New(loggedDB{db: s.r, log: s.log, conn: "read"}))
 }
 
 // Write returns repositories over the write connection, outside a transaction.
 func (s *Store) Write() Repos {
-	return newRepos(sqlc.New(s.w))
+	return newRepos(sqlc.New(loggedDB{db: s.w, log: s.log, conn: "write"}))
 }
 
 func (s *Store) InTx(ctx context.Context, fn func(r Repos) error) (err error) {
@@ -95,7 +100,7 @@ func (s *Store) InTx(ctx context.Context, fn func(r Repos) error) (err error) {
 			err = errors.Join(err, rbErr)
 		}
 	}()
-	if err := fn(newRepos(sqlc.New(tx))); err != nil {
+	if err := fn(newRepos(sqlc.New(loggedDB{db: tx, log: s.log, conn: "tx"}))); err != nil {
 		return err
 	}
 	if err := tx.Commit(); err != nil {
@@ -142,4 +147,58 @@ func open(ctx context.Context, path, extra string, conns int) (*sql.DB, error) {
 		return nil, errors.Join(fmt.Errorf("ping sqlite: %w", err), db.Close())
 	}
 	return db, nil
+}
+
+// loggedDB logs each query at debug level by its sqlc name, with how long it took to
+// run, up to its first row for a query that returns rows. Arguments are not logged:
+// they hold password and token hashes and secrets.
+type loggedDB struct {
+	db   sqlc.DBTX
+	log  *slog.Logger
+	conn string // read, write or tx
+}
+
+var _ sqlc.DBTX = loggedDB{}
+
+func (d loggedDB) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	start := time.Now()
+	res, err := d.db.ExecContext(ctx, query, args...)
+	d.logQuery(ctx, query, start, err)
+	return res, err
+}
+
+func (d loggedDB) PrepareContext(ctx context.Context, query string) (*sql.Stmt, error) {
+	return d.db.PrepareContext(ctx, query)
+}
+
+func (d loggedDB) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	start := time.Now()
+	rows, err := d.db.QueryContext(ctx, query, args...)
+	d.logQuery(ctx, query, start, err)
+	return rows, err
+}
+
+// QueryRowContext logs no error, as sql.Row holds it until Scan.
+func (d loggedDB) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	start := time.Now()
+	row := d.db.QueryRowContext(ctx, query, args...)
+	d.logQuery(ctx, query, start, nil)
+	return row
+}
+
+func (d loggedDB) logQuery(ctx context.Context, query string, start time.Time, err error) {
+	if !d.log.Enabled(ctx, slog.LevelDebug) {
+		return
+	}
+	// sqlc starts every query with "-- name: Name :kind"
+	name, _, _ := strings.Cut(strings.TrimPrefix(query, "-- name: "), " ")
+	attrs := []slog.Attr{
+		slog.String("query", name),
+		slog.String("conn", d.conn),
+		slog.Float64("duration_ms", float64(time.Since(start).Microseconds())/1000),
+	}
+	if err != nil {
+		attrs = append(attrs, slog.Any("error", err))
+	}
+	d.log.LogAttrs(ctx, slog.LevelDebug, "sql", attrs...)
 }

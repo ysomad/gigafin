@@ -216,11 +216,7 @@ func (h *Handler) renderCategory(
 	if err != nil {
 		return err
 	}
-	accounts, err := h.app.Svc.Accounts.List(ctx, user.ID)
-	if err != nil {
-		return err
-	}
-	d.Days, d.Cats, d.AccByID = kit.GroupByDay(ops), domain.CategoriesByID(tree), domain.AccountsByID(accounts)
+	d.Days = kit.GroupByDay(ops)
 	if err := h.app.WholeLastDay(ctx, user.ID, filter, d.Days, next); err != nil {
 		return err
 	}

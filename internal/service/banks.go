@@ -144,43 +144,42 @@ func (s *Banks) Connections(ctx context.Context, userID int64) ([]domain.BankCon
 // Accounts returns the user's accounts at the enabled banks as of the last sign-in or
 // sync, and the accounts the transfers with the ones not linked go to.
 func (s *Banks) Accounts(ctx context.Context, userID int64) ([]domain.BankAccount, error) {
-	r := s.store.Read()
-	all, err := r.Banks.Accounts(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	var accounts []domain.BankAccount
-	for _, bank := range s.Enabled() {
-		ts, err := bankAccounts(ctx, r, userID, bank, all)
-		if err != nil {
-			return nil, err
-		}
-		accounts = append(accounts, ts...)
-	}
-	return accounts, nil
+	return s.store.Read().Banks.AccountsAt(ctx, userID, s.Enabled())
 }
 
-// bankAccounts returns the accounts at bank of all the user's bank accounts with the
-// accounts the transfers with the ones not linked go to: those their names map to in
-// imports of the bank.
-func bankAccounts(
-	ctx context.Context, r repository.Repos, userID int64, bank domain.Bank, all []domain.BankAccount,
-) ([]domain.BankAccount, error) {
-	m, err := r.Imports.Mapping(ctx, userID, bank.ImportSource())
+// LinkedAccount returns the bank account at an enabled bank that account id syncs with,
+// false when there is none.
+func (s *Banks) LinkedAccount(ctx context.Context, userID, id int64) (domain.BankAccount, bool, error) {
+	t, err := s.store.Read().Banks.Linked(ctx, userID, id, s.Enabled())
+	if errors.Is(err, errors.ErrNotFound) {
+		return domain.BankAccount{}, false, nil
+	}
+	return t, err == nil, err
+}
+
+// AccountsWithBanks is repository.Accounts.ListWithBanks of the enabled banks.
+func (s *Banks) AccountsWithBanks(
+	ctx context.Context, userID int64,
+) ([]domain.Account, map[int64]domain.BankAccount, error) {
+	return s.store.Read().Accounts.ListWithBanks(ctx, userID, s.Enabled())
+}
+
+// State is the domain.BankState of the enabled banks, read only when a bank is.
+func (s *Banks) State(ctx context.Context, userID int64) (domain.BankState, error) {
+	enabled := s.Enabled()
+	if len(enabled) == 0 {
+		return domain.BankState{}, nil
+	}
+	st, err := s.store.Read().Banks.State(ctx, userID, enabled)
 	if err != nil {
-		return nil, err
+		return domain.BankState{}, err
 	}
-	var accounts []domain.BankAccount
-	for _, t := range all {
-		if t.Bank != bank {
-			continue
-		}
-		if a, ok := m.Accounts[domain.AccountKey(t.Name, t.Currency)]; ok && !t.IsLinked() {
-			t.TransfersTo = a.ID
-		}
-		accounts = append(accounts, t)
-	}
-	return accounts, nil
+	now := s.clock.Now()
+	// as Sync decides without force
+	st.SyncDue = slices.ContainsFunc(st.Connections, func(c domain.BankConnection) bool {
+		return c.IsConnected() && now.Sub(c.LastSyncAt) >= s.opts.SyncInterval
+	})
+	return st, nil
 }
 
 // LoginStep returns the input a sign-in of the user to bank in progress waits for and
@@ -759,12 +758,12 @@ func (s *Banks) saveAccounts(
 				return err
 			}
 		}
-		all, err := r.Banks.Accounts(ctx, userID)
+		at, err := r.Banks.AccountsAt(ctx, userID, []domain.Bank{bank})
 		if err != nil {
 			return err
 		}
-		for _, t := range all {
-			if t.Bank != bank || !t.IsLinked() {
+		for _, t := range at {
+			if !t.IsLinked() {
 				continue
 			}
 			if err := r.Imports.MapAccount(ctx, userID, bank.ImportSource(), t.Name, t.Currency, t.AccountID); err != nil {
@@ -790,7 +789,8 @@ func (s *Banks) saveAccounts(
 				return err
 			}
 		}
-		stored, err = bankAccounts(ctx, r, userID, bank, all)
+		// read again for TransfersTo by the mapping just stored
+		stored, err = r.Banks.AccountsAt(ctx, userID, []domain.Bank{bank})
 		return err
 	})
 	return stored, err

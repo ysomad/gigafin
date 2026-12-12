@@ -8,6 +8,7 @@ package sqlc
 import (
 	"context"
 	"database/sql"
+	"strings"
 )
 
 const deleteBankAccounts = `-- name: DeleteBankAccounts :exec
@@ -62,6 +63,51 @@ func (q *Queries) GetBankConnection(ctx context.Context, arg GetBankConnectionPa
 		&i.Secret,
 		&i.LastSyncAt,
 		&i.LastError,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getLinkedBankAccount = `-- name: GetLinkedBankAccount :one
+SELECT id, user_id, bank, external_id, name, currency, kind, balance, credit_limit, account_id, synced_until, synced_from, created_at, updated_at FROM bank_accounts
+WHERE account_id = ? AND user_id = ? AND bank IN (/*SLICE:banks*/?)
+`
+
+type GetLinkedBankAccountParams struct {
+	AccountID sql.NullInt64
+	UserID    int64
+	Banks     []string
+}
+
+func (q *Queries) GetLinkedBankAccount(ctx context.Context, arg GetLinkedBankAccountParams) (BankAccount, error) {
+	query := getLinkedBankAccount
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.AccountID)
+	queryParams = append(queryParams, arg.UserID)
+	if len(arg.Banks) > 0 {
+		for _, v := range arg.Banks {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:banks*/?", strings.Repeat(",?", len(arg.Banks))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:banks*/?", "NULL", 1)
+	}
+	row := q.db.QueryRowContext(ctx, query, queryParams...)
+	var i BankAccount
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Bank,
+		&i.ExternalID,
+		&i.Name,
+		&i.Currency,
+		&i.Kind,
+		&i.Balance,
+		&i.CreditLimit,
+		&i.AccountID,
+		&i.SyncedUntil,
+		&i.SyncedFrom,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -137,6 +183,81 @@ func (q *Queries) ListBankAccounts(ctx context.Context, userID int64) ([]BankAcc
 	return items, nil
 }
 
+const listBankAccountsAt = `-- name: ListBankAccountsAt :many
+SELECT ba.id, ba.user_id, ba.bank, ba.external_id, ba.name, ba.currency, ba.kind, ba.balance, ba.credit_limit, ba.account_id, ba.synced_until, ba.synced_from, ba.created_at, ba.updated_at, m.account_id AS transfers_to
+FROM bank_accounts AS ba
+LEFT JOIN import_account_map AS m
+    ON m.user_id = ba.user_id AND m.source = (?1 ->> ba.bank)
+    AND m.source_name = ba.name AND m.currency = ba.currency AND ba.account_id IS NULL
+WHERE ba.user_id = ?2 AND ba.bank IN (/*SLICE:banks*/?)
+ORDER BY ba.bank, ba.name, ba.id
+`
+
+type ListBankAccountsAtParams struct {
+	Sources string
+	UserID  int64
+	Banks   []string
+}
+
+type ListBankAccountsAtRow struct {
+	BankAccount BankAccount
+	TransfersTo sql.NullInt64
+}
+
+// the accounts at banks, each not linked with the account its transfers map to by the
+// import source of its bank, looked up in sources, a JSON object; the slice is the last
+// param, as expanding it shifts the numbered ones after it
+func (q *Queries) ListBankAccountsAt(ctx context.Context, arg ListBankAccountsAtParams) ([]ListBankAccountsAtRow, error) {
+	query := listBankAccountsAt
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.Sources)
+	queryParams = append(queryParams, arg.UserID)
+	if len(arg.Banks) > 0 {
+		for _, v := range arg.Banks {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:banks*/?", strings.Repeat(",?", len(arg.Banks))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:banks*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBankAccountsAtRow
+	for rows.Next() {
+		var i ListBankAccountsAtRow
+		if err := rows.Scan(
+			&i.BankAccount.ID,
+			&i.BankAccount.UserID,
+			&i.BankAccount.Bank,
+			&i.BankAccount.ExternalID,
+			&i.BankAccount.Name,
+			&i.BankAccount.Currency,
+			&i.BankAccount.Kind,
+			&i.BankAccount.Balance,
+			&i.BankAccount.CreditLimit,
+			&i.BankAccount.AccountID,
+			&i.BankAccount.SyncedUntil,
+			&i.BankAccount.SyncedFrom,
+			&i.BankAccount.CreatedAt,
+			&i.BankAccount.UpdatedAt,
+			&i.TransfersTo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBankConnections = `-- name: ListBankConnections :many
 SELECT user_id, bank, login, status, secret, last_sync_at, last_error, created_at, updated_at FROM bank_connections WHERE user_id = ? ORDER BY bank
 `
@@ -160,6 +281,88 @@ func (q *Queries) ListBankConnections(ctx context.Context, userID int64) ([]Bank
 			&i.LastError,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBankState = `-- name: ListBankState :many
+SELECT
+    c.bank, c.status, c.last_sync_at, ba.id, ba.name, ba.currency, ba.balance, ba.account_id, ba.synced_until,
+    a.name AS account_name, a.currency AS account_currency, b.balance AS account_balance
+FROM bank_connections AS c
+LEFT JOIN bank_accounts AS ba ON ba.user_id = c.user_id AND ba.bank = c.bank
+LEFT JOIN accounts AS a ON a.id = ba.account_id
+LEFT JOIN account_balances AS b ON b.account_id = a.id
+WHERE c.user_id = ? AND c.bank IN (/*SLICE:banks*/?)
+ORDER BY c.bank, ba.name, ba.id
+`
+
+type ListBankStateParams struct {
+	UserID int64
+	Banks  []string
+}
+
+type ListBankStateRow struct {
+	Bank            string
+	Status          string
+	LastSyncAt      sql.NullInt64
+	ID              sql.NullInt64
+	Name            sql.NullString
+	Currency        sql.NullString
+	Balance         sql.NullInt64
+	AccountID       sql.NullInt64
+	SyncedUntil     sql.NullInt64
+	AccountName     sql.NullString
+	AccountCurrency sql.NullString
+	AccountBalance  sql.NullInt64
+}
+
+// a row per bank account of each connection, one of NULL account columns for a
+// connection without accounts, of banks only; the accounts of a bank no longer
+// connected are left out
+func (q *Queries) ListBankState(ctx context.Context, arg ListBankStateParams) ([]ListBankStateRow, error) {
+	query := listBankState
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.UserID)
+	if len(arg.Banks) > 0 {
+		for _, v := range arg.Banks {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:banks*/?", strings.Repeat(",?", len(arg.Banks))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:banks*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBankStateRow
+	for rows.Next() {
+		var i ListBankStateRow
+		if err := rows.Scan(
+			&i.Bank,
+			&i.Status,
+			&i.LastSyncAt,
+			&i.ID,
+			&i.Name,
+			&i.Currency,
+			&i.Balance,
+			&i.AccountID,
+			&i.SyncedUntil,
+			&i.AccountName,
+			&i.AccountCurrency,
+			&i.AccountBalance,
 		); err != nil {
 			return nil, err
 		}

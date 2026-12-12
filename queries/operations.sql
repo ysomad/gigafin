@@ -17,9 +17,23 @@ RETURNING *;
 UPDATE operations SET origin_id = ? WHERE id = ? AND user_id = ?;
 
 -- name: GetOperation :one
-SELECT sqlc.embed(o), a.currency
+SELECT
+    sqlc.embed(o), a.currency, a.name AS account_name,
+    ta.name AS to_account_name, c.name AS category_name, c.icon_kind AS category_icon_kind,
+    c.icon AS category_icon, c.icon_color AS category_icon_color,
+    -- tag names have no commas; the cast types the subquery for sqlc, which leaves it
+    -- any; group_concat keeps the order of the sorted subquery, as sqlc cannot parse
+    -- ORDER BY within it
+    cast(coalesce((
+        SELECT group_concat(s.name, ',') FROM (
+            SELECT t.name FROM operation_tags AS ot JOIN tags AS t ON t.id = ot.tag_id
+            WHERE ot.operation_id = o.id ORDER BY t.name
+        ) AS s
+    ), '') AS TEXT) AS tags
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
+LEFT JOIN accounts AS ta ON ta.id = o.to_account_id
+LEFT JOIN categories AS c ON c.id = o.category_id
 WHERE o.id = ? AND o.user_id = ?;
 
 -- name: ListOperationsByIDs :many
@@ -29,10 +43,25 @@ JOIN accounts AS a ON a.id = o.account_id
 WHERE o.user_id = sqlc.arg(user_id) AND o.id IN (sqlc.slice(ids));
 
 -- name: ListOperationsByOrigin :many
-SELECT sqlc.embed(o), a.currency
+SELECT
+    sqlc.embed(o), a.currency, a.name AS account_name,
+    ta.name AS to_account_name, c.name AS category_name, c.icon_kind AS category_icon_kind,
+    c.icon AS category_icon, c.icon_color AS category_icon_color,
+    -- tag names have no commas; the cast types the subquery for sqlc, which leaves it
+    -- any; group_concat keeps the order of the sorted subquery, as sqlc cannot parse
+    -- ORDER BY within it
+    cast(coalesce((
+        SELECT group_concat(s.name, ',') FROM (
+            SELECT t.name FROM operation_tags AS ot JOIN tags AS t ON t.id = ot.tag_id
+            WHERE ot.operation_id = o.id ORDER BY t.name
+        ) AS s
+    ), '') AS TEXT) AS tags
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
-WHERE o.user_id = ? AND o.origin_id = ?
+LEFT JOIN accounts AS ta ON ta.id = o.to_account_id
+LEFT JOIN categories AS c ON c.id = o.category_id
+-- except_id leaves out one part, 0 none
+WHERE o.user_id = sqlc.arg(user_id) AND o.origin_id = sqlc.arg(origin_id) AND o.id != sqlc.arg(except_id)
 ORDER BY o.id;
 
 -- name: ListOperationsByPayees :many
@@ -53,9 +82,23 @@ WITH sort AS (
         cast(sqlc.arg(by_amount) AS INTEGER) AS by_amount
 )
 
-SELECT sqlc.embed(o), a.currency
+SELECT
+    sqlc.embed(o), a.currency, a.name AS account_name,
+    ta.name AS to_account_name, c.name AS category_name, c.icon_kind AS category_icon_kind,
+    c.icon AS category_icon, c.icon_color AS category_icon_color,
+    -- tag names have no commas; the cast types the subquery for sqlc, which leaves it
+    -- any; group_concat keeps the order of the sorted subquery, as sqlc cannot parse
+    -- ORDER BY within it
+    cast(coalesce((
+        SELECT group_concat(s.name, ',') FROM (
+            SELECT t.name FROM operation_tags AS ot JOIN tags AS t ON t.id = ot.tag_id
+            WHERE ot.operation_id = o.id ORDER BY t.name
+        ) AS s
+    ), '') AS TEXT) AS tags
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
+LEFT JOIN accounts AS ta ON ta.id = o.to_account_id
+LEFT JOIN categories AS c ON c.id = o.category_id
 CROSS JOIN sort
 WHERE
     o.user_id = sqlc.arg(user_id)
@@ -76,7 +119,7 @@ WHERE
             WHERE c.user_id = sqlc.arg(user_id) AND instr(sqlc.narg(categories), ',' || c.parent_id || ',') > 0
         )
         OR (
-            cast(sqlc.arg(uncategorized) AS INTEGER)
+            sqlc.arg(uncategorized)
             AND o.type IN ('expense', 'income') AND o.category_id IS NULL
         )
     )
@@ -113,7 +156,7 @@ WHERE
             < (
                 cast(sqlc.narg(after_amount) AS INTEGER), cast(sqlc.narg(after_date) AS TEXT),
                 cast(sqlc.narg(after_time) AS TEXT), cast(sqlc.narg(after_group) AS INTEGER),
-                cast(sqlc.narg(after_id) AS INTEGER)
+                sqlc.narg(after_id)
             )
         )
         OR (
@@ -123,9 +166,9 @@ WHERE
                 o.date, coalesce(o.time, ''), coalesce(o.origin_id, o.id), o.id
             )
             > (
-                cast(sqlc.narg(after_amount) AS INTEGER), cast(sqlc.narg(after_date) AS TEXT),
-                cast(sqlc.narg(after_time) AS TEXT), cast(sqlc.narg(after_group) AS INTEGER),
-                cast(sqlc.narg(after_id) AS INTEGER)
+                sqlc.narg(after_amount), sqlc.narg(after_date),
+                sqlc.narg(after_time), sqlc.narg(after_group),
+                sqlc.narg(after_id)
             )
         )
     )
@@ -143,9 +186,12 @@ ORDER BY
 LIMIT sqlc.arg(lim);
 
 -- name: SumFilteredOperations :many
--- totals of the operations ListOperations matches, by type and currency; keep the
--- conditions the same
-SELECT o.type, a.currency, cast(sum(o.amount) AS INTEGER) AS total
+-- income and expense of the operations ListOperations matches, by currency; keep the
+-- conditions the same, but the last one, as transfers and adjustments are neither
+SELECT
+    a.currency,
+    cast(sum(CASE WHEN o.type = 'income' THEN o.amount ELSE 0 END) AS INTEGER) AS income,
+    cast(sum(CASE WHEN o.type = 'expense' THEN o.amount ELSE 0 END) AS INTEGER) AS expense
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
 WHERE
@@ -164,7 +210,7 @@ WHERE
             WHERE c.user_id = sqlc.arg(user_id) AND instr(sqlc.narg(categories), ',' || c.parent_id || ',') > 0
         )
         OR (
-            cast(sqlc.arg(uncategorized) AS INTEGER)
+            sqlc.arg(uncategorized)
             AND o.type IN ('expense', 'income') AND o.category_id IS NULL
         )
     )
@@ -184,7 +230,9 @@ WHERE
         WHERE t.user_id = sqlc.arg(user_id) AND instr(sqlc.narg(tags), ',' || t.name || ',') > 0
     )
     OR sqlc.narg(tags) IS NULL)
-GROUP BY o.type, a.currency;
+    AND o.type IN ('income', 'expense')
+GROUP BY a.currency
+ORDER BY a.currency;
 
 -- name: DeleteImportOperations :execrows
 DELETE FROM operations WHERE import_id = ? AND user_id = ?;
@@ -193,7 +241,7 @@ DELETE FROM operations WHERE import_id = ? AND user_id = ?;
 DELETE FROM operations WHERE user_id = ?;
 
 -- name: SumOperationsByCategory :many
-SELECT cast(o.category_id AS INTEGER) AS category_id, a.currency, cast(sum(o.amount) AS INTEGER) AS total
+SELECT o.category_id, a.currency, cast(sum(o.amount) AS INTEGER) AS total
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
 WHERE
@@ -202,40 +250,32 @@ WHERE
 GROUP BY o.category_id, a.currency;
 
 -- name: SumOperationsByMonth :many
-SELECT cast(substr(o.date, 1, 7) AS TEXT) AS month, o.type, a.currency, cast(sum(o.amount) AS INTEGER) AS total
-FROM operations AS o
-JOIN accounts AS a ON a.id = o.account_id
-WHERE o.user_id = sqlc.arg(user_id) AND o.date >= sqlc.arg(date_from) AND o.date <= sqlc.arg(date_to)
-GROUP BY month, o.type, a.currency
-ORDER BY month;
-
--- name: SumOperationsByCategoryMonth :many
 SELECT
-    cast(substr(o.date, 1, 7) AS TEXT) AS month, cast(o.category_id AS INTEGER) AS category_id, a.currency,
+    substr(o.date, 1, 7) AS month, o.type, o.category_id, a.currency,
     cast(sum(o.amount) AS INTEGER) AS total
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
-WHERE
-    o.user_id = sqlc.arg(user_id) AND o.date >= sqlc.arg(date_from) AND o.date <= sqlc.arg(date_to)
-    AND o.category_id IS NOT NULL
-GROUP BY month, o.category_id, a.currency;
+WHERE o.user_id = sqlc.arg(user_id) AND o.date >= sqlc.arg(date_from) AND o.date <= sqlc.arg(date_to)
+GROUP BY month, o.type, o.category_id, a.currency
+ORDER BY month;
 
 -- name: SumOperationsByPayee :many
-SELECT
-    cast(o.payee AS TEXT) AS payee, o.type, a.currency, cast(sum(o.amount) AS INTEGER) AS total,
-    count(*) AS ops
+-- expenses by payee, largest first per currency
+SELECT o.payee, a.currency, cast(sum(o.amount) AS INTEGER) AS total, count(*) AS ops
 FROM operations AS o
 JOIN accounts AS a ON a.id = o.account_id
 WHERE
     o.user_id = sqlc.arg(user_id) AND o.date >= sqlc.arg(date_from) AND o.date <= sqlc.arg(date_to)
-    AND o.payee IS NOT NULL
-GROUP BY o.payee, o.type, a.currency;
+    AND o.type = 'expense' AND trim(o.payee) != ''
+GROUP BY o.payee, a.currency
+HAVING sum(o.amount) > 0
+ORDER BY a.currency, total DESC, o.payee;
 
 -- name: SumBalanceChangesByMonth :many
--- balance changes of each account per month up to date_to, with the signs of the
--- account_balances view
+-- balance changes of each account per month, with the signs of the account_balances
+-- view; its first and last months are those of the first and last operations
 SELECT
-    cast(c.month AS TEXT) AS month, c.account_id, cast(c.currency AS TEXT) AS currency,
+    c.month, c.account_id, c.currency,
     cast(sum(c.delta) AS INTEGER) AS total
 FROM (
     SELECT
@@ -243,12 +283,12 @@ FROM (
         CASE WHEN o.type IN ('expense', 'transfer') THEN -o.amount ELSE o.amount END AS delta
     FROM operations AS o
     JOIN accounts AS a ON a.id = o.account_id
-    WHERE o.user_id = sqlc.arg(user_id) AND o.date <= sqlc.arg(date_to)
+    WHERE o.user_id = sqlc.arg(user_id)
     UNION ALL
     SELECT substr(o.date, 1, 7), a.id, a.currency, o.amount
     FROM operations AS o
     JOIN accounts AS a ON a.id = o.to_account_id
-    WHERE o.user_id = sqlc.arg(user_id) AND o.date <= sqlc.arg(date_to)
+    WHERE o.user_id = sqlc.arg(user_id)
 ) AS c
 GROUP BY c.month, c.account_id, c.currency
 ORDER BY c.month;

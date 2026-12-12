@@ -136,6 +136,18 @@ const (
 	BankLoginRequired BankStatus = "login_required"
 )
 
+// BankState is what lists show of the user's banks: the connections, of just Bank,
+// Status and LastSyncAt, the accounts at the connected banks, of just what lists show,
+// and the accounts they sync with by id, with their balances.
+type BankState struct {
+	Connections []BankConnection
+	Accounts    []BankAccount
+	Linked      map[int64]Account
+	// SyncDue is set when a connected bank was last synced a sync interval ago or more,
+	// so an automatic sync would sync it.
+	SyncDue bool
+}
+
 // BankConnection is a user's sign-in to a bank. Login is what the user signs in with,
 // such as a phone, and Secret the sealed session.
 type BankConnection struct {

@@ -92,6 +92,16 @@ func (r *Imports) CreateRow(ctx context.Context, importID int64, row domain.Impo
 }
 
 // ListRows returns the rows of an import in file order.
+// Pair returns the id of the row paired with row id of import importID, 0 for none,
+// errors.ErrNotFound when the import has no such row.
+func (r *Imports) Pair(ctx context.Context, importID, id int64) (int64, error) {
+	pair, err := r.q.GetImportRowPair(ctx, sqlc.GetImportRowPairParams{ImportID: importID, ID: id})
+	if err != nil {
+		return 0, notFound(err, "import row")
+	}
+	return pair.Int64, nil
+}
+
 func (r *Imports) ListRows(ctx context.Context, importID int64) ([]domain.ImportRow, error) {
 	rows, err := r.q.ListImportRows(ctx, importID)
 	if err != nil {
@@ -192,24 +202,22 @@ func (r *Imports) ImportedExternalIDs(
 // Mapping returns the saved bank-to-own mappings of src. Mapped accounts have no
 // balance.
 func (r *Imports) Mapping(ctx context.Context, userID int64, src domain.ImportSource) (domain.ImportMapping, error) {
-	accs, err := r.q.ListAccountMap(ctx, sqlc.ListAccountMapParams{UserID: userID, Source: string(src)})
+	rows, err := r.q.ListAccountMap(ctx, sqlc.ListAccountMapParams{UserID: userID, Source: string(src)})
 	if err != nil {
 		return domain.ImportMapping{}, fmt.Errorf("list account map: %w", err)
+	}
+	accs := make(map[string]domain.Account, len(rows))
+	for _, am := range rows {
+		key := domain.AccountKey(am.SourceName, am.MapCurrency)
+		if accs[key], err = accountFromRow(am.Account, 0 /* balance */); err != nil {
+			return domain.ImportMapping{}, err
+		}
 	}
 	cats, err := r.q.ListCategoryMap(ctx, sqlc.ListCategoryMapParams{UserID: userID, Source: string(src)})
 	if err != nil {
 		return domain.ImportMapping{}, fmt.Errorf("list category map: %w", err)
 	}
-	m := domain.ImportMapping{
-		Accounts:   make(map[string]domain.Account, len(accs)),
-		Categories: make(map[string]domain.Category, len(cats)),
-	}
-	for _, am := range accs {
-		key := domain.AccountKey(am.SourceName, am.MapCurrency)
-		if m.Accounts[key], err = accountFromRow(am.Account, 0 /* balance */); err != nil {
-			return domain.ImportMapping{}, err
-		}
-	}
+	m := domain.ImportMapping{Accounts: accs, Categories: make(map[string]domain.Category, len(cats))}
 	for _, cm := range cats {
 		m.Categories[domain.CategoryKey(domain.Kind(cm.MapKind), cm.SourceName)] = categoryFromRow(cm.Category)
 	}

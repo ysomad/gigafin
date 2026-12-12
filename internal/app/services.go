@@ -32,7 +32,7 @@ func NewServices(ctx context.Context, cfg config.Config, log *slog.Logger) (*ser
 			return nil, nil, errors.Error("config: TOTP_SECRET_KEY: must be 32 bytes in base64")
 		}
 	}
-	store, err := repository.Open(ctx, cfg.DBPath)
+	store, err := repository.Open(ctx, cfg.DBPath, log)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -56,7 +56,10 @@ func NewServices(ctx context.Context, cfg config.Config, log *slog.Logger) (*ser
 		_ = store.Close()
 		return nil, nil, fmt.Errorf("config: %w", err)
 	}
-	return svc, func() { _ = store.Close() }, nil
+	return svc, func() {
+		svc.Auth.Wait()
+		_ = store.Close()
+	}, nil
 }
 
 // newBankOptions returns no options when cfg has no secret key, which disables bank sync.
