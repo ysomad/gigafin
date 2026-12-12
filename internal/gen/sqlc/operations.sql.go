@@ -236,8 +236,8 @@ WHERE
         (?6 IS NULL AND NOT cast(?7 AS INTEGER))
         OR instr(?6, ',' || o.category_id || ',') > 0
         OR o.category_id IN (
-            SELECT c.id FROM categories AS c
-            WHERE c.user_id = ?1 AND instr(?6, ',' || c.parent_id || ',') > 0
+            SELECT sub.id FROM categories AS sub
+            WHERE sub.user_id = ?1 AND instr(?6, ',' || sub.parent_id || ',') > 0
         )
         OR (
             ?7
@@ -762,8 +762,8 @@ WHERE
         (?6 IS NULL AND NOT cast(?7 AS INTEGER))
         OR instr(?6, ',' || o.category_id || ',') > 0
         OR o.category_id IN (
-            SELECT c.id FROM categories AS c
-            WHERE c.user_id = ?1 AND instr(?6, ',' || c.parent_id || ',') > 0
+            SELECT sub.id FROM categories AS sub
+            WHERE sub.user_id = ?1 AND instr(?6, ',' || sub.parent_id || ',') > 0
         )
         OR (
             ?7

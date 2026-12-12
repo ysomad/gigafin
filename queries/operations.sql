@@ -115,8 +115,8 @@ WHERE
         (sqlc.narg(categories) IS NULL AND NOT cast(sqlc.arg(uncategorized) AS INTEGER))
         OR instr(sqlc.narg(categories), ',' || o.category_id || ',') > 0
         OR o.category_id IN (
-            SELECT c.id FROM categories AS c
-            WHERE c.user_id = sqlc.arg(user_id) AND instr(sqlc.narg(categories), ',' || c.parent_id || ',') > 0
+            SELECT sub.id FROM categories AS sub
+            WHERE sub.user_id = sqlc.arg(user_id) AND instr(sqlc.narg(categories), ',' || sub.parent_id || ',') > 0
         )
         OR (
             sqlc.arg(uncategorized)
@@ -206,8 +206,8 @@ WHERE
         (sqlc.narg(categories) IS NULL AND NOT cast(sqlc.arg(uncategorized) AS INTEGER))
         OR instr(sqlc.narg(categories), ',' || o.category_id || ',') > 0
         OR o.category_id IN (
-            SELECT c.id FROM categories AS c
-            WHERE c.user_id = sqlc.arg(user_id) AND instr(sqlc.narg(categories), ',' || c.parent_id || ',') > 0
+            SELECT sub.id FROM categories AS sub
+            WHERE sub.user_id = sqlc.arg(user_id) AND instr(sqlc.narg(categories), ',' || sub.parent_id || ',') > 0
         )
         OR (
             sqlc.arg(uncategorized)

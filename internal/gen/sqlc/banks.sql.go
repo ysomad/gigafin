@@ -187,8 +187,9 @@ const listBankAccountsAt = `-- name: ListBankAccountsAt :many
 SELECT ba.id, ba.user_id, ba.bank, ba.external_id, ba.name, ba.currency, ba.kind, ba.balance, ba.credit_limit, ba.account_id, ba.synced_until, ba.synced_from, ba.created_at, ba.updated_at, m.account_id AS transfers_to
 FROM bank_accounts AS ba
 LEFT JOIN import_account_map AS m
-    ON m.user_id = ba.user_id AND m.source = (?1 ->> ba.bank)
-    AND m.source_name = ba.name AND m.currency = ba.currency AND ba.account_id IS NULL
+    ON
+        m.user_id = ba.user_id AND m.source = (?1 ->> ba.bank)
+        AND m.source_name = ba.name AND m.currency = ba.currency AND ba.account_id IS NULL
 WHERE ba.user_id = ?2 AND ba.bank IN (/*SLICE:banks*/?)
 ORDER BY ba.bank, ba.name, ba.id
 `

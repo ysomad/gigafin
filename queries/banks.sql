@@ -28,8 +28,9 @@ SELECT * FROM bank_accounts WHERE user_id = ? ORDER BY bank, name, id;
 SELECT sqlc.embed(ba), m.account_id AS transfers_to
 FROM bank_accounts AS ba
 LEFT JOIN import_account_map AS m
-    ON m.user_id = ba.user_id AND m.source = (sqlc.arg(sources) ->> ba.bank)
-    AND m.source_name = ba.name AND m.currency = ba.currency AND ba.account_id IS NULL
+    ON
+        m.user_id = ba.user_id AND m.source = (sqlc.arg(sources) ->> ba.bank)
+        AND m.source_name = ba.name AND m.currency = ba.currency AND ba.account_id IS NULL
 WHERE ba.user_id = sqlc.arg(user_id) AND ba.bank IN (sqlc.slice(banks))
 ORDER BY ba.bank, ba.name, ba.id;
 
