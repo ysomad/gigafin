@@ -18,23 +18,30 @@ templ listPage(v kit.Page, d opList) {
 		}
 		<div class="hstack justify-between mb-4">
 			<div class="hstack">
-				// a new operation is entered in the dialog of the layout, as one of the list is edited
-				@kit.NewButton("/operations/new", kit.T(ctx, "Operation"), templ.Attributes{"hx-get": "/operations/new", "hx-target": "#op-dialog", "hx-swap": "innerHTML"})
-				<ot-dropdown>
-					<button type="button" class="outline" popovertarget="op-actions" aria-label={ kit.T(ctx, "More actions") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("dots")</svg></button>
-					<menu popover id="op-actions">
-						if d.BankSync {
-							<button type="submit" form="op-sync" id="op-sync-button" role="menuitem" class="ghost">
-								{ kit.T(ctx, "Sync") }
-								if !d.BankSyncAt.IsZero() {
-									<small class="text-light">{ kit.Datetime(ctx, d.BankSyncAt, v.User) }</small>
-								}
-							</button>
-						}
-						@runRules(d)
-						<a href="/rules" role="menuitem" class="button ghost">{ kit.T(ctx, "Rules") }</a>
-					</menu>
-				</ot-dropdown>
+				if d.Select {
+					// the checked rows of the list are edited together in the dialog of the layout
+					<button type="button" hx-get="/operations/batch" hx-include="#list-results [name=id]:checked" hx-target="#op-dialog" hx-swap="innerHTML">{ kit.T(ctx, "Edit selected") }</button>
+					<a class="button outline" href={ d.DoneURL }>{ kit.T(ctx, "Cancel") }</a>
+				} else {
+					// a new operation is entered in the dialog of the layout, as one of the list is edited
+					@kit.NewButton("/operations/new", kit.T(ctx, "Operation"), templ.Attributes{"hx-get": "/operations/new", "hx-target": "#op-dialog", "hx-swap": "innerHTML"})
+					<ot-dropdown>
+						<button type="button" class="outline" popovertarget="op-actions" aria-label={ kit.T(ctx, "More actions") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("dots")</svg></button>
+						<menu popover id="op-actions">
+							if d.BankSync {
+								<button type="submit" form="op-sync" id="op-sync-button" role="menuitem" class="ghost">
+									{ kit.T(ctx, "Sync") }
+									if !d.BankSyncAt.IsZero() {
+										<small class="text-light">{ kit.Datetime(ctx, d.BankSyncAt, v.User) }</small>
+									}
+								</button>
+							}
+							@runRules(d)
+							<a href={ d.SelectURL } role="menuitem" class="button ghost">{ kit.T(ctx, "Select") }</a>
+							<a href="/rules" role="menuitem" class="button ghost">{ kit.T(ctx, "Rules") }</a>
+						</menu>
+					</ot-dropdown>
+				}
 			</div>
 			<div class="hstack">
 				// the order belongs to the filter form, so every way of getting the list keeps it
@@ -86,6 +93,10 @@ templ listPage(v kit.Page, d opList) {
 			<form id="op-sync" method="post" action="/operations/sync" hx-disable="#op-sync-button"></form>
 		}
 		@kit.FilterDialog("/operations") {
+			// the search, the sort and the filter keep the select mode
+			if d.Select {
+				<input type="hidden" name="select" value="1"/>
+			}
 			@filterLoader(d.Filter)
 		}
 		<div id="list-results">
@@ -146,7 +157,7 @@ templ listResults(d opList) {
 	}
 	if len(d.Days) > 0 {
 		<ul class="unstyled vstack gap-1">
-			@kit.OpRows(d.Days, d.MoreURL)
+			@kit.OpRows(d.Days, d.MoreURL, d.Select)
 		</ul>
 	} else if d.Filtered {
 		<p class="text-light">{ kit.T(ctx, "Nothing found.") }</p>

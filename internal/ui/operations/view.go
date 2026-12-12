@@ -36,6 +36,28 @@ type opList struct {
 	ResetURL string
 	// Changed is the number of operations rules just changed, -1 when they did not run.
 	Changed int
+	// Select lists the operations as checkboxes to edit together, see batchForm.
+	// SelectURL and DoneURL are the list in and out of it.
+	Select    bool
+	SelectURL string
+	DoneURL   string
+}
+
+// batchForm is decoded from the form editing the operations of IDs together; its empty
+// fields keep what each operation has. Untagged fields are view only.
+type batchForm struct {
+	IDs []int64 `form:"id"`
+	// CategoryID is "0" for none.
+	CategoryID string `form:"category"`
+	Payee      string `form:"payee"`
+	Note       string `form:"note"`
+	// AddTags and RemoveTags are comma separated names.
+	AddTags    string `form:"add_tags"`
+	RemoveTags string `form:"remove_tags"`
+	// Back is the list the operations were selected on, out of the select mode.
+	Back       string `form:"back"`
+	Categories []domain.Category
+	AllTags    []string
 }
 
 type splitPart struct {

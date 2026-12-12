@@ -30,6 +30,8 @@ func (h *Handler) Routes() map[string]kit.Handler {
 		"GET /operations":               h.operations,
 		"GET /operations/filter":        h.filter,
 		"GET /operations/new":           h.newOperation,
+		"GET /operations/batch":         h.batchOperations,
+		"POST /operations/batch":        h.updateOperations,
 		"GET /operations/split":         h.operationSplit,
 		"POST /operations":              h.createOperation,
 		"POST /operations/fill":         h.fillOperation,
@@ -80,6 +82,7 @@ func (h *Handler) operations(w http.ResponseWriter, r *http.Request, user domain
 		Filtered:    f.IsFiltered(),
 		FilterCount: f.Count(),
 		Changed:     -1,
+		Select:      q.Get("select") == "1",
 	}
 	// negative counts are not shown
 	if n, err := strconv.Atoi(q.Get("changed")); err == nil {
@@ -88,17 +91,25 @@ func (h *Handler) operations(w http.ResponseWriter, r *http.Request, user domain
 	run := r.URL.Query()
 	run.Del("cursor")
 	run.Del("changed")
+	run.Del("select")
 	d.RunURL = "/operations/rules?" + run.Encode()
-	d.ResetURL = "/operations"
+	d.DoneURL = strings.TrimSuffix("/operations?"+run.Encode(), "?")
+	run.Set("select", "1")
+	d.SelectURL = "/operations?" + run.Encode()
+	reset := url.Values{}
 	if f.Sort != "" {
-		d.ResetURL += "?" + url.Values{"sort": {string(f.Sort)}}.Encode()
+		reset.Set("sort", string(f.Sort))
 	}
+	if d.Select {
+		reset.Set("select", "1")
+	}
+	d.ResetURL = strings.TrimSuffix("/operations?"+reset.Encode(), "?")
 	if !next.IsZero() {
 		q.Set("cursor", next.String())
 		d.MoreURL = "/operations?" + q.Encode()
 	}
 	if !p.After.IsZero() && kit.IsHTMX(r) {
-		return h.app.Fragment(w, r, http.StatusOK, kit.OpRows(d.Days, d.MoreURL))
+		return h.app.Fragment(w, r, http.StatusOK, kit.OpRows(d.Days, d.MoreURL, d.Select))
 	}
 	if err := h.loadBanks(r, user, &d); err != nil {
 		return err
@@ -535,6 +546,70 @@ func (h *Handler) updateOperation(w http.ResponseWriter, r *http.Request, user d
 	if err != nil {
 		return err
 	}
+	h.back(w, r, f.Back)
+	return nil
+}
+
+// batchOperations answers the form editing the operations checked in the list together.
+func (h *Handler) batchOperations(w http.ResponseWriter, r *http.Request, user domain.User) error {
+	var f batchForm
+	if err := h.app.Decoder.Decode(&f, r.URL.Query()); err != nil {
+		return domain.NewError(errors.ErrInvalid, "invalid form")
+	}
+	if len(f.IDs) == 0 {
+		return domain.NewError(errors.ErrInvalid, "operations: none selected")
+	}
+	// saving returns to the list the operations were selected on, out of the select mode
+	if ref, err := url.Parse(r.Referer()); err == nil && ref.Host == r.Host && ref.Path == "/operations" {
+		q := ref.Query()
+		q.Del("select")
+		q.Del("cursor")
+		q.Del("changed")
+		f.Back = strings.TrimSuffix("/operations?"+q.Encode(), "?")
+	}
+	return h.renderBatch(w, r, user, http.StatusOK, f, nil)
+}
+
+func (h *Handler) renderBatch(
+	w http.ResponseWriter, r *http.Request, user domain.User, status int, f batchForm, viewErr error,
+) error {
+	var err error
+	if f.Categories, err = h.app.Svc.Categories.Tree(r.Context(), user.ID); err != nil {
+		return err
+	}
+	if f.AllTags, err = h.app.Svc.Operations.Tags(r.Context(), user.ID); err != nil {
+		return err
+	}
+	v := kit.Page{User: &user, Nav: "operations", Title: "Edit %d operations", TitleArgs: []any{len(f.IDs)}}
+	return kit.Render(h.app, w, r, status, batchDialog, v, f, kit.Failure{Err: viewErr, Form: "batch"})
+}
+
+func (h *Handler) updateOperations(w http.ResponseWriter, r *http.Request, user domain.User) error {
+	var f batchForm
+	if err := h.app.DecodeForm(r, &f); err != nil {
+		return err
+	}
+	ch := domain.OpChange{
+		Payee:      f.Payee,
+		Note:       f.Note,
+		AddTags:    strings.Split(f.AddTags, ","),
+		RemoveTags: strings.Split(f.RemoveTags, ","),
+	}
+	if f.CategoryID != "" {
+		id, err := strconv.ParseInt(f.CategoryID, 10, 64)
+		if err != nil {
+			return domain.NewError(errors.ErrInvalid, "invalid form")
+		}
+		ch.CategoryID = &id
+	}
+	n, err := h.app.Svc.Operations.UpdateMany(r.Context(), user.ID, f.IDs, ch)
+	if kit.IsUserError(err) {
+		return h.renderBatch(w, r, user, http.StatusUnprocessableEntity, f, err)
+	}
+	if err != nil {
+		return err
+	}
+	h.app.SetNotice(w, kit.T(r.Context(), "Changed %d operations.", n))
 	h.back(w, r, f.Back)
 	return nil
 }

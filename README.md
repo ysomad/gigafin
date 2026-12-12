@@ -6,7 +6,7 @@
 Self-hosted personal finance manager. Go + SQLite, server-rendered UI (templ + htmx), English and Russian.
 
 ## Features
-- **Operations** — income, expense, transfers; split, tags, filters.
+- **Operations** — income, expense, transfers; split, tags, filters, batch edit.
 - **Accounts** — debit, credit cards, cash, savings, loans/debts; balance adjustment, archive.
 - **Categories** — nested income/expense categories with icons: 5000+ built-in [Tabler](https://tabler.io/icons) icons in any color, emojis or custom image.
 - **Rules** — auto-categorisation (payee conditions → category, rename payee), preview, learn from history.

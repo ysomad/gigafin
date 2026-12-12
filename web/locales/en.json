@@ -18,6 +18,7 @@
     "Imported %d daily rates.": {"one": "Imported %d daily rate.", "other": "Imported %d daily rates."}
   },
   "operations": {
+    "Edit %d operations": {"one": "Edit %d operation", "other": "Edit %d operations"},
     "Rules changed %d operations.": {"one": "Rules changed %d operation.", "other": "Rules changed %d operations."}
   },
   "rules": {

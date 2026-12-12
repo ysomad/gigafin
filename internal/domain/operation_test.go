@@ -366,3 +366,30 @@ func TestOperationCanChangeType(t *testing.T) {
 	require.ErrorIs(t, part.CanChangeType(domain.OpTransfer), errors.ErrInvalid)
 	require.ErrorIs(t, part.CanChangeType(domain.OpIncome), errors.ErrInvalid)
 }
+
+func TestOpChange(t *testing.T) {
+	t.Parallel()
+
+	in := domain.OperationInput{CategoryID: 3, Payee: "Shop", Note: "milk", Tags: []string{"Home", "food  court"}}
+	none := int64(0)
+	tests := map[string]struct {
+		ch   domain.OpChange
+		want domain.OperationInput
+	}{
+		"keeps": {domain.OpChange{Payee: " ", Note: "\t"}, in},
+		"sets": {
+			domain.OpChange{CategoryID: &none, Payee: "Market", Note: "eggs"},
+			domain.OperationInput{Payee: "Market", Note: "eggs", Tags: in.Tags},
+		},
+		"tags": {
+			domain.OpChange{AddTags: []string{"trip", "home"}, RemoveTags: []string{"HOME", "Food court"}},
+			domain.OperationInput{CategoryID: 3, Payee: "Shop", Note: "milk", Tags: []string{"trip", "home"}},
+		},
+	}
+	for name, tt := range tests {
+		assert.Equal(t, tt.want, tt.ch.Apply(in), name)
+	}
+	assert.True(t, domain.OpChange{Payee: " ", AddTags: []string{""}}.IsZero())
+	assert.False(t, domain.OpChange{CategoryID: &none}.IsZero())
+	assert.False(t, domain.OpChange{RemoveTags: []string{"x"}}.IsZero())
+}

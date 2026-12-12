@@ -134,7 +134,7 @@ templ categoryPage(v kit.Page, d categoryData) {
 		</div>
 		if len(d.Days) > 0 {
 			<ul class="unstyled vstack gap-1">
-				@kit.OpRows(d.Days, d.MoreURL)
+				@kit.OpRows(d.Days, d.MoreURL, false)
 			</ul>
 		} else {
 			@kit.NoOperations()

@@ -103,7 +103,7 @@ templ splitParts(d opForm) {
 			<p class="text-light mb-2">{ kit.T(ctx, "Split with") }</p>
 			<ul class="unstyled vstack gap-1">
 				// one day, the date of the operation above, so no day title
-				@kit.OpRows([]kit.DayGroup{{Date: d.SplitParts[0].Date, Ops: d.SplitParts, Continued: true}}, "")
+				@kit.OpRows([]kit.DayGroup{{Date: d.SplitParts[0].Date, Ops: d.SplitParts, Continued: true}}, "", false)
 			</ul>
 		</div>
 	}

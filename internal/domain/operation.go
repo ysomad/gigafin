@@ -194,6 +194,43 @@ type OperationInput struct {
 	Tags []string
 }
 
+// OpChange changes many operations at once; its zero fields keep what each has.
+type OpChange struct {
+	// CategoryID is the category to set, 0 for none.
+	CategoryID *int64
+	Payee      string
+	Note       string
+	// AddTags and RemoveTags match tags ignoring case; a tag in both is added.
+	AddTags    []string
+	RemoveTags []string
+}
+
+func (c OpChange) IsZero() bool {
+	return c.CategoryID == nil && strings.TrimSpace(c.Payee) == "" && strings.TrimSpace(c.Note) == "" &&
+		!slices.ContainsFunc(c.AddTags, func(t string) bool { return strings.TrimSpace(t) != "" }) &&
+		!slices.ContainsFunc(c.RemoveTags, func(t string) bool { return strings.TrimSpace(t) != "" })
+}
+
+// Apply returns in changed by c, to be validated by NewOperation.
+func (c OpChange) Apply(in OperationInput) OperationInput {
+	if c.CategoryID != nil {
+		in.CategoryID = *c.CategoryID
+	}
+	if strings.TrimSpace(c.Payee) != "" {
+		in.Payee = c.Payee
+	}
+	if strings.TrimSpace(c.Note) != "" {
+		in.Note = c.Note
+	}
+	// tags are compared as newTags spells them
+	norm := func(t string) string { return strings.Join(strings.Fields(t), " ") }
+	in.Tags = slices.DeleteFunc(slices.Clone(in.Tags), func(t string) bool {
+		return slices.ContainsFunc(c.RemoveTags, func(r string) bool { return strings.EqualFold(norm(r), norm(t)) })
+	})
+	in.Tags = append(in.Tags, c.AddTags...)
+	return in
+}
+
 // ImportRef links an operation to the import row that created it.
 type ImportRef struct {
 	ImportID int64

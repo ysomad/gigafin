@@ -1616,3 +1616,92 @@ func TestUpdateKeepsSplitPartType(t *testing.T) {
 	require.ErrorIs(t, err, errors.ErrInvalid)
 	assert.Equal(t, "-100.00", f.balance(t, f.card.ID), "the part is unchanged")
 }
+
+func TestUpdateMany(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+	ops := f.svc.Operations
+
+	create := func(in domain.OperationInput) domain.Operation {
+		t.Helper()
+		in.AccountID, in.Date = f.card.ID, day(t, "2026-10-01")
+		op, err := ops.Create(ctx, f.userID, in)
+		require.NoError(t, err)
+		return op
+	}
+	coffee := create(domain.OperationInput{
+		Type: domain.OpExpense, Amount: dec("5"), Payee: "Coffee", Tags: []string{"Trip", "work"},
+	})
+	lunch := create(domain.OperationInput{Type: domain.OpExpense, Amount: dec("15"), Note: "with Bob"})
+	transfer := create(domain.OperationInput{Type: domain.OpTransfer, Amount: dec("10"), ToAccountID: f.cash.ID})
+	parts, err := ops.Split(ctx, f.userID, lunch.ID, []domain.SplitPart{
+		{Amount: dec("10")}, {Amount: dec("5")},
+	})
+	require.NoError(t, err)
+
+	cafe := f.cafe.ID
+	n, err := ops.UpdateMany(ctx, f.userID, []int64{coffee.ID, parts[0].ID, coffee.ID}, domain.OpChange{
+		CategoryID: &cafe, Payee: "Cafe", AddTags: []string{"lunch", "trip"}, RemoveTags: []string{"WORK"},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 2, n)
+	got, err := ops.Get(ctx, f.userID, coffee.ID)
+	require.NoError(t, err)
+	assert.Equal(t, cafe, got.CategoryID)
+	assert.Equal(t, "Cafe", got.Payee)
+	assert.Equal(t, []string{"Trip", "lunch"}, got.Tags)
+	got, err = ops.Get(ctx, f.userID, parts[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, cafe, got.CategoryID)
+	assert.Equal(t, "with Bob", got.Note, "an empty note is kept")
+	assert.Equal(t, lunch.ID, got.OriginID, "a part stays in its split")
+
+	n, err = ops.UpdateMany(ctx, f.userID, []int64{coffee.ID}, domain.OpChange{Payee: "Cafe"})
+	require.NoError(t, err)
+	assert.Zero(t, n, "unchanged")
+
+	salary := f.salary.ID
+	for name, tt := range map[string]struct {
+		ids []int64
+		ch  domain.OpChange
+		err error
+	}{
+		"category on a transfer": {[]int64{coffee.ID, transfer.ID}, domain.OpChange{CategoryID: &cafe}, errors.ErrInvalid},
+		"category of other kind": {[]int64{coffee.ID}, domain.OpChange{CategoryID: &salary}, errors.ErrInvalid},
+		"nothing to change":      {[]int64{coffee.ID}, domain.OpChange{Payee: " "}, errors.ErrInvalid},
+		"none selected":          {nil, domain.OpChange{Payee: "x"}, errors.ErrInvalid},
+		"not found":              {[]int64{coffee.ID, 9999}, domain.OpChange{Payee: "x"}, errors.ErrNotFound},
+	} {
+		_, err := ops.UpdateMany(ctx, f.userID, tt.ids, tt.ch)
+		require.ErrorIs(t, err, tt.err, name)
+	}
+	got, err = ops.Get(ctx, f.userID, coffee.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Cafe", got.Payee, "a failed batch changes none")
+}
+
+func TestUpdateManyLearns(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+
+	dates := []string{"2026-10-01", "2026-10-02", "2026-10-03"}
+	ids := make([]int64, 0, len(dates))
+	for _, d := range dates {
+		op, err := f.svc.Operations.Create(ctx, f.userID, domain.OperationInput{
+			Type: domain.OpExpense, AccountID: f.card.ID, Amount: dec("100"), Date: day(t, d), Payee: "Samokat",
+		})
+		require.NoError(t, err)
+		ids = append(ids, op.ID)
+	}
+	groceries := f.groceries.ID
+	_, err := f.svc.Operations.UpdateMany(ctx, f.userID, ids, domain.OpChange{CategoryID: &groceries})
+	require.NoError(t, err)
+	rules, _, _, err := f.svc.Rules.List(ctx, f.userID, domain.RuleFilter{})
+	require.NoError(t, err)
+	require.Len(t, rules, 1)
+	assert.True(t, rules[0].UsesCategory(groceries))
+}

@@ -1,0 +1,55 @@
+package operations
+
+import "github.com/ysomad/gigafin/internal/ui/kit"
+
+// batchDialog is the form editing the operations of d together in the dialog of the
+// layout, and its toasts. Saving reloads the list they were selected on, as saving one
+// operation does.
+templ batchDialog(v kit.Page, d batchForm) {
+	@kit.DialogHeader("op-dialog", v.Title, "")
+	<form
+		id="form-batch"
+		method="post"
+		action="/operations/batch"
+		hx-post="/operations/batch"
+		hx-target="#op-dialog"
+		hx-swap="innerHTML"
+		hx-disable="findAll button"
+	>
+		<div class="form-compact">
+			@kit.FormError(v.Errors.Form("batch"), "")
+			for _, id := range d.IDs {
+				<input type="hidden" name="id" value={ id }/>
+			}
+			if d.Back != "" {
+				<input type="hidden" name="back" value={ d.Back }/>
+			}
+			<div class="row mb-2">
+				@kit.Field("col-12", kit.T(ctx, "Category"), "", "", nil) {
+					@kit.Select("category", append([]kit.SelectOption{
+						{Value: "", Label: kit.T(ctx, "Keep"), Empty: true},
+						{Value: "0", Label: kit.T(ctx, "No category")},
+					}, kit.CategoryOptions(ctx, d.Categories, nil, false)...), d.CategoryID, nil)
+				}
+				@kit.Field("col-12", kit.T(ctx, "Payee"), "", "", nil) {
+					<input name="payee" value={ d.Payee } placeholder={ kit.T(ctx, "Keep") } autocomplete="off"/>
+				}
+				@kit.Field("col-12", kit.T(ctx, "Note"), "", "", nil) {
+					<input name="note" value={ d.Note } placeholder={ kit.T(ctx, "Keep") }/>
+				}
+				@kit.Field("col-12", kit.T(ctx, "Add tags"), "", "", nil) {
+					@kit.TagInput("add_tags", d.AddTags, d.AllTags, kit.T(ctx, "Enter or comma"), nil)
+				}
+				@kit.Field("col-12", kit.T(ctx, "Remove tags"), "", "", nil) {
+					@kit.TagInput("remove_tags", d.RemoveTags, d.AllTags, kit.T(ctx, "Enter or comma"), nil)
+				}
+			</div>
+		</div>
+		<footer>
+			<div class="hstack justify-end w-100">
+				<button type="submit">{ kit.T(ctx, "Save") }</button>
+			</div>
+		</footer>
+	</form>
+	@kit.Toasts(v, true, nil)
+}
