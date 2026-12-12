@@ -3,6 +3,7 @@ package domain
 import (
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ysomad/gigafin/internal/errors"
 	"github.com/ysomad/gigafin/internal/money"
@@ -76,6 +77,15 @@ type CategorySum struct {
 	CategoryID int64
 	Currency   string
 	Total      money.Amount
+}
+
+// PlanData is what the plans page is built from, read at once. First and Last are the
+// dates of the user's first and last operation, zero without operations.
+type PlanData struct {
+	Categories  []Category
+	Plans       []Plan
+	Sums        []CategorySum
+	First, Last time.Time
 }
 
 // PlanRow is plan vs actual for one category and currency in a month. Spent of a

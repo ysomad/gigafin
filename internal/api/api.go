@@ -152,11 +152,20 @@ func (h *Handler) errorHandler(ctx context.Context, w http.ResponseWriter, _ *ht
 func (h *Handler) logError(ctx context.Context, status int, err error) {
 	switch {
 	case status >= http.StatusInternalServerError:
-		h.log.ErrorContext(ctx, "api error", slog.Int("status", status), slog.Any("error", err))
+		h.log.ErrorContext(ctx, "api error",
+			slog.Int("status", status),
+			slog.Any("error", err),
+		)
 	case status == http.StatusForbidden:
-		h.log.WarnContext(ctx, "api request rejected", slog.Int("status", status), slog.Any("error", err))
+		h.log.WarnContext(ctx, "api request rejected",
+			slog.Int("status", status),
+			slog.Any("error", err),
+		)
 	default:
-		h.log.DebugContext(ctx, "api request rejected", slog.Int("status", status), slog.Any("error", err))
+		h.log.DebugContext(ctx, "api request rejected",
+			slog.Int("status", status),
+			slog.Any("error", err),
+		)
 	}
 }
 

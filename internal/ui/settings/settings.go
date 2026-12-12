@@ -579,7 +579,10 @@ func (h *Handler) backup(w http.ResponseWriter, r *http.Request, user domain.Use
 	}
 	defer func() {
 		if err := os.RemoveAll(dir); err != nil {
-			h.app.Log.ErrorContext(ctx, "remove backup dir", slog.String("dir", dir), slog.Any("error", err))
+			h.app.Log.ErrorContext(ctx, "remove backup dir",
+				slog.String("dir", dir),
+				slog.Any("error", err),
+			)
 		}
 	}()
 	f, err := h.app.Svc.Data.Backup(ctx, user, pass, passphrase, dir)

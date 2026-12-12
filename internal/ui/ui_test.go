@@ -1259,7 +1259,7 @@ func TestRulesFlow(t *testing.T) {
 	assert.Contains(t, text, "Amount is between 100 | 500")
 	assert.Contains(t, text, "Set category Cafe")
 	assert.Contains(t, text, "Add tag coffee")
-	rules, _, err := svc.Rules.List(ctx, userID, domain.RuleFilter{}, nil)
+	rules, _, _, err := svc.Rules.List(ctx, userID, domain.RuleFilter{})
 	require.NoError(t, err)
 	require.Len(t, rules, 1)
 	assert.Equal(t, []string{"100", "500"}, rules[0].Conditions[1].Values)

@@ -8,6 +8,7 @@ package sqlc
 import (
 	"context"
 	"database/sql"
+	"strings"
 )
 
 const createRule = `-- name: CreateRule :one
@@ -101,6 +102,93 @@ func (q *Queries) GetRule(ctx context.Context, arg GetRuleParams) (Rule, error) 
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const listRuleRefs = `-- name: ListRuleRefs :many
+SELECT
+    'category' AS ref, cat.id, cat.name, cat.parent_id, cat.kind, cat.archived_at, cat.icon_kind, cat.icon,
+    cat.icon_color
+FROM categories AS cat
+WHERE cat.user_id = ? AND cat.id IN (/*SLICE:category_ids*/?)
+UNION ALL
+SELECT 'account' AS ref, acc.id, acc.name, NULL, '', NULL, NULL, NULL, NULL
+FROM accounts AS acc
+WHERE acc.user_id = ? AND acc.id IN (/*SLICE:account_ids*/?)
+`
+
+type ListRuleRefsParams struct {
+	UserID      int64
+	CategoryIds []int64
+	UserID_2    int64
+	AccountIds  []int64
+}
+
+type ListRuleRefsRow struct {
+	Ref        string
+	ID         int64
+	Name       string
+	ParentID   sql.NullInt64
+	Kind       string
+	ArchivedAt sql.NullInt64
+	IconKind   sql.NullString
+	Icon       sql.NullString
+	IconColor  sql.NullString
+}
+
+// the categories and the accounts of ids, which rules refer to, an account without
+// the category columns (plain ? params: sqlc numbers sqlc.arg ones ?N, which an
+// expanded slice shifts)
+func (q *Queries) ListRuleRefs(ctx context.Context, arg ListRuleRefsParams) ([]ListRuleRefsRow, error) {
+	query := listRuleRefs
+	var queryParams []interface{}
+	queryParams = append(queryParams, arg.UserID)
+	if len(arg.CategoryIds) > 0 {
+		for _, v := range arg.CategoryIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:category_ids*/?", strings.Repeat(",?", len(arg.CategoryIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:category_ids*/?", "NULL", 1)
+	}
+	queryParams = append(queryParams, arg.UserID_2)
+	if len(arg.AccountIds) > 0 {
+		for _, v := range arg.AccountIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:account_ids*/?", strings.Repeat(",?", len(arg.AccountIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:account_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRuleRefsRow
+	for rows.Next() {
+		var i ListRuleRefsRow
+		if err := rows.Scan(
+			&i.Ref,
+			&i.ID,
+			&i.Name,
+			&i.ParentID,
+			&i.Kind,
+			&i.ArchivedAt,
+			&i.IconKind,
+			&i.Icon,
+			&i.IconColor,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listRules = `-- name: ListRules :many

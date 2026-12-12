@@ -50,7 +50,7 @@ func (h *Handler) renderPlans(
 		}
 	}
 	// next month is open to plan ahead
-	months, err := h.app.Svc.Operations.Months(r.Context(), user.ID, timex.MonthOf(today).Next(), month)
+	reports, months, err := h.app.Svc.Plans.Report(r.Context(), user.ID, month, timex.MonthOf(today).Next())
 	if err != nil {
 		return err
 	}
@@ -69,10 +69,6 @@ func (h *Handler) renderPlans(
 	d.Prev, d.Next = timex.Neighbors(months, month)
 	if month.String() == timex.MonthOf(today).String() {
 		d.DaysLeft = month.Last().Day() - today.Day() + 1
-	}
-	reports, err := h.app.Svc.Plans.Report(r.Context(), user.ID, month)
-	if err != nil {
-		return err
 	}
 	for _, kind := range []domain.Kind{domain.KindExpense, domain.KindIncome} {
 		rows := reports[kind]

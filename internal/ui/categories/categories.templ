@@ -14,12 +14,13 @@ import (
 templ categoriesPage(v kit.Page, d listData) {
 	@kit.Layout(v, true, nil) {
 		{{
-			filtered := d.Kind != "" || d.Query != "" || d.Status != ""
+			// active is the default status, not a filter set
+			filtered := d.Kind != "" || d.Query != "" || d.Status != _statusActive
 			count, reset := 0, ""
 			if d.Kind != "" {
 				count++
 			}
-			if d.Status != "" {
+			if d.Status != _statusActive {
 				count++
 			}
 			if filtered {
@@ -39,7 +40,7 @@ templ categoriesPage(v kit.Page, d listData) {
 				}
 				@kit.Field("col-6", kit.T(ctx, "Status"), "", "", nil) {
 					<select name="status">
-						<option value="">{ kit.T(ctx, "All") }</option>
+						<option value={ _statusAll } selected?={ d.Status == _statusAll }>{ kit.T(ctx, "All") }</option>
 						<option value={ _statusActive } selected?={ d.Status == _statusActive }>{ kit.T(ctx, "Active") }</option>
 						<option value={ _statusArchived } selected?={ d.Status == _statusArchived }>{ kit.T(ctx, "Archived") }</option>
 					</select>

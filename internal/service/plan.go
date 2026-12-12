@@ -19,28 +19,25 @@ type Plans struct {
 }
 
 // Report returns, by expense and income, plan vs actual for every category of the
-// kind that has a plan or operations in month, ordered as the category tree.
+// kind that has a plan or operations in month, ordered as the category tree, and the
+// months from the user's first operation to the last one, latest first, widened to
+// cover month and include.
 func (s *Plans) Report(
-	ctx context.Context, userID int64, month timex.Month,
-) (map[domain.Kind][]domain.PlanRow, error) {
-	r := s.store.Read()
-	cats, err := r.Categories.List(ctx, userID)
+	ctx context.Context, userID int64, month timex.Month, include ...timex.Month,
+) (map[domain.Kind][]domain.PlanRow, []timex.Month, error) {
+	d, err := s.store.Read().Plans.Report(ctx, userID, month)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	plans, err := r.Plans.List(ctx, userID, month)
-	if err != nil {
-		return nil, err
+	var from, to timex.Month
+	if !d.First.IsZero() {
+		from, to = timex.MonthOf(d.First), timex.MonthOf(d.Last)
 	}
-	sums, err := r.Operations.SumByCategory(ctx, userID, month.First(), month.Last())
-	if err != nil {
-		return nil, err
-	}
-	tree := domain.NewTree(cats)
+	tree := domain.NewTree(d.Categories)
 	return map[domain.Kind][]domain.PlanRow{
-		domain.KindExpense: domain.PlanReport(tree, sums, plans, domain.KindExpense),
-		domain.KindIncome:  domain.PlanReport(tree, sums, plans, domain.KindIncome),
-	}, nil
+		domain.KindExpense: domain.PlanReport(tree, d.Sums, d.Plans, domain.KindExpense),
+		domain.KindIncome:  domain.PlanReport(tree, d.Sums, d.Plans, domain.KindIncome),
+	}, domain.MonthRange(from, to, append(include, month)...), nil
 }
 
 // Set sets the plan of a category for a month and currency. The latest repeating
@@ -61,8 +58,12 @@ func (s *Plans) Set(
 	if err := r.Plans.Set(ctx, userID, b); err != nil {
 		return err
 	}
-	s.log.DebugContext(ctx, "plan set", slog.Int64("user_id", userID), slog.Int64("category_id", categoryID),
-		slog.String("month", month.String()), slog.Bool("repeating", repeating))
+	s.log.DebugContext(ctx, "plan set",
+		slog.Int64("user_id", userID),
+		slog.Int64("category_id", categoryID),
+		slog.String("month", month.String()),
+		slog.Bool("repeating", repeating),
+	)
 	return nil
 }
 
@@ -72,8 +73,11 @@ func (s *Plans) Delete(ctx context.Context, userID, categoryID int64, month time
 	if err := s.store.Write().Plans.Delete(ctx, userID, domain.PlanOf(categoryID, month, currency)); err != nil {
 		return err
 	}
-	s.log.DebugContext(ctx, "plan removed", slog.Int64("user_id", userID), slog.Int64("category_id", categoryID),
-		slog.String("month", month.String()))
+	s.log.DebugContext(ctx, "plan removed",
+		slog.Int64("user_id", userID),
+		slog.Int64("category_id", categoryID),
+		slog.String("month", month.String()),
+	)
 	return nil
 }
 
@@ -89,8 +93,11 @@ func (s *Plans) Fill(ctx context.Context, userID int64, month timex.Month) (int6
 	if err != nil {
 		return n, err
 	}
-	s.log.DebugContext(ctx, "plans filled", slog.Int64("user_id", userID), slog.String("month", month.String()),
-		slog.Int64("count", n))
+	s.log.DebugContext(ctx, "plans filled",
+		slog.Int64("user_id", userID),
+		slog.String("month", month.String()),
+		slog.Int64("count", n),
+	)
 	return n, nil
 }
 
@@ -118,8 +125,11 @@ func (s *Plans) CarryAll(ctx context.Context) (int64, error) {
 				return err
 			}
 			total += n
-			s.log.DebugContext(ctx, "plans carried", slog.Int64("user_id", u.ID), slog.String("month", month.String()),
-				slog.Int64("count", n))
+			s.log.DebugContext(ctx, "plans carried",
+				slog.Int64("user_id", u.ID),
+				slog.String("month", month.String()),
+				slog.Int64("count", n),
+			)
 			return nil
 		})
 		if err != nil {

@@ -38,6 +38,58 @@ func (r *Plans) List(ctx context.Context, userID int64, month timex.Month) ([]do
 	return out, nil
 }
 
+// Report reads the categories, the plans of month with the operation sums of its
+// dates, and the operation date range in one query.
+func (r *Plans) Report(ctx context.Context, userID int64, month timex.Month) (domain.PlanData, error) {
+	rows, err := r.q.PlanReport(ctx, sqlc.PlanReportParams{
+		UserID: userID, Month: month.String(),
+		DateFrom: timex.FormatDate(month.First()), DateTo: timex.FormatDate(month.Last()),
+	})
+	if err != nil {
+		return domain.PlanData{}, fmt.Errorf("plan report: %w", err)
+	}
+	var d domain.PlanData
+	// the query always yields a row, see PlanReport
+	if row := rows[0]; row.FirstDate != "" {
+		if d.First, err = timex.ParseDate(row.FirstDate); err != nil {
+			return domain.PlanData{}, fmt.Errorf("first date %q: %w", row.FirstDate, err)
+		}
+		if d.Last, err = timex.ParseDate(row.LastDate); err != nil {
+			return domain.PlanData{}, fmt.Errorf("last date %q: %w", row.LastDate, err)
+		}
+	}
+	for i, row := range rows {
+		if !row.ID.Valid {
+			continue
+		}
+		// a category comes in a row per currency, in a run as rows are ordered by it
+		if i == 0 || rows[i-1].ID != row.ID {
+			d.Categories = append(d.Categories, categoryFromRow(sqlc.Category{
+				ID: row.ID.Int64, ParentID: row.ParentID, Kind: row.Kind.String, Name: row.Name.String,
+				ArchivedAt: row.ArchivedAt, IconKind: row.IconKind, Icon: row.Icon, IconColor: row.IconColor,
+			}))
+		}
+		cur := row.Currency.String
+		if row.HasPlan {
+			amount, err := money.FromMinor(row.Planned, cur)
+			if err != nil {
+				return domain.PlanData{}, fmt.Errorf("category %d plan amount: %w", row.ID.Int64, err)
+			}
+			d.Plans = append(d.Plans, domain.Plan{
+				CategoryID: row.ID.Int64, Month: month, Currency: cur, Amount: amount, Repeating: row.IsRepeating,
+			})
+		}
+		if row.HasSpent {
+			total, err := money.FromMinor(row.Spent, cur)
+			if err != nil {
+				return domain.PlanData{}, fmt.Errorf("category %d total: %w", row.ID.Int64, err)
+			}
+			d.Sums = append(d.Sums, domain.CategorySum{CategoryID: row.ID.Int64, Currency: cur, Total: total})
+		}
+	}
+	return d, nil
+}
+
 // ListBetween returns plans set for months from..to, oldest first.
 func (r *Plans) ListBetween(ctx context.Context, userID int64, from, to timex.Month) ([]domain.Plan, error) {
 	rows, err := r.q.ListPlansBetween(ctx, sqlc.ListPlansBetweenParams{

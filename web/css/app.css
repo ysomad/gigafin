@@ -310,12 +310,6 @@ dialog[open]:has(#form-split) {
   }
 }
 
-/* The count of set filters on the filter button is no higher than its icon, so the
-   button stays as high as the icon buttons beside it. */
-.filter-count {
-  line-height: 1;
-}
-
 /* Form with tight, even spacing between fields, such as the operations filter. */
 .form-compact {
   .row {

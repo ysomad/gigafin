@@ -32,6 +32,31 @@ func (r *Rules) List(ctx context.Context, userID int64) ([]domain.Rule, error) {
 	return rules, nil
 }
 
+// Refs returns the user's categories and the names of the accounts of ids.
+func (r *Rules) Refs(ctx context.Context, userID int64, categoryIDs, accountIDs []int64) (domain.RuleRefs, error) {
+	refs := domain.RuleRefs{Categories: map[int64]domain.Category{}, Accounts: map[int64]string{}}
+	if len(categoryIDs) == 0 && len(accountIDs) == 0 {
+		return refs, nil
+	}
+	rows, err := r.q.ListRuleRefs(ctx, sqlc.ListRuleRefsParams{
+		UserID: userID, CategoryIds: categoryIDs, UserID_2: userID, AccountIds: accountIDs,
+	})
+	if err != nil {
+		return domain.RuleRefs{}, fmt.Errorf("list rule refs: %w", err)
+	}
+	for _, row := range rows {
+		if row.Ref == "account" {
+			refs.Accounts[row.ID] = row.Name
+			continue
+		}
+		refs.Categories[row.ID] = categoryFromRow(sqlc.Category{
+			ID: row.ID, Name: row.Name, ParentID: row.ParentID, Kind: row.Kind, ArchivedAt: row.ArchivedAt,
+			IconKind: row.IconKind, Icon: row.Icon, IconColor: row.IconColor,
+		})
+	}
+	return refs, nil
+}
+
 // ListAfter returns at most limit of the user's rules after the rule afterID, oldest
 // first.
 func (r *Rules) ListAfter(ctx context.Context, userID, afterID int64, limit int) ([]domain.Rule, error) {

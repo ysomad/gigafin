@@ -35,7 +35,10 @@ func (s *Accounts) Create(ctx context.Context, userID int64, in domain.AccountIn
 	if err != nil {
 		return domain.Account{}, err
 	}
-	s.log.DebugContext(ctx, "account created", slog.Int64("user_id", userID), slog.Int64("account_id", a.ID))
+	s.log.DebugContext(ctx, "account created",
+		slog.Int64("user_id", userID),
+		slog.Int64("account_id", a.ID),
+	)
 	return a, nil
 }
 
@@ -66,7 +69,10 @@ func (s *Accounts) CreateWithBalance(
 	if err != nil {
 		return a, err
 	}
-	s.log.DebugContext(ctx, "account created", slog.Int64("user_id", userID), slog.Int64("account_id", a.ID))
+	s.log.DebugContext(ctx, "account created",
+		slog.Int64("user_id", userID),
+		slog.Int64("account_id", a.ID),
+	)
 	return a, nil
 }
 
@@ -86,7 +92,10 @@ func (s *Accounts) Update(ctx context.Context, userID, id int64, in domain.Accou
 	if err != nil {
 		return err
 	}
-	s.log.DebugContext(ctx, "account updated", slog.Int64("user_id", userID), slog.Int64("account_id", id))
+	s.log.DebugContext(ctx, "account updated",
+		slog.Int64("user_id", userID),
+		slog.Int64("account_id", id),
+	)
 	return nil
 }
 
@@ -99,8 +108,11 @@ func (s *Accounts) Archive(ctx context.Context, userID, id int64, archived bool)
 	if err := s.store.Write().Accounts.SetArchived(ctx, userID, id, at); err != nil {
 		return err
 	}
-	s.log.DebugContext(ctx, "account archived", slog.Int64("user_id", userID), slog.Int64("account_id", id),
-		slog.Bool("archived", archived))
+	s.log.DebugContext(ctx, "account archived",
+		slog.Int64("user_id", userID),
+		slog.Int64("account_id", id),
+		slog.Bool("archived", archived),
+	)
 	return nil
 }
 
@@ -123,7 +135,10 @@ func (s *Accounts) Delete(ctx context.Context, userID, id int64) error {
 	if err != nil {
 		return err
 	}
-	s.log.InfoContext(ctx, "account deleted", slog.Int64("user_id", userID), slog.Int64("account_id", id))
+	s.log.InfoContext(ctx, "account deleted",
+		slog.Int64("user_id", userID),
+		slog.Int64("account_id", id),
+	)
 	return nil
 }
 
@@ -161,8 +176,11 @@ func (s *Accounts) SetBalance(
 		return op, err
 	}
 	if op.ID != 0 {
-		s.log.DebugContext(ctx, "account balance adjusted", slog.Int64("user_id", userID),
-			slog.Int64("account_id", id), slog.Int64("operation_id", op.ID))
+		s.log.DebugContext(ctx, "account balance adjusted",
+			slog.Int64("user_id", userID),
+			slog.Int64("account_id", id),
+			slog.Int64("operation_id", op.ID),
+		)
 	}
 	return op, nil
 }

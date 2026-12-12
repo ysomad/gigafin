@@ -217,7 +217,10 @@ func (s *Banks) StartLogin(ctx context.Context, userID int64, bank domain.Bank, 
 		login: l, step: l.Step(), phone: phone, expires: s.clock.Now().Add(_bankLoginTTL),
 	}
 	s.mu.Unlock()
-	s.log.InfoContext(ctx, "bank login started", slog.Int64("user_id", userID), slog.String("bank", string(bank)))
+	s.log.InfoContext(ctx, "bank login started",
+		slog.Int64("user_id", userID),
+		slog.String("bank", string(bank)),
+	)
 	return l.Step(), nil
 }
 
@@ -266,7 +269,10 @@ func (s *Banks) ConfirmLogin(ctx context.Context, userID int64, bank domain.Bank
 		return "", err
 	}
 	s.CancelLogin(userID, bank)
-	s.log.InfoContext(ctx, "bank connected", slog.Int64("user_id", userID), slog.String("bank", string(bank)))
+	s.log.InfoContext(ctx, "bank connected",
+		slog.Int64("user_id", userID),
+		slog.String("bank", string(bank)),
+	)
 	return "", nil
 }
 
@@ -283,7 +289,10 @@ func (s *Banks) Disconnect(ctx context.Context, userID int64, bank domain.Bank) 
 	if err := s.store.Write().Banks.DeleteConnection(ctx, userID, bank); err != nil {
 		return err
 	}
-	s.log.InfoContext(ctx, "bank disconnected", slog.Int64("user_id", userID), slog.String("bank", string(bank)))
+	s.log.InfoContext(ctx, "bank disconnected",
+		slog.Int64("user_id", userID),
+		slog.String("bank", string(bank)),
+	)
 	return nil
 }
 
@@ -340,10 +349,16 @@ func (s *Banks) Link(
 		return domain.BankSync{}, err
 	}
 	for _, id := range created {
-		s.log.DebugContext(ctx, "account created", slog.Int64("user_id", userID), slog.Int64("account_id", id))
+		s.log.DebugContext(ctx, "account created",
+			slog.Int64("user_id", userID),
+			slog.Int64("account_id", id),
+		)
 	}
-	s.log.InfoContext(ctx, "bank accounts linked", slog.Int64("user_id", userID), slog.String("bank", string(bank)),
-		slog.Int("count", len(links)))
+	s.log.InfoContext(ctx, "bank accounts linked",
+		slog.Int64("user_id", userID),
+		slog.String("bank", string(bank)),
+		slog.Int("count", len(links)),
+	)
 
 	return s.syncLinked(ctx, userID, c, loc, &conn, starts, now)
 }
@@ -687,8 +702,11 @@ func (s *Banks) Inspect(
 	if err == nil {
 		var res domain.BankInspection
 		if res, err = c.Inspect(ctx, sess, from, to, time.UTC); err == nil {
-			s.log.InfoContext(ctx, "bank inspected", slog.Int64("user_id", userID), slog.String("bank", string(bank)),
-				slog.Int("count", len(res.Operations)))
+			s.log.InfoContext(ctx, "bank inspected",
+				slog.Int64("user_id", userID),
+				slog.String("bank", string(bank)),
+				slog.Int("count", len(res.Operations)),
+			)
 			return res, nil
 		}
 	}

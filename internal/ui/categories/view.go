@@ -62,7 +62,7 @@ func (p iconPage) url(n int) string {
 type listData struct {
 	Kind   domain.Kind
 	Query  string
-	Status string // "" all, active or archived
+	Status string // active, the default, archived or all
 	Groups []kindGroup
 }
 

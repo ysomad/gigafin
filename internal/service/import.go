@@ -143,9 +143,15 @@ func (s *Imports) stage(
 	if err != nil {
 		return im, err
 	}
-	s.log.InfoContext(ctx, "import uploaded", slog.Int64("user_id", userID), slog.Int64("import_id", im.ID),
-		slog.String("source", string(src)), slog.Int64("rows", im.RowsTotal), slog.Int64("rows_new", im.RowsNew),
-		slog.Int64("rows_dup", im.RowsDup), slog.Int64("rows_skip", im.RowsSkip))
+	s.log.InfoContext(ctx, "import uploaded",
+		slog.Int64("user_id", userID),
+		slog.Int64("import_id", im.ID),
+		slog.String("source", string(src)),
+		slog.Int64("rows", im.RowsTotal),
+		slog.Int64("rows_new", im.RowsNew),
+		slog.Int64("rows_dup", im.RowsDup),
+		slog.Int64("rows_skip", im.RowsSkip),
+	)
 	return im, nil
 }
 
@@ -190,8 +196,12 @@ func (s *Imports) SaveMapping(
 	if err != nil {
 		return err
 	}
-	s.log.DebugContext(ctx, "import mapping saved", slog.Int64("user_id", userID), slog.Int64("import_id", importID),
-		slog.Int("accounts", len(accounts)), slog.Int("categories", len(categories)))
+	s.log.DebugContext(ctx, "import mapping saved",
+		slog.Int64("user_id", userID),
+		slog.Int64("import_id", importID),
+		slog.Int("accounts", len(accounts)),
+		slog.Int("categories", len(categories)),
+	)
 	return nil
 }
 
@@ -220,8 +230,11 @@ func (s *Imports) Unpair(ctx context.Context, userID, importID, rowID int64) err
 	if err != nil {
 		return err
 	}
-	s.log.DebugContext(ctx, "import transfer unpaired", slog.Int64("user_id", userID),
-		slog.Int64("import_id", importID), slog.Int64("row_id", rowID))
+	s.log.DebugContext(ctx, "import transfer unpaired",
+		slog.Int64("user_id", userID),
+		slog.Int64("import_id", importID),
+		slog.Int64("row_id", rowID),
+	)
 	return nil
 }
 
@@ -310,11 +323,17 @@ func (s *Imports) commit(
 	if err != nil {
 		return created, err
 	}
-	s.log.InfoContext(ctx, "import committed", slog.Int64("user_id", userID), slog.Int64("import_id", importID),
-		slog.Int("created", created))
+	s.log.InfoContext(ctx, "import committed",
+		slog.Int64("user_id", userID),
+		slog.Int64("import_id", importID),
+		slog.Int("created", created),
+	)
 	if learned > 0 {
-		s.log.DebugContext(ctx, "rules learned", slog.Int64("user_id", userID), slog.Int64("import_id", importID),
-			slog.Int("count", learned))
+		s.log.DebugContext(ctx, "rules learned",
+			slog.Int64("user_id", userID),
+			slog.Int64("import_id", importID),
+			slog.Int("count", learned),
+		)
 	}
 	return created, nil
 }
@@ -425,8 +444,11 @@ func (s *Imports) Undo(ctx context.Context, userID, importID int64) (int64, erro
 	if err != nil {
 		return n, err
 	}
-	s.log.InfoContext(ctx, "import undone", slog.Int64("user_id", userID), slog.Int64("import_id", importID),
-		slog.Int64("deleted", n))
+	s.log.InfoContext(ctx, "import undone",
+		slog.Int64("user_id", userID),
+		slog.Int64("import_id", importID),
+		slog.Int64("deleted", n),
+	)
 	return n, nil
 }
 
@@ -445,7 +467,10 @@ func (s *Imports) Discard(ctx context.Context, userID, importID int64) error {
 	if err != nil {
 		return err
 	}
-	s.log.InfoContext(ctx, "import discarded", slog.Int64("user_id", userID), slog.Int64("import_id", importID))
+	s.log.InfoContext(ctx, "import discarded",
+		slog.Int64("user_id", userID),
+		slog.Int64("import_id", importID),
+	)
 	return nil
 }
 

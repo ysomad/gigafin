@@ -45,8 +45,11 @@ func (s *Rules) Categorize(
 	valid := make([]domain.Rule, 0, len(rules))
 	for _, rule := range rules {
 		if _, err := domain.NewRuleSet([]domain.Rule{rule}, byID); err != nil {
-			s.log.WarnContext(ctx, "invalid rule skipped", slog.Int64("user_id", userID),
-				slog.Int64("rule_id", rule.ID), slog.Any("error", err))
+			s.log.WarnContext(ctx, "invalid rule skipped",
+				slog.Int64("user_id", userID),
+				slog.Int64("rule_id", rule.ID),
+				slog.Any("error", err),
+			)
 			continue
 		}
 		valid = append(valid, rule)
@@ -62,27 +65,32 @@ func (s *Rules) Categorize(
 	return out, nil
 }
 
-// List returns the user's rules matching f, oldest first, and the number of all
-// their rules. tree is the user's category tree, of the names f matches; unused
-// when f is not filtered.
+// List returns the user's rules matching f, oldest first, the number of all their
+// rules, and the categories and accounts all of them refer to.
 func (s *Rules) List(
-	ctx context.Context, userID int64, f domain.RuleFilter, tree []domain.Category,
-) ([]domain.Rule, int, error) {
+	ctx context.Context, userID int64, f domain.RuleFilter,
+) ([]domain.Rule, int, domain.RuleRefs, error) {
 	if err := f.Validate(); err != nil {
-		return nil, 0, err
+		return nil, 0, domain.RuleRefs{}, err
 	}
-	rules, err := s.store.Read().Rules.List(ctx, userID)
+	r := s.store.Read()
+	rules, err := r.Rules.List(ctx, userID)
+	if err != nil {
+		return nil, 0, domain.RuleRefs{}, err
+	}
+	categories, accounts := domain.RuleRefIDs(rules)
+	refs, err := r.Rules.Refs(ctx, userID, categories, accounts)
 	if err != nil || !f.IsFiltered() {
-		return rules, len(rules), err
+		return rules, len(rules), refs, err
 	}
-	names := domain.CategoryNames(tree)
+	names := refs.CategoryNames()
 	var out []domain.Rule
 	for _, rule := range rules {
 		if f.Matches(rule, names) {
 			out = append(out, rule)
 		}
 	}
-	return out, len(rules), nil
+	return out, len(rules), refs, nil
 }
 
 // Page returns a page of the user's rules, oldest first, and the cursor of the next
@@ -118,7 +126,10 @@ func (s *Rules) Create(ctx context.Context, userID int64, in domain.RuleInput) (
 	if err != nil {
 		return rule, err
 	}
-	s.log.DebugContext(ctx, "rule created", slog.Int64("user_id", userID), slog.Int64("rule_id", rule.ID))
+	s.log.DebugContext(ctx, "rule created",
+		slog.Int64("user_id", userID),
+		slog.Int64("rule_id", rule.ID),
+	)
 	return rule, nil
 }
 
@@ -140,7 +151,10 @@ func (s *Rules) Update(ctx context.Context, userID, id int64, in domain.RuleInpu
 	if err != nil {
 		return rule, err
 	}
-	s.log.DebugContext(ctx, "rule updated", slog.Int64("user_id", userID), slog.Int64("rule_id", id))
+	s.log.DebugContext(ctx, "rule updated",
+		slog.Int64("user_id", userID),
+		slog.Int64("rule_id", id),
+	)
 	return rule, nil
 }
 
@@ -148,7 +162,10 @@ func (s *Rules) Delete(ctx context.Context, userID, id int64) error {
 	if err := s.store.Write().Rules.Delete(ctx, userID, id); err != nil {
 		return err
 	}
-	s.log.DebugContext(ctx, "rule deleted", slog.Int64("user_id", userID), slog.Int64("rule_id", id))
+	s.log.DebugContext(ctx, "rule deleted",
+		slog.Int64("user_id", userID),
+		slog.Int64("rule_id", id),
+	)
 	return nil
 }
 
@@ -228,8 +245,11 @@ func (s *Rules) Apply(ctx context.Context, userID, id int64) (int, error) {
 	if err != nil {
 		return n, err
 	}
-	s.log.InfoContext(ctx, "rule applied", slog.Int64("user_id", userID), slog.Int64("rule_id", id),
-		slog.Int("count", n))
+	s.log.InfoContext(ctx, "rule applied",
+		slog.Int64("user_id", userID),
+		slog.Int64("rule_id", id),
+		slog.Int("count", n),
+	)
 	return n, nil
 }
 
@@ -249,7 +269,10 @@ func (s *Rules) Learn(ctx context.Context, userID int64) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	s.log.InfoContext(ctx, "rules learned", slog.Int64("user_id", userID), slog.Int("count", n))
+	s.log.InfoContext(ctx, "rules learned",
+		slog.Int64("user_id", userID),
+		slog.Int("count", n),
+	)
 	return n, nil
 }
 

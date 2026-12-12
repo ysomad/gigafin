@@ -450,7 +450,7 @@ func TestTopLevelCategoryOnSplit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, f.groceries.ParentID, parts[0].CategoryID)
 
-	reports, err := f.svc.Plans.Report(ctx, f.userID, month(t, "2026-10"))
+	reports, _, err := f.svc.Plans.Report(ctx, f.userID, month(t, "2026-10"))
 	require.NoError(t, err)
 	rows := reports[domain.KindExpense]
 	require.Len(t, rows, 2)
@@ -705,8 +705,12 @@ func TestPlanReport(t *testing.T) {
 	require.NoError(t, f.svc.Plans.Set(
 		ctx, f.userID, f.cafe.ID, month(t, "2026-10"), "RUB", dec("150"), true /* repeating */))
 
-	reports, err := f.svc.Plans.Report(ctx, f.userID, month(t, "2026-10"))
+	reports, months, err := f.svc.Plans.Report(ctx, f.userID, month(t, "2026-10"), month(t, "2027-01"))
 	require.NoError(t, err)
+	require.Len(t, months, 4, "operations range widened to include")
+	assert.Equal(t, "2027-01", months[0].String())
+	assert.Equal(t, "2026-10", months[3].String())
+	assert.Empty(t, reports[domain.KindIncome], "no plans or operations")
 	rows := reports[domain.KindExpense]
 	require.Len(t, rows, 3)
 
@@ -728,6 +732,50 @@ func TestPlanReport(t *testing.T) {
 	plans, err := f.svc.Plans.List(ctx, f.userID, month(t, "2026-11"))
 	require.NoError(t, err)
 	assert.Len(t, plans, 1)
+}
+
+func TestPlanReportCurrencies(t *testing.T) {
+	t.Parallel()
+
+	f := newFixture(t)
+	ctx := t.Context()
+
+	for _, acc := range []int64{f.card.ID, f.usd.ID} {
+		_, err := f.svc.Operations.Create(ctx, f.userID, domain.OperationInput{
+			Type: domain.OpExpense, AccountID: acc, Date: day(t, "2026-10-05"),
+			CategoryID: f.cafe.ID, Amount: dec("10"),
+		})
+		require.NoError(t, err)
+	}
+	require.NoError(t, f.svc.Plans.Set(
+		ctx, f.userID, f.groceries.ID, month(t, "2026-10"), "USD", dec("50"), false /* repeating */))
+
+	reports, months, err := f.svc.Plans.Report(ctx, f.userID, month(t, "2026-10"))
+	require.NoError(t, err)
+	require.Len(t, months, 1)
+	rows := reports[domain.KindExpense]
+	got := make([]string, len(rows))
+	for i, r := range rows {
+		got[i] = r.Category.Name + " " + r.Currency + " " + r.Spent.String() + "/" + r.Plan.String()
+	}
+	assert.Equal(t, []string{
+		"Food RUB 10/0", "Cafe RUB 10/0",
+		"Food USD 10/0", "Cafe USD 10/0", "Groceries USD 0/50",
+	}, got)
+}
+
+func TestPlanReportNoCategories(t *testing.T) {
+	t.Parallel()
+
+	d := repotest.New(t)
+	svc := newServices(t, d, timex.System{}, service.Options{})
+	uid := newUser(t, d)
+
+	reports, months, err := svc.Plans.Report(t.Context(), uid, month(t, "2026-10"), month(t, "2026-12"))
+	require.NoError(t, err)
+	assert.Empty(t, reports[domain.KindExpense])
+	assert.Empty(t, reports[domain.KindIncome])
+	require.Len(t, months, 3, "the asked months without operations")
 }
 
 func TestPlanCarry(t *testing.T) {

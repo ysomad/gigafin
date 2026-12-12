@@ -213,6 +213,50 @@ func (r Rule) UsesCategory(id int64) bool {
 	return false
 }
 
+// RuleRefs are the categories and the names of the accounts rules refer to by id. A
+// deleted one is missing.
+type RuleRefs struct {
+	Categories map[int64]Category
+	Accounts   map[int64]string
+}
+
+// CategoryNames returns the names of the categories of refs by id.
+func (refs RuleRefs) CategoryNames() map[int64]string {
+	names := make(map[int64]string, len(refs.Categories))
+	for id, c := range refs.Categories {
+		names[id] = c.Name
+	}
+	return names
+}
+
+// RuleRefIDs returns the ids of the categories and of the accounts rules refer to, with
+// repeats.
+func RuleRefIDs(rules []Rule) (categories, accounts []int64) {
+	for _, r := range rules {
+		for _, c := range r.Conditions {
+			if c.Field != RuleFieldCategory && c.Field != RuleFieldAccount {
+				continue
+			}
+			for _, v := range c.Values {
+				id, err := strconv.ParseInt(v, 10, 64)
+				switch {
+				case err != nil:
+				case c.Field == RuleFieldCategory:
+					categories = append(categories, id)
+				default:
+					accounts = append(accounts, id)
+				}
+			}
+		}
+		for _, a := range r.Actions {
+			if id, err := strconv.ParseInt(a.Value, 10, 64); err == nil && a.Type == ActionSetCategory {
+				categories = append(categories, id)
+			}
+		}
+	}
+	return categories, accounts
+}
+
 // RuleFilter selects rules. Zero fields match everything.
 type RuleFilter struct {
 	// Query is text in a value of a condition or an action, or in the name of a category

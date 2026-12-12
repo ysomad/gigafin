@@ -80,7 +80,9 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, errors.ErrUnauthorized) {
 			// for fail2ban and alerts; behind a proxy the address is the proxy's
 			h.app.Log.WarnContext(r.Context(), "login failed",
-				slog.String("login", f.Login), slog.String("remote_addr", r.RemoteAddr))
+				slog.String("login", f.Login),
+				slog.String("remote_addr", r.RemoteAddr),
+			)
 		}
 		fail(err)
 		return

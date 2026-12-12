@@ -43,13 +43,26 @@ func newScheduler(svc *service.Services, log *slog.Logger) (gocron.Scheduler, er
 				took := slog.Int64("duration_ms", time.Since(start).Milliseconds())
 				switch {
 				case err != nil && ctx.Err() == nil:
-					log.ErrorContext(ctx, "job failed", slog.Int64("count", n), took, slog.Any("error", err))
+					log.ErrorContext(ctx, "job failed",
+						slog.Int64("count", n),
+						took,
+						slog.Any("error", err),
+					)
 				case err != nil:
-					log.DebugContext(ctx, "job cancelled", slog.Int64("count", n), took)
+					log.DebugContext(ctx, "job cancelled",
+						slog.Int64("count", n),
+						took,
+					)
 				case n > 0:
-					log.InfoContext(ctx, "job done", slog.Int64("count", n), took)
+					log.InfoContext(ctx, "job done",
+						slog.Int64("count", n),
+						took,
+					)
 				default:
-					log.DebugContext(ctx, "job done", slog.Int64("count", n), took)
+					log.DebugContext(ctx, "job done",
+						slog.Int64("count", n),
+						took,
+					)
 				}
 			}),
 			gocron.WithName(job.name),

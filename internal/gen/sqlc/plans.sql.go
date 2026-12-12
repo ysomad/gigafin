@@ -7,6 +7,7 @@ package sqlc
 
 import (
 	"context"
+	"database/sql"
 )
 
 const deletePlan = `-- name: DeletePlan :exec
@@ -207,6 +208,132 @@ func (q *Queries) ListRepeatingPlans(ctx context.Context, arg ListRepeatingPlans
 			&i.Currency,
 			&i.Amount,
 			&i.IsRepeating,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const planReport = `-- name: PlanReport :many
+WITH
+r AS (
+    SELECT
+        cast(coalesce(min(date), '') AS TEXT) AS first_date,
+        cast(coalesce(max(date), '') AS TEXT) AS last_date
+    FROM operations
+    WHERE user_id = ?1
+),
+
+p AS (
+    SELECT category_id, currency, amount, is_repeating
+    FROM plans
+    WHERE user_id = ?1 AND month = ?2
+),
+
+s AS (
+    SELECT o.category_id, a.currency, sum(o.amount) AS total
+    FROM operations AS o
+    JOIN accounts AS a ON a.id = o.account_id
+    WHERE
+        o.user_id = ?1 AND o.date >= ?3 AND o.date <= ?4
+        AND o.category_id IS NOT NULL
+    GROUP BY o.category_id, a.currency
+),
+
+k AS (
+    SELECT category_id, currency FROM p
+    UNION ALL
+    SELECT s.category_id, s.currency FROM s
+    WHERE NOT EXISTS (SELECT 1 FROM p WHERE p.category_id = s.category_id AND p.currency = s.currency)
+)
+
+SELECT
+    r.first_date, r.last_date,
+    c.id, c.parent_id, c.kind, c.name, c.archived_at, c.icon_kind, c.icon, c.icon_color,
+    k.currency,
+    cast(p.category_id IS NOT NULL AS BOOLEAN) AS has_plan,
+    cast(coalesce(p.amount, 0) AS INTEGER) AS planned,
+    cast(coalesce(p.is_repeating, 0) AS BOOLEAN) AS is_repeating,
+    cast(s.category_id IS NOT NULL AS BOOLEAN) AS has_spent,
+    cast(coalesce(s.total, 0) AS INTEGER) AS spent
+FROM r
+LEFT JOIN categories AS c ON c.user_id = ?1
+LEFT JOIN k ON k.category_id = c.id
+LEFT JOIN p ON p.category_id = k.category_id AND p.currency = k.currency
+LEFT JOIN s ON s.category_id = k.category_id AND s.currency = k.currency
+ORDER BY c.kind, c.name, c.id, k.currency
+`
+
+type PlanReportParams struct {
+	UserID   int64
+	Month    string
+	DateFrom string
+	DateTo   string
+}
+
+type PlanReportRow struct {
+	FirstDate   string
+	LastDate    string
+	ID          sql.NullInt64
+	ParentID    sql.NullInt64
+	Kind        sql.NullString
+	Name        sql.NullString
+	ArchivedAt  sql.NullInt64
+	IconKind    sql.NullString
+	Icon        sql.NullString
+	IconColor   sql.NullString
+	Currency    sql.NullString
+	HasPlan     bool
+	Planned     int64
+	IsRepeating bool
+	HasSpent    bool
+	Spent       int64
+}
+
+// the plans page in one round-trip: a row per category and currency it has a plan or
+// operations in between the dates, one with NULL currency for a category with neither,
+// and one with NULL category columns for a user without categories. first_date and
+// last_date, ” without operations, are the user's operation range on every row.
+// the keys of p and s are unique each, so only those in both repeat
+func (q *Queries) PlanReport(ctx context.Context, arg PlanReportParams) ([]PlanReportRow, error) {
+	rows, err := q.db.QueryContext(ctx, planReport,
+		arg.UserID,
+		arg.Month,
+		arg.DateFrom,
+		arg.DateTo,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PlanReportRow
+	for rows.Next() {
+		var i PlanReportRow
+		if err := rows.Scan(
+			&i.FirstDate,
+			&i.LastDate,
+			&i.ID,
+			&i.ParentID,
+			&i.Kind,
+			&i.Name,
+			&i.ArchivedAt,
+			&i.IconKind,
+			&i.Icon,
+			&i.IconColor,
+			&i.Currency,
+			&i.HasPlan,
+			&i.Planned,
+			&i.IsRepeating,
+			&i.HasSpent,
+			&i.Spent,
 		); err != nil {
 			return nil, err
 		}

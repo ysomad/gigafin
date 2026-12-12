@@ -120,6 +120,7 @@ linters:
       static-msg: true
       msg-style: lowercased
       key-naming-case: snake
+      args-on-sep-lines: true
   exclusions:
     rules:
       - path: _test\.go

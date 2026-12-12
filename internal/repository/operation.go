@@ -511,30 +511,6 @@ func (r *Operations) DeleteAll(ctx context.Context, userID int64) error {
 	return nil
 }
 
-// SumByCategory totals categorized operations per category and currency between the dates,
-// inclusive.
-func (r *Operations) SumByCategory(
-	ctx context.Context, userID int64, from, to time.Time,
-) ([]domain.CategorySum, error) {
-	rows, err := r.q.SumOperationsByCategory(ctx, sqlc.SumOperationsByCategoryParams{
-		UserID: userID, DateFrom: timex.FormatDate(from), DateTo: timex.FormatDate(to),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("sum operations by category: %w", err)
-	}
-	out := make([]domain.CategorySum, len(rows))
-	for i, s := range rows {
-		total, err := money.FromMinor(s.Total, s.Currency)
-		if err != nil {
-			return nil, fmt.Errorf("total: %w", err)
-		}
-		out[i] = domain.CategorySum{
-			CategoryID: s.CategoryID.Int64, Currency: s.Currency, Total: total,
-		}
-	}
-	return out, nil
-}
-
 // SumByMonth totals operations per month, type, category and currency between the
 // dates, inclusive.
 func (r *Operations) SumByMonth(

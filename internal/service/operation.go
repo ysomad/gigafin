@@ -80,10 +80,16 @@ func (s *Operations) CreateMany(
 		s.log.DebugContext(ctx, "operation created", slog.Int64("user_id", userID),
 			slog.Int64("operation_id", ops[0].ID))
 	} else {
-		s.log.DebugContext(ctx, "operations created", slog.Int64("user_id", userID), slog.Int("count", len(ops)))
+		s.log.DebugContext(ctx, "operations created",
+			slog.Int64("user_id", userID),
+			slog.Int("count", len(ops)),
+		)
 	}
 	if learned > 0 {
-		s.log.DebugContext(ctx, "rules learned", slog.Int64("user_id", userID), slog.Int("count", learned))
+		s.log.DebugContext(ctx, "rules learned",
+			slog.Int64("user_id", userID),
+			slog.Int("count", learned),
+		)
 	}
 	return ops, nil
 }
@@ -137,7 +143,10 @@ func (s *Operations) Categorize(ctx context.Context, userID int64, f domain.Filt
 	if err != nil {
 		return n, err
 	}
-	s.log.InfoContext(ctx, "operations categorized", slog.Int64("user_id", userID), slog.Int("count", n))
+	s.log.InfoContext(ctx, "operations categorized",
+		slog.Int64("user_id", userID),
+		slog.Int("count", n),
+	)
 	return n, nil
 }
 
@@ -179,10 +188,16 @@ func (s *Operations) Update(
 	if err != nil {
 		return op, err
 	}
-	s.log.DebugContext(ctx, "operation updated", slog.Int64("user_id", userID), slog.Int64("operation_id", id))
+	s.log.DebugContext(ctx, "operation updated",
+		slog.Int64("user_id", userID),
+		slog.Int64("operation_id", id),
+	)
 	if learned > 0 {
-		s.log.DebugContext(ctx, "rules learned", slog.Int64("user_id", userID), slog.Int64("operation_id", id),
-			slog.Int("count", learned))
+		s.log.DebugContext(ctx, "rules learned",
+			slog.Int64("user_id", userID),
+			slog.Int64("operation_id", id),
+			slog.Int("count", learned),
+		)
 	}
 	return op, nil
 }
@@ -204,8 +219,11 @@ func (s *Operations) Split(
 	if err != nil {
 		return ops, err
 	}
-	s.log.DebugContext(ctx, "operation split", slog.Int64("user_id", userID), slog.Int64("operation_id", id),
-		slog.Int("parts", len(ops)))
+	s.log.DebugContext(ctx, "operation split",
+		slog.Int64("user_id", userID),
+		slog.Int64("operation_id", id),
+		slog.Int("parts", len(ops)),
+	)
 	return ops, nil
 }
 
@@ -245,7 +263,10 @@ func (s *Operations) Unsplit(ctx context.Context, userID, id int64) (domain.Oper
 	if err != nil {
 		return op, err
 	}
-	s.log.DebugContext(ctx, "operation unsplit", slog.Int64("user_id", userID), slog.Int64("operation_id", op.ID))
+	s.log.DebugContext(ctx, "operation unsplit",
+		slog.Int64("user_id", userID),
+		slog.Int64("operation_id", op.ID),
+	)
 	return op, nil
 }
 
@@ -254,7 +275,10 @@ func (s *Operations) Delete(ctx context.Context, userID, id int64) error {
 	if err := s.store.Write().Operations.Delete(ctx, userID, id); err != nil {
 		return err
 	}
-	s.log.DebugContext(ctx, "operation deleted", slog.Int64("user_id", userID), slog.Int64("operation_id", id))
+	s.log.DebugContext(ctx, "operation deleted",
+		slog.Int64("user_id", userID),
+		slog.Int64("operation_id", id),
+	)
 	return nil
 }
 

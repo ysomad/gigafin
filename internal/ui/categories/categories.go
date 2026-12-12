@@ -2,7 +2,6 @@ package categories
 
 import (
 	"cmp"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -44,6 +43,7 @@ func (h *Handler) Routes() map[string]kit.Handler {
 const (
 	_statusActive   = "active"
 	_statusArchived = "archived"
+	_statusAll      = "all"
 )
 
 func (h *Handler) renderCategories(
@@ -73,7 +73,7 @@ func (h *Handler) renderCategories(
 		d.Kind = domain.KindExpense
 	}
 	page := newCategoryPage
-	if inDialog(r) {
+	if kit.InDialog(r) {
 		page = newCategoryDialog
 	}
 	return kit.Render(h.app, w, r, status, page, kit.Page{User: &user, Nav: "settings", Title: title}, d,
@@ -99,8 +99,8 @@ func (h *Handler) categories(w http.ResponseWriter, r *http.Request, user domain
 	if _, err := domain.ParseKind(string(d.Kind)); err != nil {
 		d.Kind = ""
 	}
-	if d.Status != _statusActive && d.Status != _statusArchived {
-		d.Status = ""
+	if d.Status != _statusArchived && d.Status != _statusAll {
+		d.Status = _statusActive
 	}
 	tree, err := h.app.Svc.Categories.Tree(r.Context(), user.ID)
 	if err != nil {
@@ -110,7 +110,7 @@ func (h *Handler) categories(w http.ResponseWriter, r *http.Request, user domain
 	// cat2; a cat2 is named after its cat1, so the cat2s of a found cat1 show too
 	query := strings.ToLower(strings.TrimSpace(d.Query))
 	shown := func(c domain.Category, name string) bool {
-		if d.Status != "" && c.Archived != (d.Status == _statusArchived) {
+		if d.Status != _statusAll && c.Archived != (d.Status == _statusArchived) {
 			return false
 		}
 		return strings.Contains(strings.ToLower(name), query)
@@ -144,8 +144,8 @@ func (h *Handler) newCategory(w http.ResponseWriter, r *http.Request, user domai
 	q := r.URL.Query()
 	d := categoriesData{Kind: domain.Kind(q.Get("kind"))}
 	d.Parent, _ = strconv.ParseInt(q.Get("parent"), 10, 64) //nolint:errcheck // 0, a cat1, when not a number
-	if inDialog(r) {
-		d.Back = referer(r)
+	if kit.InDialog(r) {
+		d.Back = kit.Referer(r)
 	}
 	return h.renderCategories(w, r, user, "New category", http.StatusOK, d, nil)
 }
@@ -174,7 +174,7 @@ func (h *Handler) createCategory(w http.ResponseWriter, r *http.Request, user do
 	if err != nil {
 		return err
 	}
-	h.back(w, r, d.Back, "/categories?kind="+string(c.Kind))
+	kit.Back(w, r, d.Back, "/categories?kind="+string(c.Kind))
 	return nil
 }
 
@@ -199,9 +199,9 @@ func (h *Handler) renderCategory(
 		d.ParentColor = d.Parents[i].Icon.Color
 	}
 	v := kit.Page{User: &user, Nav: "settings", Title: "%s", TitleArgs: []any{c.Name}}
-	if inDialog(r) {
+	if kit.InDialog(r) {
 		if f == nil {
-			d.Back = referer(r)
+			d.Back = kit.Referer(r)
 		}
 		return kit.Render(h.app, w, r, status, categoryDialog, v, d, kit.Failure{Err: viewErr, Form: "category"})
 	}
@@ -254,7 +254,7 @@ func (h *Handler) updateCategory(w http.ResponseWriter, r *http.Request, user do
 	if err != nil {
 		return err
 	}
-	h.back(w, r, f.Back, "/categories")
+	kit.Back(w, r, f.Back, "/categories")
 	return nil
 }
 
@@ -343,7 +343,7 @@ func (h *Handler) archiveCategory(w http.ResponseWriter, r *http.Request, user d
 	if err := h.app.Svc.Categories.Archive(r.Context(), user.ID, id, r.PostFormValue("archived") == "1"); err != nil {
 		return err
 	}
-	h.back(w, r, r.PostFormValue("back"), "/categories/"+r.PathValue("id"))
+	kit.Back(w, r, r.PostFormValue("back"), "/categories/"+r.PathValue("id"))
 	return nil
 }
 
@@ -358,40 +358,6 @@ func (h *Handler) deleteCategory(w http.ResponseWriter, r *http.Request, user do
 	if err := h.app.Svc.Categories.Delete(r.Context(), user.ID, id); err != nil {
 		return err
 	}
-	h.back(w, r, r.PostFormValue("back"), "/categories")
+	kit.Back(w, r, r.PostFormValue("back"), "/categories")
 	return nil
-}
-
-// inDialog tells a request for the form of a category in the dialog of the layout,
-// opened from the list, from one for its page.
-func inDialog(r *http.Request) bool {
-	return strings.HasSuffix(r.Header.Get("HX-Target"), "#op-dialog")
-}
-
-// referer is the page a request is sent from, the list a dialog is opened from.
-func referer(r *http.Request) string {
-	if ref, err := url.Parse(r.Referer()); err == nil && ref.Host == r.Host {
-		return ref.RequestURI()
-	}
-	return ""
-}
-
-// back reloads the main of page back, the list a category form in the dialog is on,
-// in place, as operations do: the dialog closes and the list keeps its scroll. A form
-// on its own page, without back, goes to page instead.
-func (h *Handler) back(w http.ResponseWriter, r *http.Request, back, page string) {
-	if back == "" || !kit.IsHTMX(r) || !strings.HasPrefix(back, "/") ||
-		strings.HasPrefix(back, "//") || strings.HasPrefix(back, "/\\") {
-		kit.Redirect(w, r, page)
-		return
-	}
-	loc, err := json.Marshal(map[string]string{
-		"path": back, "target": "#main", "select": "#main", "swap": "outerSync", "push": "false",
-	})
-	if err != nil {
-		kit.Redirect(w, r, page)
-		return
-	}
-	w.Header().Set("HX-Location", string(loc))
-	w.WriteHeader(http.StatusOK)
 }

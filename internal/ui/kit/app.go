@@ -379,3 +379,37 @@ func Redirect(w http.ResponseWriter, r *http.Request, path string) {
 	w.Header().Set("Location", path)
 	w.WriteHeader(http.StatusSeeOther)
 }
+
+// InDialog tells a request for a form in the dialog of the layout, opened from a list,
+// from one for its own page.
+func InDialog(r *http.Request) bool {
+	return strings.HasSuffix(r.Header.Get("HX-Target"), "#op-dialog")
+}
+
+// Referer is the page a request is sent from, the list a dialog is opened from.
+func Referer(r *http.Request) string {
+	if ref, err := url.Parse(r.Referer()); err == nil && ref.Host == r.Host {
+		return ref.RequestURI()
+	}
+	return ""
+}
+
+// Back reloads the main of page back, the list a form in the dialog is on, in place:
+// the dialog closes and the list keeps its scroll. A form on its own page, without
+// back, goes to page instead.
+func Back(w http.ResponseWriter, r *http.Request, back, page string) {
+	if back == "" || !IsHTMX(r) || !strings.HasPrefix(back, "/") ||
+		strings.HasPrefix(back, "//") || strings.HasPrefix(back, "/\\") {
+		Redirect(w, r, page)
+		return
+	}
+	loc, err := json.Marshal(map[string]string{
+		"path": back, "target": "#main", "select": "#main", "swap": "outerSync", "push": "false",
+	})
+	if err != nil {
+		Redirect(w, r, page)
+		return
+	}
+	w.Header().Set("HX-Location", string(loc))
+	w.WriteHeader(http.StatusOK)
+}

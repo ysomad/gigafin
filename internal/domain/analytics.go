@@ -165,8 +165,8 @@ func CategoryShares(rows, prev []PlanRow) []CategoryShare {
 	return shares
 }
 
-// MonthSums returns the sums of sums in m, as Operations.SumByCategory would for its
-// dates.
+// MonthSums returns the sums of categorized operations of sums in m per category and
+// currency.
 func MonthSums(sums []MonthSum, m timex.Month) []CategorySum {
 	var out []CategorySum
 	for _, s := range sums {

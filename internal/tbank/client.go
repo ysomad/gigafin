@@ -420,8 +420,11 @@ func (c *Client) step(ctx context.Context, l *login, form url.Values) (string, e
 	if res.Step != "" {
 		l.step = res.Step
 	}
-	c.log.DebugContext(ctx, "tbank login step", slog.String("sent", form.Get("step")), slog.String("next", res.Step),
-		slog.Bool("code", res.Code != ""))
+	c.log.DebugContext(ctx, "tbank login step",
+		slog.String("sent", form.Get("step")),
+		slog.String("next", res.Step),
+		slog.Bool("code", res.Code != ""),
+	)
 	return res.Code, nil
 }
 
@@ -504,8 +507,12 @@ func (c *Client) getOnce(ctx context.Context, s session, path string, q url.Valu
 	resp, err := c.http.Do(req)
 	if err != nil {
 		err = redactURL(err)
-		c.log.DebugContext(ctx, "tbank request failed", slog.String("method", http.MethodGet),
-			slog.String("path", path), slog.Duration("took", time.Since(start)), slog.Any("error", err))
+		c.log.DebugContext(ctx, "tbank request failed",
+			slog.String("method", http.MethodGet),
+			slog.String("path", path),
+			slog.Duration("took", time.Since(start)),
+			slog.Any("error", err),
+		)
 		return ctx.Err() == nil, err
 	}
 	defer resp.Body.Close()
@@ -517,9 +524,14 @@ func (c *Client) getOnce(ctx context.Context, s session, path string, q url.Valu
 	if resp.StatusCode == http.StatusOK {
 		decodeErr = json.NewDecoder(io.LimitReader(resp.Body, _maxBody)).Decode(&env)
 	}
-	c.log.DebugContext(ctx, "tbank request", slog.String("method", http.MethodGet), slog.String("path", path),
-		slog.Int("status", resp.StatusCode), slog.String("result", env.ResultCode),
-		slog.Int("payload_bytes", len(env.Payload)), slog.Duration("took", time.Since(start)))
+	c.log.DebugContext(ctx, "tbank request",
+		slog.String("method", http.MethodGet),
+		slog.String("path", path),
+		slog.Int("status", resp.StatusCode),
+		slog.String("result", env.ResultCode),
+		slog.Int("payload_bytes", len(env.Payload)),
+		slog.Duration("took", time.Since(start)),
+	)
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return false, domain.ErrBankLoginRequired
 	}
@@ -571,8 +583,12 @@ func (c *Client) do(
 	resp, err := hc.Do(req)
 	if err != nil {
 		err = redactURL(err)
-		c.log.DebugContext(ctx, "tbank request failed", slog.String("method", method), slog.String("path", req.URL.Path),
-			slog.Duration("took", time.Since(start)), slog.Any("error", err))
+		c.log.DebugContext(ctx, "tbank request failed",
+			slog.String("method", method),
+			slog.String("path", req.URL.Path),
+			slog.Duration("took", time.Since(start)),
+			slog.Any("error", err),
+		)
 		return err
 	}
 	defer resp.Body.Close()
@@ -585,9 +601,15 @@ func (c *Client) do(
 	}
 	// the error is checked below; the code goes to the log first
 	oauthErr := json.Unmarshal(b, &oauth)
-	c.log.DebugContext(ctx, "tbank request", slog.String("method", method), slog.String("path", req.URL.Path),
-		slog.String("step", form.Get("step")), slog.String("grant", form.Get("grant_type")),
-		slog.Int("status", resp.StatusCode), slog.String("error", oauth.Error), slog.Duration("took", time.Since(start)))
+	c.log.DebugContext(ctx, "tbank request",
+		slog.String("method", method),
+		slog.String("path", req.URL.Path),
+		slog.String("step", form.Get("step")),
+		slog.String("grant", form.Get("grant_type")),
+		slog.Int("status", resp.StatusCode),
+		slog.String("error", oauth.Error),
+		slog.Duration("took", time.Since(start)),
+	)
 	// error answers may not be JSON, the status tells them apart then
 	if oauthErr != nil && resp.StatusCode == http.StatusOK {
 		return fmt.Errorf("decode: %w", oauthErr)

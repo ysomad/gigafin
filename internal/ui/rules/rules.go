@@ -23,6 +23,7 @@ func (h *Handler) Routes() map[string]kit.Handler {
 	return map[string]kit.Handler{
 		"GET /rules":              h.rules,
 		"GET /rules/new":          h.newRule,
+		"GET /rules/filter":       h.filter,
 		"POST /rules":             h.createRule,
 		"GET /rules/condition":    h.ruleCondition,
 		"GET /rules/action":       h.ruleAction,
@@ -40,51 +41,72 @@ func (h *Handler) Routes() map[string]kit.Handler {
 const _ruleValueSep = "|"
 
 func (h *Handler) rules(w http.ResponseWriter, r *http.Request, user domain.User) error {
-	tree, err := h.app.Svc.Categories.Tree(r.Context(), user.ID)
+	f, category, err := h.ruleFilterFromQuery(r.URL.Query())
 	if err != nil {
 		return err
 	}
-	f, category, err := h.ruleFilterFromQuery(r.URL.Query(), tree)
-	if err != nil {
-		return err
+	// a category filters by its children too, so only then the tree is needed
+	if category != 0 {
+		tree, err := h.app.Svc.Categories.Tree(r.Context(), user.ID)
+		if err != nil {
+			return err
+		}
+		for _, parent := range tree {
+			if parent.ID == category {
+				for _, c := range parent.Children {
+					f.CategoryIDs = append(f.CategoryIDs, c.ID)
+				}
+			}
+		}
 	}
-	rules, total, err := h.app.Svc.Rules.List(r.Context(), user.ID, f, tree)
-	if err != nil {
-		return err
-	}
-	accounts, err := h.app.Svc.Accounts.List(r.Context(), user.ID)
+	rules, total, names, err := h.app.Svc.Rules.List(r.Context(), user.ID, f)
 	if err != nil {
 		return err
 	}
 	d := rulesData{
 		Learned: -1, Filter: f, Filtered: f.IsFiltered(), FilterCount: f.Count(), Category: category,
-		Shown: len(rules), Total: total, Categories: tree, Accounts: accounts,
+		Shown: len(rules), Total: total,
 	}
 	if n, err := strconv.Atoi(r.URL.Query().Get("learned")); err == nil && n >= 0 {
 		d.Learned = n
 	}
-	d.Stages = ruleStages(rules, tree, accounts)
+	d.Stages = ruleStages(rules, names)
 	return kit.Render(h.app, w, r, http.StatusOK, listPage, kit.Page{User: &user, Nav: "settings", Title: "Rules"}, d,
 		kit.Failure{})
 }
 
+// filter answers the filter dialog, first opened, with its category and account fields.
+func (h *Handler) filter(w http.ResponseWriter, r *http.Request, user domain.User) error {
+	f, category, err := h.ruleFilterFromQuery(r.URL.Query())
+	if err != nil {
+		return err
+	}
+	d := filterRefs{AccountID: f.AccountID, Category: category}
+	if d.Categories, err = h.app.Svc.Categories.Tree(r.Context(), user.ID); err != nil {
+		return err
+	}
+	if d.Accounts, err = h.app.Svc.Accounts.List(r.Context(), user.ID); err != nil {
+		return err
+	}
+	return h.app.Fragment(w, r, http.StatusOK, filterRefFields(d))
+}
+
 // ruleStages returns rules grouped by stage, in the order stages run, without empty
-// stages, with the ids of the categories of tree and accounts in values replaced by names.
-func ruleStages(rules []domain.Rule, tree []domain.Category, accounts []domain.Account) []stageRules {
-	catNames, accByID := domain.CategoryNames(tree), domain.AccountsByID(accounts)
-	// name returns the name of the category or account with the id in v, v otherwise
-	name := func(field domain.RuleField, v string) string {
+// stages, with the ids of categories and accounts in values replaced by their names.
+func ruleStages(rules []domain.Rule, refs domain.RuleRefs) []stageRules {
+	// ref returns the category or the account name of the id in v of field, v otherwise
+	ref := func(field domain.RuleField, v string) refValue {
 		id, err := strconv.ParseInt(v, 10, 64)
 		if err != nil {
-			return v
+			return refValue{Text: v}
 		}
-		if n, ok := catNames[id]; ok && field == domain.RuleFieldCategory {
-			return n
+		if c, ok := refs.Categories[id]; ok && field == domain.RuleFieldCategory {
+			return refValue{Category: &c}
 		}
-		if a, ok := accByID[id]; ok && field == domain.RuleFieldAccount {
-			return a.Name
+		if n, ok := refs.Accounts[id]; ok && field == domain.RuleFieldAccount {
+			return refValue{Text: n}
 		}
-		return v
+		return refValue{Text: v}
 	}
 	var stages []stageRules
 	for _, stage := range domain.RuleStages() {
@@ -96,22 +118,18 @@ func ruleStages(rules []domain.Rule, tree []domain.Category, accounts []domain.A
 			v := ruleView{
 				ID: rule.ID, Origin: rule.Origin,
 				Conds:   make([]cond, len(rule.Conditions)),
-				Actions: make([]actionRow, len(rule.Actions)),
+				Actions: make([]actionView, len(rule.Actions)),
 			}
 			for i, c := range rule.Conditions {
-				values := make([]string, len(c.Values))
-				for j, val := range c.Values {
-					values[j] = name(c.Field, val)
-				}
-				v.Conds[i] = cond{
-					Field: c.Field, Op: c.Op, Values: strings.Join(values, " "+_ruleValueSep+" "),
-					Any: rule.Match == domain.RuleMatchAny,
+				v.Conds[i] = cond{Field: c.Field, Op: c.Op, Any: rule.Match == domain.RuleMatchAny}
+				for _, val := range c.Values {
+					v.Conds[i].Values = append(v.Conds[i].Values, ref(c.Field, val))
 				}
 			}
 			for i, a := range rule.Actions {
-				v.Actions[i] = actionRow{Type: a.Type, Value: a.Value}
+				v.Actions[i] = actionView{Type: a.Type, Value: refValue{Text: a.Value}}
 				if a.Type == domain.ActionSetCategory {
-					v.Actions[i].Value = name(domain.RuleFieldCategory, a.Value)
+					v.Actions[i].Value = ref(domain.RuleFieldCategory, a.Value)
 				}
 			}
 			s.Rules = append(s.Rules, v)
@@ -123,10 +141,9 @@ func ruleStages(rules []domain.Rule, tree []domain.Category, accounts []domain.A
 	return stages
 }
 
-// ruleFilterFromQuery returns the rules filter of the query q of the rules list, with
-// the categories of tree, and the category filtered by. A category filters by its
-// children too.
-func (h *Handler) ruleFilterFromQuery(q url.Values, tree []domain.Category) (domain.RuleFilter, int64, error) {
+// ruleFilterFromQuery returns the rules filter of the query q of the rules list and
+// the category filtered by, which is in f.CategoryIDs without its children.
+func (h *Handler) ruleFilterFromQuery(q url.Values) (domain.RuleFilter, int64, error) {
 	var in struct {
 		Query    string `form:"q"`
 		Stage    string `form:"stage"`
@@ -145,13 +162,6 @@ func (h *Handler) ruleFilterFromQuery(q url.Values, tree []domain.Category) (dom
 	}
 	if in.Category != 0 {
 		f.CategoryIDs = []int64{in.Category}
-	}
-	for _, parent := range tree {
-		if parent.ID == in.Category {
-			for _, c := range parent.Children {
-				f.CategoryIDs = append(f.CategoryIDs, c.ID)
-			}
-		}
 	}
 	return f, in.Category, nil
 }
@@ -179,8 +189,11 @@ func (h *Handler) renderRule(
 	if err != nil {
 		return err
 	}
-	if f.Accounts, err = h.app.Svc.Accounts.List(r.Context(), user.ID); err != nil {
-		return err
+	// the account select of a condition switched to account is fetched with its row
+	if slices.ContainsFunc(f.Conditions, func(c condRow) bool { return c.Field == domain.RuleFieldAccount }) {
+		if f.Accounts, err = h.app.Svc.Accounts.List(r.Context(), user.ID); err != nil {
+			return err
+		}
 	}
 	f.Categories, f.Fields = tree, domain.RuleFields()
 	if len(f.Conditions) == 0 {
@@ -193,7 +206,13 @@ func (h *Handler) renderRule(
 	if f.ID != 0 {
 		title = "Rule"
 	}
-	return kit.Render(h.app, w, r, status, formPage, kit.Page{User: &user, Nav: "settings", Title: title}, f,
+	// a rule opened from the list, or added there, is in the dialog of the layout, so
+	// the list keeps its scroll
+	page := formPage
+	if kit.InDialog(r) {
+		page = formDialog
+	}
+	return kit.Render(h.app, w, r, status, page, kit.Page{User: &user, Nav: "settings", Title: title}, f,
 		kit.Failure{Err: viewErr, Form: "rule"})
 }
 
@@ -202,6 +221,9 @@ func (h *Handler) renderRule(
 func (h *Handler) newRule(w http.ResponseWriter, r *http.Request, user domain.User) error {
 	q := r.URL.Query()
 	f := ruleForm{Stage: domain.RuleStageDefault, Match: domain.RuleMatchAll, Applied: -1}
+	if kit.InDialog(r) {
+		f.Back = kit.Referer(r)
+	}
 	if payee := strings.TrimSpace(q.Get("payee")); payee != "" {
 		f.Conditions = []condRow{newCondRow(domain.RuleFieldPayee, domain.CondIs, payee)}
 	}
@@ -216,13 +238,28 @@ func (h *Handler) rule(w http.ResponseWriter, r *http.Request, user domain.User)
 	if err != nil {
 		return err
 	}
+	applied := -1
+	if n, err := strconv.Atoi(r.URL.Query().Get("applied")); err == nil && n >= 0 {
+		applied = n
+	}
+	var back string
+	if kit.InDialog(r) {
+		back = kit.Referer(r)
+	}
+	return h.renderSaved(w, r, user, id, applied, back)
+}
+
+// renderSaved renders the form of the saved rule id, which just changed applied
+// operations, -1 when not applied, opened from the page back.
+func (h *Handler) renderSaved(
+	w http.ResponseWriter, r *http.Request, user domain.User, id int64, applied int, back string,
+) error {
 	rule, err := h.app.Svc.Rules.Get(r.Context(), user.ID, id)
 	if err != nil {
 		return err
 	}
-	f := ruleForm{ID: rule.ID, Origin: rule.Origin, Stage: rule.Stage, Match: rule.Match, Applied: -1}
-	if n, err := strconv.Atoi(r.URL.Query().Get("applied")); err == nil && n >= 0 {
-		f.Applied = n
+	f := ruleForm{
+		ID: rule.ID, Origin: rule.Origin, Stage: rule.Stage, Match: rule.Match, Applied: applied, Back: back,
 	}
 	f.Conditions = make([]condRow, len(rule.Conditions))
 	for i, c := range rule.Conditions {
@@ -246,6 +283,7 @@ func (h *Handler) parseRuleForm(r *http.Request) (ruleForm, domain.RuleInput, ki
 	f := ruleForm{Applied: -1}
 	// condition and action rows are added client-side, so they come as parallel lists
 	var in struct {
+		Back       string   `form:"back"`
 		Stage      string   `form:"stage"`
 		Match      string   `form:"match"`
 		CondFields []string `form:"cond_field"`
@@ -262,7 +300,7 @@ func (h *Handler) parseRuleForm(r *http.Request) (ruleForm, domain.RuleInput, ki
 		return f, domain.RuleInput{}, nil, domain.NewError(errors.ErrInvalid, "rule rows do not match")
 	}
 	errs := kit.FieldsError{}
-	f.Stage, f.Match = domain.RuleStage(in.Stage), domain.RuleMatch(in.Match)
+	f.Back, f.Stage, f.Match = in.Back, domain.RuleStage(in.Stage), domain.RuleMatch(in.Match)
 	if !slices.Contains(domain.RuleStages(), f.Stage) {
 		errs["stage"] = domain.NewError(errors.ErrInvalid, "choose from the list")
 	}
@@ -354,7 +392,7 @@ func (h *Handler) createRule(w http.ResponseWriter, r *http.Request, user domain
 	if err != nil {
 		return err
 	}
-	kit.Redirect(w, r, "/rules")
+	kit.Back(w, r, f.Back, "/rules")
 	return nil
 }
 
@@ -378,7 +416,7 @@ func (h *Handler) updateRule(w http.ResponseWriter, r *http.Request, user domain
 	if err != nil {
 		return err
 	}
-	kit.Redirect(w, r, "/rules")
+	kit.Back(w, r, f.Back, "/rules")
 	return nil
 }
 
@@ -390,7 +428,7 @@ func (h *Handler) deleteRule(w http.ResponseWriter, r *http.Request, user domain
 	if err := h.app.Svc.Rules.Delete(r.Context(), user.ID, id); err != nil {
 		return err
 	}
-	kit.Redirect(w, r, "/rules")
+	kit.Back(w, r, r.PostFormValue("back"), "/rules")
 	return nil
 }
 
@@ -411,6 +449,10 @@ func (h *Handler) applyRule(w http.ResponseWriter, r *http.Request, user domain.
 	n, err := h.app.Svc.Rules.Apply(r.Context(), user.ID, id)
 	if err != nil {
 		return err
+	}
+	// the dialog stays open on the rule, showing how many operations it changed
+	if kit.InDialog(r) {
+		return h.renderSaved(w, r, user, id, n, r.PostFormValue("back"))
 	}
 	kit.Redirect(w, r, "/rules/"+strconv.FormatInt(id, 10)+"?applied="+strconv.Itoa(n))
 	return nil
@@ -441,28 +483,38 @@ func (h *Handler) previewRule(w http.ResponseWriter, r *http.Request, user domai
 // when its field changes.
 func (h *Handler) ruleCondition(w http.ResponseWriter, r *http.Request, user domain.User) error {
 	q := r.URL.Query()
-	tree, err := h.app.Svc.Categories.Tree(r.Context(), user.ID)
-	if err != nil {
-		return err
-	}
-	accounts, err := h.app.Svc.Accounts.List(r.Context(), user.ID)
-	if err != nil {
-		return err
-	}
 	row := newCondRow(domain.RuleField(q.Get("cond_field")), domain.CondOp(q.Get("cond_op")), "")
+	var (
+		tree     []domain.Category
+		accounts []domain.Account
+		err      error
+	)
+	switch row.Field {
+	case domain.RuleFieldCategory:
+		tree, err = h.app.Svc.Categories.Tree(r.Context(), user.ID)
+	case domain.RuleFieldAccount:
+		accounts, err = h.app.Svc.Accounts.List(r.Context(), user.ID)
+	default: // a text or a type value, no lists
+	}
+	if err != nil {
+		return err
+	}
 	return h.app.Fragment(w, r, http.StatusOK, condFields(row, domain.RuleFields(), tree, accounts, 0, nil))
 }
 
 // ruleAction renders a new action row, or the row of the type in the query when its
 // type changes.
 func (h *Handler) ruleAction(w http.ResponseWriter, r *http.Request, user domain.User) error {
-	tree, err := h.app.Svc.Categories.Tree(r.Context(), user.ID)
-	if err != nil {
-		return err
-	}
 	typ := domain.ActionType(r.URL.Query().Get("act_type"))
 	if !slices.Contains(domain.ActionTypes(), typ) {
 		typ = domain.ActionSetCategory
+	}
+	var tree []domain.Category
+	if typ == domain.ActionSetCategory {
+		var err error
+		if tree, err = h.app.Svc.Categories.Tree(r.Context(), user.ID); err != nil {
+			return err
+		}
 	}
 	return h.app.Fragment(w, r, http.StatusOK, actionFields(actionRow{Type: typ}, tree, 0, nil))
 }

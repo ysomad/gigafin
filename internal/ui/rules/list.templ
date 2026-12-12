@@ -13,12 +13,12 @@ templ listPage(v kit.Page, d rulesData) {
 		<div class="hstack justify-between mb-4">
 			<ot-dropdown>
 				<menu class="buttons">
-					<li><a class="button" href="/rules/new">+ { kit.T(ctx, "Rule") }</a></li>
+					<li><a class="button" href="/rules/new" hx-get="/rules/new" hx-target="#op-dialog" hx-swap="innerHTML">+ { kit.T(ctx, "Rule") }</a></li>
 					<li>
-						<button type="button" popovertarget="rule-actions" aria-label={ kit.T(ctx, "More actions") }>▾</button>
+						<button type="button" popovertarget="rules-menu" aria-label={ kit.T(ctx, "More actions") }>▾</button>
 					</li>
 				</menu>
-				<menu popover id="rule-actions">
+				<menu popover id="rules-menu">
 					<form method="post" action="/rules/learn">
 						<button type="submit" role="menuitem" class="ghost" title={ kit.T(ctx, "Payees whose 3 of 5 latest operations share a category get a rule setting it.") }>{ kit.T(ctx, "Learn from history") }</button>
 					</form>
@@ -49,23 +49,30 @@ templ listPage(v kit.Page, d rulesData) {
 							for _, r := range s.Rules {
 								<tr>
 									<td>
-										<a href={ fmt.Sprintf("/rules/%d", r.ID) }>
+										<a href={ fmt.Sprintf("/rules/%d", r.ID) } hx-get={ fmt.Sprintf("/rules/%d", r.ID) } hx-target="#op-dialog" hx-swap="innerHTML">
 											for i, c := range r.Conds {
-												<div>
+												<div class="hstack gap-1">
 													if i > 0 && c.Any {
-														<span class="text-light">{ kit.T(ctx, "or") } </span>
+														<span class="text-light">{ kit.T(ctx, "or") }</span>
 													} else if i > 0 {
-														<span class="text-light">{ kit.T(ctx, "and") } </span>
+														<span class="text-light">{ kit.T(ctx, "and") }</span>
 													}
-													<span class="text-light">{ ruleFieldLabel(ctx, c.Field) } { ruleOpLabel(ctx, c.Op) }</span> { c.Values }
+													<span class="text-light">{ ruleFieldLabel(ctx, c.Field) } { ruleOpLabel(ctx, c.Op) }</span>
+													for j, val := range c.Values {
+														if j > 0 {
+															<span class="text-light">{ _ruleValueSep }</span>
+														}
+														@refValueView(val)
+													}
 												</div>
 											}
 										</a>
 									</td>
 									<td>
 										for _, a := range r.Actions {
-											<div>
-												<span class="text-light">{ ruleActionLabel(ctx, a.Type) }</span> { a.Value }
+											<div class="hstack gap-1">
+												<span class="text-light">{ ruleActionLabel(ctx, a.Type) }</span>
+												@refValueView(a.Value)
 											</div>
 										}
 									</td>
@@ -86,6 +93,16 @@ templ listPage(v kit.Page, d rulesData) {
 				<p class="text-light">{ kit.T(ctx, "No rules yet.") }</p>
 			}
 		</div>
+	}
+}
+
+// refValueView is v, a category with its icon before its name, as other lists show it.
+templ refValueView(v refValue) {
+	if v.Category != nil {
+		@kit.CategoryIcon(*v.Category, 16)
+		<span>{ v.Category.Name }</span>
+	} else {
+		<span>{ v.Text }</span>
 	}
 }
 
@@ -134,6 +151,32 @@ templ filterFields(d rulesData) {
 			}
 		</select>
 	}
+	@filterLoader(d)
+}
+
+// filterLoader stands in for filterRefFields until the filter dialog is first opened,
+// holding the category and the account filtered by in hidden inputs, which the search
+// submits with the form.
+templ filterLoader(d rulesData) {
+	<div
+		class="col-12"
+		aria-busy="true"
+		hx-get="/rules/filter"
+		hx-include="closest form"
+		hx-trigger="click from:#filter-button once"
+		hx-swap="outerHTML"
+	>
+		if d.Category != 0 {
+			<input type="hidden" name="category" value={ d.Category }/>
+		}
+		if d.Filter.AccountID != 0 {
+			<input type="hidden" name="account" value={ d.Filter.AccountID }/>
+		}
+	</div>
+}
+
+// filterRefFields are the category and account fields of the filter dialog of d.
+templ filterRefFields(d filterRefs) {
 	@kit.Field("col-12", kit.T(ctx, "Category"), "", "", nil) {
 		@kit.Select(
 			"category",
@@ -149,7 +192,7 @@ templ filterFields(d rulesData) {
 		<select name="account">
 			<option value="">{ kit.T(ctx, "All") }</option>
 			for _, a := range d.Accounts {
-				<option value={ a.ID } selected?={ a.ID == d.Filter.AccountID }>{ a.Name }</option>
+				<option value={ a.ID } selected?={ a.ID == d.AccountID }>{ a.Name }</option>
 			}
 		</select>
 	}

@@ -149,7 +149,10 @@ func logRequests(next http.Handler, log *slog.Logger) http.Handler {
 				if p == http.ErrAbortHandler { //nolint:errorlint // re-panicked by net/http, never wrapped
 					panic(p)
 				}
-				log.ErrorContext(ctx, "panic", slog.Any("panic", p), slog.String("stack", string(debug.Stack())))
+				log.ErrorContext(ctx, "panic",
+					slog.Any("panic", p),
+					slog.String("stack", string(debug.Stack())),
+				)
 				if rw.status == 0 {
 					http.Error(rw, "Internal error, request ID "+id+".", http.StatusInternalServerError)
 				}

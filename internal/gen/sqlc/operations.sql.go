@@ -854,51 +854,6 @@ func (q *Queries) SumFilteredOperations(ctx context.Context, arg SumFilteredOper
 	return items, nil
 }
 
-const sumOperationsByCategory = `-- name: SumOperationsByCategory :many
-SELECT o.category_id, a.currency, cast(sum(o.amount) AS INTEGER) AS total
-FROM operations AS o
-JOIN accounts AS a ON a.id = o.account_id
-WHERE
-    o.user_id = ?1 AND o.date >= ?2 AND o.date <= ?3
-    AND o.category_id IS NOT NULL
-GROUP BY o.category_id, a.currency
-`
-
-type SumOperationsByCategoryParams struct {
-	UserID   int64
-	DateFrom string
-	DateTo   string
-}
-
-type SumOperationsByCategoryRow struct {
-	CategoryID sql.NullInt64
-	Currency   string
-	Total      int64
-}
-
-func (q *Queries) SumOperationsByCategory(ctx context.Context, arg SumOperationsByCategoryParams) ([]SumOperationsByCategoryRow, error) {
-	rows, err := q.db.QueryContext(ctx, sumOperationsByCategory, arg.UserID, arg.DateFrom, arg.DateTo)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SumOperationsByCategoryRow
-	for rows.Next() {
-		var i SumOperationsByCategoryRow
-		if err := rows.Scan(&i.CategoryID, &i.Currency, &i.Total); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const sumOperationsByMonth = `-- name: SumOperationsByMonth :many
 SELECT
     substr(o.date, 1, 7) AS month, o.type, o.category_id, a.currency,

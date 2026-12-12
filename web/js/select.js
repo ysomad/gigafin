@@ -73,7 +73,8 @@
     if (!isMultiple(picker)) setActive(picker, visibleOptions(list).find(o => o.dataset.value === value.value));
   }
 
-  // close hides the list, putting the label of the picked value back in the input. An
+  // close hides the list, putting the text of the picked value back in the input, a
+  // child without its parent, as the list shows it. An
   // emptied input unpicks the option, taking the [data-empty] one, such as "All", if any.
   function close(picker) {
     const { value, input, list } = parts(picker);
@@ -88,7 +89,7 @@
       value.value = list.querySelector('[role=option][data-empty]')?.dataset.value ?? '';
     }
     const picked = list.querySelector(`[role=option][data-value="${CSS.escape(value.value)}"]`);
-    input.value = picked?.dataset.label ?? '';
+    input.value = picked?.textContent.trim() ?? '';
   }
 
   function pick(picker, li) {
@@ -101,7 +102,7 @@
     }
     value.value = li.dataset.value;
     // an empty input would unpick it on close
-    input.value = li.dataset.label;
+    input.value = li.textContent.trim();
     close(picker);
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }

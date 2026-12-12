@@ -580,9 +580,9 @@ func CurrencySelect(currencies []string, selected, err string) templ.Component {
 
 type SelectOption struct {
 	Value string
-	// Label is searched by typing and shown in the input of Select when picked.
+	// Label is searched by typing.
 	Label string
-	// Text is shown in the list and in the input of MultiSelect; Label when empty.
+	// Text is shown in the list and, picked, in the input; Label when empty.
 	Text string
 	// Group is the caption put before the first option of each group.
 	Group string
@@ -654,10 +654,10 @@ func Select(name string, options []SelectOption, selected string, attrs templ.At
 		ctx = templ.ClearChildren(ctx)
 		value, label := "", ""
 		if i := slices.IndexFunc(options, func(o SelectOption) bool { return o.Empty }); i >= 0 {
-			value, label = options[i].Value, options[i].Label
+			value, label = options[i].Value, cmp.Or(options[i].Text, options[i].Label)
 		}
 		if i := slices.IndexFunc(options, func(o SelectOption) bool { return o.Value == selected }); i >= 0 {
-			value, label = options[i].Value, options[i].Label
+			value, label = options[i].Value, cmp.Or(options[i].Text, options[i].Label)
 		}
 		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 38, "<div data-select><input type=\"hidden\" name=\"")
 		if templ_7745c5c3_Err != nil {

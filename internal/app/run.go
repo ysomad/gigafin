@@ -44,8 +44,11 @@ func Run() error {
 			}
 		}
 	}
-	log.InfoContext(ctx, "starting", slog.String("version", version), slog.String("db_path", cfg.DBPath),
-		slog.String("log_level", cfg.Logger.Level.String()))
+	log.InfoContext(ctx, "starting",
+		slog.String("version", version),
+		slog.String("db_path", cfg.DBPath),
+		slog.String("log_level", cfg.Logger.Level.String()),
+	)
 	log.DebugContext(ctx, "config", slog.Any("config", cfg))
 
 	svc, closeStore, err := NewServices(ctx, cfg, log)

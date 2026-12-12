@@ -21,8 +21,14 @@ type rulesData struct {
 	Category int64
 	// Shown is the number of rules matching the filter, Total of all rules.
 	Shown, Total int
-	Categories   []domain.Category
-	Accounts     []domain.Account
+}
+
+// filterRefs are the fields of the filter dialog that need the user's categories and
+// accounts, fetched when it is first opened.
+type filterRefs struct {
+	Category, AccountID int64 // 0 for all
+	Categories          []domain.Category
+	Accounts            []domain.Account
 }
 
 type stageRules struct {
@@ -30,21 +36,32 @@ type stageRules struct {
 	Rules []ruleView
 }
 
-// ruleView is a rule with the ids in its values replaced by names.
+// ruleView is a rule with the ids in its values replaced by what they refer to.
 type ruleView struct {
 	ID      int64
 	Origin  domain.RuleOrigin
 	Conds   []cond
-	Actions []actionRow
+	Actions []actionView
 }
 
 type cond struct {
-	Field domain.RuleField
-	Op    domain.CondOp
-	// Values are the values joined by _ruleValueSep.
-	Values string
+	Field  domain.RuleField
+	Op     domain.CondOp
+	Values []refValue
 	// Any joins the condition to the one before with "or".
 	Any bool
+}
+
+type actionView struct {
+	Type  domain.ActionType
+	Value refValue
+}
+
+// refValue is a value of a rule: the category its id refers to, if any, shown with its
+// icon, else Text, the account name of an account id or the value itself.
+type refValue struct {
+	Text     string
+	Category *domain.Category
 }
 
 // condRow is a condition row of the rule form, with the operators of its field.
@@ -67,6 +84,9 @@ type actionRow struct {
 
 // ruleForm is the rule form; untagged fields are view only.
 type ruleForm struct {
+	// Back is the list the form is opened from in the dialog of the layout, which saving
+	// reloads in place, see kit.Back; empty on the page of the form.
+	Back       string
 	ID         int64
 	Origin     domain.RuleOrigin
 	Stage      domain.RuleStage

@@ -105,7 +105,10 @@ func (s *Data) Export(ctx context.Context, userID int64, f domain.Filter, w io.W
 		return err
 	}
 
-	s.log.InfoContext(ctx, "data exported", slog.Int64("user_id", userID), slog.Int("count", len(ops)))
+	s.log.InfoContext(ctx, "data exported",
+		slog.Int64("user_id", userID),
+		slog.Int("count", len(ops)),
+	)
 	return nil
 }
 

@@ -61,7 +61,10 @@ func (s *Categories) Create(
 	if err != nil {
 		return c, err
 	}
-	s.log.DebugContext(ctx, "category created", slog.Int64("user_id", userID), slog.Int64("category_id", c.ID))
+	s.log.DebugContext(ctx, "category created",
+		slog.Int64("user_id", userID),
+		slog.Int64("category_id", c.ID),
+	)
 	return c, nil
 }
 
@@ -99,7 +102,10 @@ func (s *Categories) Update(
 	if err != nil {
 		return err
 	}
-	s.log.DebugContext(ctx, "category updated", slog.Int64("user_id", userID), slog.Int64("category_id", id))
+	s.log.DebugContext(ctx, "category updated",
+		slog.Int64("user_id", userID),
+		slog.Int64("category_id", id),
+	)
 	return nil
 }
 
@@ -118,7 +124,10 @@ func (s *Categories) SetIcon(
 	if err != nil {
 		return domain.Category{}, err
 	}
-	s.log.DebugContext(ctx, "category icon set", slog.Int64("user_id", userID), slog.Int64("category_id", id))
+	s.log.DebugContext(ctx, "category icon set",
+		slog.Int64("user_id", userID),
+		slog.Int64("category_id", id),
+	)
 	return c, nil
 }
 
@@ -134,8 +143,11 @@ func (s *Categories) Archive(ctx context.Context, userID, id int64, archived boo
 	if err := s.store.Write().Categories.SetArchived(ctx, userID, id, at); err != nil {
 		return err
 	}
-	s.log.DebugContext(ctx, "category archived", slog.Int64("user_id", userID), slog.Int64("category_id", id),
-		slog.Bool("archived", archived))
+	s.log.DebugContext(ctx, "category archived",
+		slog.Int64("user_id", userID),
+		slog.Int64("category_id", id),
+		slog.Bool("archived", archived),
+	)
 	return nil
 }
 
@@ -172,7 +184,10 @@ func (s *Categories) Delete(ctx context.Context, userID, id int64) error {
 	if err != nil {
 		return err
 	}
-	s.log.InfoContext(ctx, "category deleted", slog.Int64("user_id", userID), slog.Int64("category_id", id))
+	s.log.InfoContext(ctx, "category deleted",
+		slog.Int64("user_id", userID),
+		slog.Int64("category_id", id),
+	)
 	return nil
 }
 

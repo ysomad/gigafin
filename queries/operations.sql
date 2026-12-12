@@ -240,15 +240,6 @@ DELETE FROM operations WHERE import_id = ? AND user_id = ?;
 -- name: DeleteUserOperations :exec
 DELETE FROM operations WHERE user_id = ?;
 
--- name: SumOperationsByCategory :many
-SELECT o.category_id, a.currency, cast(sum(o.amount) AS INTEGER) AS total
-FROM operations AS o
-JOIN accounts AS a ON a.id = o.account_id
-WHERE
-    o.user_id = sqlc.arg(user_id) AND o.date >= sqlc.arg(date_from) AND o.date <= sqlc.arg(date_to)
-    AND o.category_id IS NOT NULL
-GROUP BY o.category_id, a.currency;
-
 -- name: SumOperationsByMonth :many
 SELECT
     substr(o.date, 1, 7) AS month, o.type, o.category_id, a.currency,

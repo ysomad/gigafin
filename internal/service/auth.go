@@ -75,7 +75,10 @@ func (s *Auth) CreateUser(ctx context.Context, login, pass, timezone, role strin
 		return domain.User{}, err
 	}
 
-	s.log.InfoContext(ctx, "user created", slog.Int64("user_id", usr.ID), slog.String("role", string(usr.Role)))
+	s.log.InfoContext(ctx, "user created",
+		slog.Int64("user_id", usr.ID),
+		slog.String("role", string(usr.Role)),
+	)
 	return usr, nil
 }
 
@@ -95,7 +98,10 @@ func (s *Auth) SetRoleByLogin(ctx context.Context, login, role string) error {
 		return err
 	}
 
-	s.log.InfoContext(ctx, "user role set", slog.String("login", login), slog.String("role", string(r)))
+	s.log.InfoContext(ctx, "user role set",
+		slog.String("login", login),
+		slog.String("role", string(r)),
+	)
 	return nil
 }
 
@@ -146,7 +152,9 @@ func (s *Auth) SetPassword(ctx context.Context, userID int64, pass string, revok
 	}
 
 	s.log.InfoContext(ctx, "password set, sessions ended",
-		slog.Int64("user_id", userID), slog.Bool("api_keys_revoked", revokeKeys))
+		slog.Int64("user_id", userID),
+		slog.Bool("api_keys_revoked", revokeKeys),
+	)
 	return nil
 }
 
@@ -219,7 +227,9 @@ func (s *Auth) ChangePassword(
 	}
 
 	s.log.InfoContext(ctx, "password changed, other sessions ended",
-		slog.Int64("user_id", userID), slog.Bool("api_keys_revoked", revokeKeys))
+		slog.Int64("user_id", userID),
+		slog.Bool("api_keys_revoked", revokeKeys),
+	)
 	return tok.Token, nil
 }
 
@@ -233,7 +243,10 @@ func (s *Auth) SetTimezone(ctx context.Context, userID int64, timezone string) e
 		return err
 	}
 
-	s.log.DebugContext(ctx, "timezone set", slog.Int64("user_id", userID), slog.String("timezone", tz))
+	s.log.DebugContext(ctx, "timezone set",
+		slog.Int64("user_id", userID),
+		slog.String("timezone", tz),
+	)
 	return nil
 }
 
@@ -298,7 +311,10 @@ func (s *Auth) Login(ctx context.Context, login, pass, userAgent string) (SignIn
 		return SignIn{}, err
 	}
 
-	s.log.InfoContext(ctx, "user signed in", slog.Int64("user_id", cred.User.ID), slog.String("user_agent", userAgent))
+	s.log.InfoContext(ctx, "user signed in",
+		slog.Int64("user_id", cred.User.ID),
+		slog.String("user_agent", userAgent),
+	)
 	return SignIn{User: cred.User, Token: tok.Token}, nil
 }
 
@@ -335,7 +351,9 @@ func (s *Auth) LoginTwoFactor(ctx context.Context, challenge, code string) (stri
 	if !ok {
 		// for fail2ban and alerts
 		s.log.WarnContext(ctx, "second factor rejected",
-			slog.Int64("user_id", ch.UserID), slog.Int("attempt", ch.Attempts))
+			slog.Int64("user_id", ch.UserID),
+			slog.Int("attempt", ch.Attempts),
+		)
 		return "", errWrongCode
 	}
 
@@ -359,8 +377,11 @@ func (s *Auth) LoginTwoFactor(ctx context.Context, challenge, code string) (stri
 		return "", err
 	}
 
-	s.log.InfoContext(ctx, "user signed in", slog.Int64("user_id", ch.UserID),
-		slog.String("user_agent", ch.UserAgent), slog.Bool("two_factor", true))
+	s.log.InfoContext(ctx, "user signed in",
+		slog.Int64("user_id", ch.UserID),
+		slog.String("user_agent", ch.UserAgent),
+		slog.Bool("two_factor", true),
+	)
 	return tok.Token, nil
 }
 
@@ -700,7 +721,10 @@ func (s *Auth) touch(ctx context.Context, id int64, exp, now time.Time) {
 		defer cancel()
 
 		if err := s.store.Write().Sessions.Touch(ctx, id, exp, now); err != nil {
-			s.log.WarnContext(ctx, "touch session", slog.Int64("session_id", id), slog.Any("error", err))
+			s.log.WarnContext(ctx, "touch session",
+				slog.Int64("session_id", id),
+				slog.Any("error", err),
+			)
 		}
 
 		s.touchMu.Lock()
@@ -743,7 +767,10 @@ func (s *Auth) RevokeSession(ctx context.Context, userID, id int64) error {
 	if err := s.store.Write().Sessions.DeleteByID(ctx, userID, id); err != nil {
 		return err
 	}
-	s.log.InfoContext(ctx, "session revoked", slog.Int64("user_id", userID), slog.Int64("session_id", id))
+	s.log.InfoContext(ctx, "session revoked",
+		slog.Int64("user_id", userID),
+		slog.Int64("session_id", id),
+	)
 	return nil
 }
 
@@ -829,7 +856,10 @@ func (s *Auth) RevokeAPIKey(ctx context.Context, userID, id int64) error {
 	if err := s.store.Write().APIKeys.Revoke(ctx, userID, id, s.clock.Now()); err != nil {
 		return err
 	}
-	s.log.InfoContext(ctx, "api key revoked", slog.Int64("user_id", userID), slog.Int64("key_id", id))
+	s.log.InfoContext(ctx, "api key revoked",
+		slog.Int64("user_id", userID),
+		slog.Int64("key_id", id),
+	)
 	return nil
 }
 
@@ -846,7 +876,10 @@ func (s *Auth) AuthenticateAPIKey(ctx context.Context, tok string, want domain.S
 
 	k, err := s.store.Read().APIKeys.ByPrefix(ctx, prefix)
 	if errors.Is(err, errors.ErrNotFound) {
-		s.log.WarnContext(ctx, "api key rejected", slog.String("reason", "unknown"), slog.String("key_prefix", prefix))
+		s.log.WarnContext(ctx, "api key rejected",
+			slog.String("reason", "unknown"),
+			slog.String("key_prefix", prefix),
+		)
 		return domain.APIKey{}, errors.ErrUnauthorized
 	}
 	if err != nil {

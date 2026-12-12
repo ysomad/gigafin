@@ -11,7 +11,7 @@ import (
 
 templ formPage(v kit.Page, d ruleForm) {
 	{{ base := fmt.Sprintf("/rules/%d", d.ID) }}
-	@kit.Layout(v, false, nil) {
+	@kit.Layout(v, false, appliedToast(d)) {
 		<h1>
 			if d.ID != 0 {
 				{ kit.T(ctx, "Rule") }
@@ -22,9 +22,6 @@ templ formPage(v kit.Page, d ruleForm) {
 				{ kit.T(ctx, "New rule") }
 			}
 		</h1>
-		if d.Applied >= 0 {
-			<p role="status" class="badge mb-4" data-variant="success">{ kit.T(ctx, "Changed %d operations.", d.Applied) }</p>
-		}
 		<form
 			id="form-rule"
 			class="form-compact"
@@ -35,46 +32,11 @@ templ formPage(v kit.Page, d ruleForm) {
 				action="/rules"
 			}
 		>
-			@kit.FormError(v.Errors.Form("rule"), "")
-			<fieldset class="row mb-4" aria-label={ kit.T(ctx, "Rule") }>
-				{{ e := v.Errors.Get("stage") }}
-				@kit.Field("col-6", kit.T(ctx, "Runs"), e, "", nil) {
-					<select name="stage" { kit.Invalid(e, "")... }>
-						for _, s := range domain.RuleStages() {
-							<option value={ string(s) } selected?={ s == d.Stage }>{ ruleStageLabel(ctx, s) }</option>
-						}
-					</select>
-				}
-				{{ e = v.Errors.Get("match") }}
-				@kit.Field("col-6", kit.T(ctx, "Match"), e, "", nil) {
-					<select name="match" { kit.Invalid(e, "")... }>
-						<option value="all" selected?={ d.Match == domain.RuleMatchAll }>{ kit.T(ctx, "all conditions") }</option>
-						<option value="any" selected?={ d.Match == domain.RuleMatchAny }>{ kit.T(ctx, "any condition") }</option>
-					</select>
-				}
-			</fieldset>
-			<article class="card mb-4">
-				<h3>{ kit.T(ctx, "If") }</h3>
-				<div id="conditions">
-					for i, c := range d.Conditions {
-						@condFields(c, d.Fields, d.Categories, d.Accounts, i, v.Errors)
-					}
-				</div>
-				<button type="button" class="outline small" hx-get="/rules/condition" hx-target="#conditions" hx-swap="beforeend" data-variant="secondary">+ { kit.T(ctx, "Add condition") }</button>
-			</article>
-			<article class="card mb-4">
-				<h3>{ kit.T(ctx, "Then") }</h3>
-				<div id="rule-actions">
-					for i, a := range d.Actions {
-						@actionFields(a, d.Categories, i, v.Errors)
-					}
-				</div>
-				<button type="button" class="outline small" hx-get="/rules/action" hx-target="#rule-actions" hx-swap="beforeend" data-variant="secondary">+ { kit.T(ctx, "Add action") }</button>
-			</article>
+			@ruleFields(v, d)
 			<div class="hstack justify-between mb-4">
 				<div class="hstack">
 					<button type="submit">{ kit.T(ctx, "Save") }</button>
-					<button type="button" class="outline" hx-post="/rules/preview" hx-target="#preview" data-variant="secondary">{ kit.T(ctx, "Show matches") }</button>
+					@previewButton()
 					if d.ID != 0 {
 						<button type="submit" form="rule-apply" class="outline" data-variant="secondary">{ kit.T(ctx, "Apply to matching operations") }</button>
 					}
@@ -92,6 +54,114 @@ templ formPage(v kit.Page, d ruleForm) {
 	}
 }
 
+// formDialog is the form of a rule opened from the list, or added there, swapped into
+// the dialog of the layout, and its toasts. Saving or deleting it reloads the list,
+// d.Back, in place, see kit.Back; applying it shows the rule again.
+templ formDialog(v kit.Page, d ruleForm) {
+	{{
+		base, title := "/rules", kit.T(ctx, "New rule")
+		if d.ID != 0 {
+			base, title = fmt.Sprintf("/rules/%d", d.ID), kit.T(ctx, "Rule #%d", d.ID)
+		}
+	}}
+	// kit.DialogHeader but with the badge by the title, which it takes as text only
+	<header>
+		<div class="hstack justify-between">
+			<h3 class="hstack gap-2">
+				{ title }
+				if d.Origin == domain.RuleOriginLearned {
+					@learnedBadge()
+				}
+			</h3>
+			<button type="button" class="ghost small" commandfor="op-dialog" command="close" aria-label={ kit.T(ctx, "Close") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("x")</svg></button>
+		</div>
+	</header>
+	<form id="form-rule" method="post" action={ base } hx-post={ base } hx-target="#op-dialog" hx-swap="innerHTML" hx-disable="findAll button">
+		<div class="form-compact">
+			<input type="hidden" name="back" value={ d.Back }/>
+			@ruleFields(v, d)
+			<div id="preview"></div>
+		</div>
+		<footer>
+			<div class="hstack justify-between w-100">
+				<span class="hstack gap-1">
+					if d.ID != 0 {
+						<button type="submit" form="rule-delete" class="outline" data-variant="danger" aria-label={ kit.T(ctx, "Delete") } title={ kit.T(ctx, "Delete") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("trash")</svg></button>
+						<button type="submit" form="rule-apply" class="outline" data-variant="secondary" aria-label={ kit.T(ctx, "Apply to matching operations") } title={ kit.T(ctx, "Apply to matching operations") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("player-play")</svg></button>
+					}
+				</span>
+				<span class="hstack">
+					@previewButton()
+					<button type="submit">{ kit.T(ctx, "Save") }</button>
+				</span>
+			</div>
+		</footer>
+	</form>
+	if d.ID != 0 {
+		<form id="rule-apply" method="post" action={ base + "/apply" } hx-post={ base + "/apply" } hx-target="#op-dialog" hx-swap="innerHTML" hx-confirm={ kit.T(ctx, "Apply the saved rule to all operations it matches?") }>
+			<input type="hidden" name="back" value={ d.Back }/>
+		</form>
+		<form id="rule-delete" method="post" action={ base + "/delete" } hx-post={ base + "/delete" } hx-target="#op-dialog" hx-swap="innerHTML" hx-confirm={ kit.T(ctx, "Delete this rule?") }>
+			<input type="hidden" name="back" value={ d.Back }/>
+		</form>
+	}
+	@kit.Toasts(v, true, appliedToast(d))
+}
+
+// appliedToast is the toast of how many operations the rule just changed, if applied.
+templ appliedToast(d ruleForm) {
+	if d.Applied >= 0 {
+		@kit.Toast("success", kit.T(ctx, "Changed %d operations.", d.Applied))
+	}
+}
+
+templ previewButton() {
+	<button type="button" class="outline" hx-post="/rules/preview" hx-target="#preview" data-variant="secondary">{ kit.T(ctx, "Show matches") }</button>
+}
+
+// ruleFields are the fields of the rule form of d: its stage and match, conditions and
+// actions.
+templ ruleFields(v kit.Page, d ruleForm) {
+	@kit.FormError(v.Errors.Form("rule"), "")
+	<fieldset class="row" aria-label={ kit.T(ctx, "Rule") }>
+		{{ e := v.Errors.Get("stage") }}
+		@kit.Field("col-6", kit.T(ctx, "Runs"), e, "", nil) {
+			<select name="stage" { kit.Invalid(e, "")... }>
+				for _, s := range domain.RuleStages() {
+					<option value={ string(s) } selected?={ s == d.Stage }>{ ruleStageLabel(ctx, s) }</option>
+				}
+			</select>
+		}
+		{{ e = v.Errors.Get("match") }}
+		@kit.Field("col-6", kit.T(ctx, "Match"), e, "", nil) {
+			<select name="match" { kit.Invalid(e, "")... }>
+				<option value="all" selected?={ d.Match == domain.RuleMatchAll }>{ kit.T(ctx, "all conditions") }</option>
+				<option value="any" selected?={ d.Match == domain.RuleMatchAny }>{ kit.T(ctx, "any condition") }</option>
+			</select>
+		}
+	</fieldset>
+	// a fieldset of a compact form is a light box with a small legend, which takes less
+	// height than a card and a heading
+	<fieldset>
+		<legend>{ kit.T(ctx, "If") }</legend>
+		<div id="conditions">
+			for i, c := range d.Conditions {
+				@condFields(c, d.Fields, d.Categories, d.Accounts, i, v.Errors)
+			}
+		</div>
+		<button type="button" class="outline small" hx-get="/rules/condition" hx-target="#conditions" hx-swap="beforeend" data-variant="secondary">+ { kit.T(ctx, "Add condition") }</button>
+	</fieldset>
+	<fieldset>
+		<legend>{ kit.T(ctx, "Then") }</legend>
+		<div id="rule-actions">
+			for i, a := range d.Actions {
+				@actionFields(a, d.Categories, i, v.Errors)
+			}
+		</div>
+		<button type="button" class="outline small" hx-get="/rules/action" hx-target="#rule-actions" hx-swap="beforeend" data-variant="secondary">+ { kit.T(ctx, "Add action") }</button>
+	</fieldset>
+}
+
 // condFields is a condition row of the rule form: r, with the fields to pick from,
 // and categories and accounts for their value selects. errs and index are set on the
 // rows of a re-rendered form, not on added ones.
@@ -101,7 +171,7 @@ templ condFields(r condRow, fields []domain.RuleFieldOps, categories []domain.Ca
 		opErr := errs.Get(fmt.Sprintf("cond_op[%d]", index))
 		valueErr := errs.Get(fmt.Sprintf("cond_value[%d]", index))
 	}}
-	<div class="cond row mb-4">
+	<div class="cond row mb-2">
 		@kit.Field("col-3", kit.T(ctx, "Field"), fieldErr, "", nil) {
 			<select name="cond_field" hx-get="/rules/condition" hx-include="closest .cond" hx-target="closest .cond" hx-swap="outerHTML">
 				for _, f := range fields {
@@ -149,7 +219,7 @@ templ actionFields(r actionRow, categories []domain.Category, index int, errs *k
 		typeErr := errs.Get(fmt.Sprintf("act_type[%d]", index))
 		valueErr := errs.Get(fmt.Sprintf("act_value[%d]", index))
 	}}
-	<div class="act row mb-4">
+	<div class="act row mb-2">
 		@kit.Field("col-6", kit.T(ctx, "Action"), typeErr, "", nil) {
 			<select name="act_type" hx-get="/rules/action" hx-include="closest .act" hx-target="closest .act" hx-swap="outerHTML">
 				for _, typ := range domain.ActionTypes() {
