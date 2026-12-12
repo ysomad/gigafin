@@ -4,20 +4,8 @@
 html {
   scrollbar-gutter: stable;
 }
-/* iOS rubber-bands the page past its top and drags the fixed bottom tab bar up with it. */
-html,
-body {
-  overscroll-behavior: none;
-}
-/* The scroll-to-top button links to main: the body may be the scroller, see the phone
-   styles, which a link to it would not scroll. The margin, past any page, scrolls
-   whatever does to its very top, above the sticky nav too. */
-main {
-  scroll-margin-top: 100vh;
-}
-
-/* The nav is --nav-height high, which modal dialogs and their backdrop leave clear, so
-   it stays in view under them. */
+/* The nav is --nav-height high, which modal dialogs and their backdrop leave clear on
+   desktop, so it stays in view under them. */
 :root {
   --nav-height: 3rem;
 }
@@ -113,23 +101,6 @@ td.nowrap {
    reaches the bottom of the screen, its tabs stay above the home indicator of the
    installed app, as iOS tab bars do. */
 @media (max-width: 768px) {
-  /* iOS (26 at least, the installed app above all) misplaces fixed elements once the
-     page scrolls: the tab bar drifts up, often after the keyboard was open, with rows
-     showing under it. So the page never scrolls on phones, the body does, and the
-     viewport the bar is fixed to stays put. app.js keeps the scroll of the body. */
-  html {
-    height: 100%;
-    overflow: hidden;
-  }
-  body {
-    height: 100%;
-    overflow-y: auto;
-  }
-  /* not on desktop: a body of hidden overflow would hold the sticky nav, scrolling it
-     away with the page */
-  body:has(dialog[open]:not([popover])) {
-    overflow: hidden;
-  }
   /* a tab, 44px, between the paddings and the border of the bar */
   :root {
     --nav-height: calc(3.375rem + max(var(--space-2), env(safe-area-inset-bottom)));
@@ -244,6 +215,9 @@ dialog[autofocus]:focus-visible {
    phones do. */
 html:has(dialog[open]:not([popover])) {
   overflow: hidden;
+  /* a swipe on a dialog with nothing to scroll carries on to the page, which iOS
+     rubber-bands, the dialog with it */
+  overscroll-behavior: none;
 }
 body:has(dialog[open]:not([popover]))::after {
   content: "";
@@ -287,7 +261,7 @@ dialog[open]:not([popover]) {
     min-height: 0;
   }
 }
-/* On phones a dialog takes the whole screen but the tab bar, and the split everywhere,
+/* On phones a dialog takes the whole screen, and the split everywhere but the nav,
    as it grows with its parts; clear of the status bar of the installed app. */
 dialog[open]:has(#form-split) {
   width: 100%;
@@ -301,20 +275,21 @@ dialog[open]:has(#form-split) {
   padding-block: env(safe-area-inset-top) 0;
 }
 @media (max-width: 768px) {
-  /* over the tab bar at the bottom */
+  /* A dialog covers the tab bar: iOS misplaces bottom-fixed elements once the keyboard
+     of a field closes, which would show the bar drifted over the dialog. */
   body:has(dialog[open]:not([popover]))::after {
-    inset: 0 0 var(--nav-height) 0;
+    inset: 0;
   }
   dialog[open]:not([popover]) {
-    inset: 0 0 var(--nav-height) 0;
+    inset: 0;
     width: 100%;
     max-width: none;
-    height: calc(100dvh - var(--nav-height));
+    height: 100dvh;
     max-height: none;
     border: none;
     border-radius: 0;
     box-shadow: none;
-    padding-block: env(safe-area-inset-top) 0;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
   }
   /* a part of a split: its category beside the button removing it, over its amount and
      note side by side */
