@@ -185,8 +185,9 @@ templ NoOperations() {
 
 // OpRows are the list items of operations by day, each titled with its net income, or
 // each with its date in a day of zero date, followed by the loader of moreURL, the
-// next page, if any.
-templ OpRows(days []DayGroup, moreURL string) {
+// next page, if any. A selectable row is a checkbox id of the operation, not a link to
+// its edit.
+templ OpRows(days []DayGroup, moreURL string, selectable bool) {
 	for _, day := range days {
 		if !day.Continued && !day.Date.IsZero() {
 			<li class="day text-light mt-4 hstack justify-between">
@@ -209,37 +210,16 @@ templ OpRows(days []DayGroup, moreURL string) {
 			// operation edited in the dialog of the layout is saved
 			<li class="card compact hstack justify-between" data-op>
 				// the icon of the category leads the row, large, beside all its text
-				<a class="flex items-center gap-2" href={ fmt.Sprintf("/operations/%d/edit", op.ID) } hx-get={ fmt.Sprintf("/operations/%d/edit", op.ID) } hx-target="#op-dialog" hx-swap="innerHTML">
-					<span class="op-icon">
-						@OpIcon(op, 24)
-					</span>
-					<div>
-						<div class="hstack gap-1">
-							{ OpCategory(ctx, op) }
-							if op.IsSplit() {
-								<svg width="14" height="14" role="img" aria-label={ T(ctx, "Part of a split") }><title>{ T(ctx, "Part of a split") }</title>@TablerIcon("arrows-split")</svg>
-							}
-						</div>
-						<small class="flex flex-col text-light">
-							<span class="hstack gap-1">
-								<svg width="12" height="12" role="img" aria-label={ T(ctx, "Account") }><title>{ T(ctx, "Account") }</title>@TablerIcon("wallet")</svg>
-								{ OpAccounts(op) }
-							</span>
-							if op.Payee != "" {
-								<span class="hstack gap-1">
-									<svg width="12" height="12" role="img" aria-label={ T(ctx, "Payee") }><title>{ T(ctx, "Payee") }</title>@TablerIcon("user")</svg>
-									{ op.Payee }
-								</span>
-							}
-							if op.Note != "" {
-								<span class="hstack gap-1">
-									<svg width="12" height="12" role="img" aria-label={ T(ctx, "Note") }><title>{ T(ctx, "Note") }</title>@TablerIcon("message-circle")</svg>
-									{ op.Note }
-								</span>
-							}
-						</small>
-					</div>
-				</a>
+				if selectable {
+					<label class="flex items-center gap-2">
+						<input type="checkbox" name="id" value={ op.ID }/>
+						@opRowText(op)
+					</label>
+				} else {
+					<a class="flex items-center gap-2" href={ fmt.Sprintf("/operations/%d/edit", op.ID) } hx-get={ fmt.Sprintf("/operations/%d/edit", op.ID) } hx-target="#op-dialog" hx-swap="innerHTML">
+						@opRowText(op)
+					</a>
+				}
 				<div class="align-right">
 					<span data-amount>{ OpAmount(ctx, op) } <span class="text-light">{ money.CurrencySymbol(op.Currency) }</span></span>
 					if day.Date.IsZero() {
@@ -252,4 +232,36 @@ templ OpRows(days []DayGroup, moreURL string) {
 	if moreURL != "" {
 		<li id="more" hx-get={ moreURL } hx-trigger="revealed" hx-swap="outerHTML" aria-busy="true"></li>
 	}
+}
+
+templ opRowText(op domain.Operation) {
+	<span class="op-icon">
+		@OpIcon(op, 24)
+	</span>
+	<div>
+		<div class="hstack gap-1">
+			{ OpCategory(ctx, op) }
+			if op.IsSplit() {
+				<svg width="14" height="14" role="img" aria-label={ T(ctx, "Part of a split") }><title>{ T(ctx, "Part of a split") }</title>@TablerIcon("arrows-split")</svg>
+			}
+		</div>
+		<small class="flex flex-col text-light">
+			<span class="hstack gap-1">
+				<svg width="12" height="12" role="img" aria-label={ T(ctx, "Account") }><title>{ T(ctx, "Account") }</title>@TablerIcon("wallet")</svg>
+				{ OpAccounts(op) }
+			</span>
+			if op.Payee != "" {
+				<span class="hstack gap-1">
+					<svg width="12" height="12" role="img" aria-label={ T(ctx, "Payee") }><title>{ T(ctx, "Payee") }</title>@TablerIcon("user")</svg>
+					{ op.Payee }
+				</span>
+			}
+			if op.Note != "" {
+				<span class="hstack gap-1">
+					<svg width="12" height="12" role="img" aria-label={ T(ctx, "Note") }><title>{ T(ctx, "Note") }</title>@TablerIcon("message-circle")</svg>
+					{ op.Note }
+				</span>
+			}
+		</small>
+	</div>
 }

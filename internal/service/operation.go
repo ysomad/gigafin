@@ -202,6 +202,69 @@ func (s *Operations) Update(
 	return op, nil
 }
 
+// UpdateMany changes the operations of ids by ch in one transaction and returns how
+// many changed. An operation ch does not fit, such as a category on a transfer, fails
+// them all. Like Update, a changed category or payee may teach a rule.
+func (s *Operations) UpdateMany(ctx context.Context, userID int64, ids []int64, ch domain.OpChange) (int, error) {
+	const maxIDs = 1000
+	if len(ids) == 0 {
+		return 0, domain.NewError(errors.ErrInvalid, "operations: none selected")
+	}
+	if len(ids) > maxIDs {
+		return 0, domain.NewError(errors.ErrInvalid, "operations: at most %d", maxIDs)
+	}
+	if ch.IsZero() {
+		return 0, domain.NewError(errors.ErrInvalid, "nothing to change")
+	}
+	ids = slices.Compact(slices.Sorted(slices.Values(ids)))
+	var n, learned int
+	err := s.store.InTx(ctx, func(r repository.Repos) error {
+		old, err := r.Operations.ByIDs(ctx, userID, ids)
+		if err != nil {
+			return err
+		}
+		if len(old) != len(ids) {
+			return fmt.Errorf("operation: %w", errors.ErrNotFound)
+		}
+		refs, err := loadOpRefs(ctx, r, userID)
+		if err != nil {
+			return err
+		}
+		now := s.clock.Now()
+		var learn []domain.Operation
+		for _, id := range ids {
+			o := old[id]
+			op, err := refs.newOperation(ch.Apply(o.Input()))
+			if err != nil {
+				return domain.NewError(err, "operation %d", id)
+			}
+			if op.CategoryID == o.CategoryID && op.Payee == o.Payee && op.Note == o.Note &&
+				slices.Equal(op.Tags, o.Tags) {
+				continue
+			}
+			op.ID, op.OriginID = o.ID, o.OriginID
+			if op, err = r.Operations.Update(ctx, userID, op, now); err != nil {
+				return err
+			}
+			n++
+			if op.CategoryID != o.CategoryID || op.Payee != o.Payee {
+				learn = append(learn, op)
+			}
+		}
+		learned, err = learnCategory(ctx, r, userID, learn, now)
+		return err
+	})
+	if err != nil {
+		return 0, err
+	}
+	s.log.InfoContext(ctx, "operations updated",
+		slog.Int64("user_id", userID),
+		slog.Int("count", n),
+		slog.Int("rules_learned", learned),
+	)
+	return n, nil
+}
+
 // Split splits an expense or income into parts that add up to its amount and returns
 // them, the operation itself first. Each part is an operation of its own afterwards.
 func (s *Operations) Split(
