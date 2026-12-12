@@ -76,6 +76,11 @@ td.nowrap {
   white-space: nowrap;
 }
 
+/* An icon-only button is as high as one of text, a line high, so the two line up. */
+:is(button, a.button):not(.small) > svg:only-child {
+  height: 1lh;
+}
+
 /* Scroll-to-top button floats in the corner, as lists load more at their end. */
 .to-top {
   position: fixed;
@@ -489,6 +494,32 @@ li.card.compact {
     position: absolute;
     inset: 0;
   }
+}
+
+/* A field and a narrower one by it, as wide as its value, on a line at any width: the
+   name and the kind of a new category. */
+.field-pair {
+  display: flex;
+  gap: var(--space-3);
+  > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+/* The link of a table row, to a category, covers the whole row; the other links and
+   buttons of the row stay above it. */
+td:has([data-row-link]) {
+  position: relative;
+  :is(a, button):not([data-row-link]) {
+    position: relative;
+    z-index: 1;
+  }
+}
+[data-row-link]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 /* A plan meter on track is the color of a progress, as in analytics, not green. */

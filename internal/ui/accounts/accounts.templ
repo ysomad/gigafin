@@ -143,14 +143,24 @@ templ accountPage(v kit.Page, d accountData) {
 			</form>
 		</article>
 		<article class="card mb-4 form-compact">
-			<div class="hstack justify-between">
-				<h3>{ kit.T(ctx, "Settings") }</h3>
-				@kit.ArchiveDelete("account", a.Archived)
-			</div>
+			<h3>{ kit.T(ctx, "Settings") }</h3>
 			<form id="form-edit" method="post" action={ base } class="row" hx-disable="find button">
 				@kit.FormError(v.Errors.Form("edit"), "col-12")
-				{{ e = v.Errors.Get("name") }}
-				@kit.Field("col-3", kit.T(ctx, "Name"), e, "name-error", nil) {
+				// the destructive buttons at the left, apart from the fields and Save; the
+				// empty label lines them up with the inputs, as kit.SubmitColumn does
+				<div class="col-3 vstack gap-1">
+					<label aria-hidden="true">&nbsp;</label>
+					@kit.ArchiveDelete("account", a.Archived)
+				</div>
+				{{
+					e = v.Errors.Get("name")
+					// without the credit limit, the name and Save keep to the right
+					nameCol := "col-4"
+					if !a.Kind.IsCredit() {
+						nameCol = "col-4 offset-3"
+					}
+				}}
+				@kit.Field(nameCol, kit.T(ctx, "Name"), e, "name-error", nil) {
 					<input name="name" value={ f.Name } { kit.Invalid(e, "name-error")... }/>
 				}
 				if a.Kind.IsCredit() {
@@ -159,7 +169,11 @@ templ accountPage(v kit.Page, d accountData) {
 						<input name="credit_limit" inputmode="decimal" autocomplete="off" value={ kit.AmountInput(ctx, f.CreditLimit) } { kit.Invalid(e, "credit-limit-error")... }/>
 					}
 				}
-				@kit.SubmitColumn("col-3", "", kit.T(ctx, "Save"))
+				// Save fills its column, so it ends at the right edge
+				<div class="col-2 vstack gap-1">
+					<label aria-hidden="true">&nbsp;</label>
+					<button type="submit">{ kit.T(ctx, "Save") }</button>
+				</div>
 			</form>
 			@kit.ArchiveDeleteForms("account", base, a.Archived, kit.T(ctx, "Delete account %s?", a.Name))
 		</article>

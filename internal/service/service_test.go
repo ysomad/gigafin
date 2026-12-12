@@ -113,7 +113,7 @@ func TestCategoryIcon(t *testing.T) {
 
 	// the edit form posts a custom icon without a file to keep it
 	require.NoError(t, f.svc.Categories.Update(ctx, f.userID, f.cafe.ID, "Coffee", 0,
-		domain.IconInput{Kind: domain.IconCustom}))
+		domain.IconInput{Kind: domain.IconCustom}, false))
 	assert.Equal(t, custom, icon(f.cafe.ID))
 
 	_, err = f.svc.Categories.SetIcon(ctx, f.userID, f.cafe.ID, domain.IconInput{Kind: domain.IconEmoji, Value: "☕"})
@@ -125,6 +125,18 @@ func TestCategoryIcon(t *testing.T) {
 	_, err = f.svc.Categories.SetIcon(ctx, f.userID, f.cafe.ID, domain.IconInput{Kind: domain.IconBuiltin, Value: "nope"})
 	require.ErrorIs(t, err, errors.ErrInvalid)
 	assert.Equal(t, domain.Icon{Kind: domain.IconEmoji, Value: "☕"}, icon(f.cafe.ID), "a failed icon changes nothing")
+
+	// the color of a cat2 goes to its cat1 and the other cat2s of it, which keep their icons
+	require.NoError(t, f.svc.Categories.Update(ctx, f.userID, f.groceries.ID, "Groceries", 0,
+		domain.IconInput{Kind: domain.IconBuiltin, Value: "paw", Color: "#ef4444"}, true))
+	assert.Equal(t, domain.Icon{Kind: domain.IconEmoji, Value: "☕", Color: "#ef4444"}, icon(f.cafe.ID))
+	assert.Equal(t, "#ef4444", icon(f.groceries.ParentID).Color)
+	assert.Equal(t, "#22c55e", icon(pets.ID).Color, "another group keeps its color")
+	// and of a cat1 to its cat2s
+	require.NoError(t, f.svc.Categories.Update(ctx, f.userID, f.groceries.ParentID, "Food", 0,
+		domain.IconInput{Kind: domain.IconBuiltin, Value: "paw", Color: "#22c55e"}, true))
+	assert.Equal(t, "#22c55e", icon(f.cafe.ID).Color)
+	assert.Equal(t, "#22c55e", icon(f.groceries.ID).Color)
 
 	_, err = f.svc.Categories.SetIcon(ctx, f.userID+1, f.cafe.ID, domain.IconInput{})
 	require.ErrorIs(t, err, errors.ErrNotFound, "another user's category")
@@ -658,7 +670,7 @@ func TestSearchOperations(t *testing.T) {
 
 	require.NoError(t, f.svc.Accounts.Update(ctx, f.userID, f.cash.ID, domain.AccountInput{Name: "Wallet"}))
 	require.NoError(t, f.svc.Categories.Update(
-		ctx, f.userID, f.groceries.ID, "Market", f.groceries.ParentID, domain.IconInput{},
+		ctx, f.userID, f.groceries.ID, "Market", f.groceries.ParentID, domain.IconInput{}, false,
 	))
 	assert.Equal(t, []int64{transfer.ID}, search("wallet"), "index follows account names")
 	assert.Empty(t, search("cash"))

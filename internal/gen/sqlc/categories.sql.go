@@ -336,6 +336,22 @@ func (q *Queries) SetCategoryArchived(ctx context.Context, arg SetCategoryArchiv
 	return result.RowsAffected()
 }
 
+const setCategoryGroupColor = `-- name: SetCategoryGroupColor :exec
+UPDATE categories SET icon_color = ?1
+WHERE (id = ?2 OR parent_id = ?2) AND user_id = ?3
+`
+
+type SetCategoryGroupColorParams struct {
+	IconColor sql.NullString
+	ID        int64
+	UserID    int64
+}
+
+func (q *Queries) SetCategoryGroupColor(ctx context.Context, arg SetCategoryGroupColorParams) error {
+	_, err := q.db.ExecContext(ctx, setCategoryGroupColor, arg.IconColor, arg.ID, arg.UserID)
+	return err
+}
+
 const setCategoryIcon = `-- name: SetCategoryIcon :execrows
 UPDATE categories SET icon_kind = ?, icon = ?, icon_color = ? WHERE id = ? AND user_id = ?
 `

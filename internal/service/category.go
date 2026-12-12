@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -65,9 +66,10 @@ func (s *Categories) Create(
 }
 
 // Update renames a category, sets its icon and, for a cat2, moves it under another cat1
-// of the same kind (parentID == 0 keeps the current parent).
+// of the same kind (parentID == 0 keeps the current parent). colorGroup sets the icon
+// color to the group of the category too: its cat1 and all the cat2s of it.
 func (s *Categories) Update(
-	ctx context.Context, userID, id int64, name string, parentID int64, icon domain.IconInput,
+	ctx context.Context, userID, id int64, name string, parentID int64, icon domain.IconInput, colorGroup bool,
 ) error {
 	err := s.store.InTx(ctx, func(r repository.Repos) error {
 		c, err := r.Categories.Get(ctx, userID, id)
@@ -88,8 +90,11 @@ func (s *Categories) Update(
 		if err := r.Categories.Update(ctx, userID, c); err != nil {
 			return err
 		}
-		_, err = setIcon(ctx, r, userID, c, icon)
-		return err
+		set, err := setIcon(ctx, r, userID, c, icon)
+		if err != nil || !colorGroup {
+			return err
+		}
+		return r.Categories.SetGroupColor(ctx, userID, cmp.Or(c.ParentID, c.ID), set.Color)
 	})
 	if err != nil {
 		return err

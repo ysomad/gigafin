@@ -38,10 +38,11 @@ templ ArchivedBadge() {
 	<span class="badge" data-variant="secondary">{ T(ctx, "archived") }</span>
 }
 
-// ArchiveDelete are the archive, or unarchive if archived, and delete buttons of the
+// ArchiveDelete are the delete and archive, or unarchive if archived, buttons of the
 // edit form of an account or a category, which post the ArchiveDeleteForms of prefix.
 templ ArchiveDelete(prefix string, archived bool) {
 	<div class="hstack">
+		<button type="submit" form={ prefix + "-delete" } class="outline" data-variant="danger">{ T(ctx, "Delete") }</button>
 		<button type="submit" form={ prefix + "-archive" } class="outline" data-variant="secondary">
 			if archived {
 				{ T(ctx, "Unarchive") }
@@ -49,12 +50,12 @@ templ ArchiveDelete(prefix string, archived bool) {
 				{ T(ctx, "Archive") }
 			}
 		</button>
-		<button type="submit" form={ prefix + "-delete" } class="outline" data-variant="danger">{ T(ctx, "Delete") }</button>
 	</div>
 }
 
 // ArchiveDeleteForms are the forms of ArchiveDelete, put outside the edit form:
-// archiving at base + "/archive", deleting after confirm at base + "/delete".
+// archiving at base + "/archive", deleting after confirm at base + "/delete", both
+// posting the inputs of children too.
 templ ArchiveDeleteForms(prefix, base string, archived bool, confirm string) {
 	<form id={ prefix + "-archive" } method="post" action={ base + "/archive" }>
 		<input
@@ -66,8 +67,11 @@ templ ArchiveDeleteForms(prefix, base string, archived bool, confirm string) {
 				value="1"
 			}
 		/>
+		{ children... }
 	</form>
-	<form id={ prefix + "-delete" } method="post" action={ base + "/delete" } hx-confirm={ confirm }></form>
+	<form id={ prefix + "-delete" } method="post" action={ base + "/delete" } hx-confirm={ confirm }>
+		{ children... }
+	</form>
 }
 
 // Filter is the toolbar of a list getting action: buttons opening the search of query,

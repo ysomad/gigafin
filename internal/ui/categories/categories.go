@@ -1,6 +1,8 @@
 package categories
 
 import (
+	"cmp"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -10,8 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/a-h/templ"
 
 	"github.com/ysomad/gigafin/internal/domain"
 	"github.com/ysomad/gigafin/internal/errors"
@@ -50,7 +50,6 @@ func (h *Handler) renderCategories(
 	w http.ResponseWriter,
 	r *http.Request,
 	user domain.User,
-	page func(kit.Page, categoriesData) templ.Component,
 	title string,
 	status int,
 	d categoriesData,
@@ -62,12 +61,20 @@ func (h *Handler) renderCategories(
 	}
 	// a cat2 is of the kind of its cat1; an unknown parent makes a cat1
 	if i := slices.IndexFunc(d.Categories, func(c domain.Category) bool { return c.ID == d.Parent }); i >= 0 {
-		d.Kind = d.Categories[i].Kind
+		d.Kind, d.ParentColor = d.Categories[i].Kind, d.Categories[i].Icon.Color
+		// a new cat2 opens in the color of its cat1; a posted form has its icon kind
+		if d.Icon.Kind == "" {
+			d.Icon.Color = d.ParentColor
+		}
 	} else {
 		d.Parent = 0
 	}
 	if _, err := domain.ParseKind(string(d.Kind)); err != nil {
 		d.Kind = domain.KindExpense
+	}
+	page := newCategoryPage
+	if inDialog(r) {
+		page = newCategoryDialog
 	}
 	return kit.Render(h.app, w, r, status, page, kit.Page{User: &user, Nav: "settings", Title: title}, d,
 		kit.Failure{Err: viewErr, Form: "category"})
@@ -137,7 +144,10 @@ func (h *Handler) newCategory(w http.ResponseWriter, r *http.Request, user domai
 	q := r.URL.Query()
 	d := categoriesData{Kind: domain.Kind(q.Get("kind"))}
 	d.Parent, _ = strconv.ParseInt(q.Get("parent"), 10, 64) //nolint:errcheck // 0, a cat1, when not a number
-	return h.renderCategories(w, r, user, newCategoryPage, "New category", http.StatusOK, d, nil)
+	if inDialog(r) {
+		d.Back = referer(r)
+	}
+	return h.renderCategories(w, r, user, "New category", http.StatusOK, d, nil)
 }
 
 func (h *Handler) createCategory(w http.ResponseWriter, r *http.Request, user domain.User) error {
@@ -151,7 +161,6 @@ func (h *Handler) createCategory(w http.ResponseWriter, r *http.Request, user do
 			w,
 			r,
 			user,
-			newCategoryPage,
 			"New category",
 			http.StatusUnprocessableEntity,
 			d,
@@ -160,12 +169,12 @@ func (h *Handler) createCategory(w http.ResponseWriter, r *http.Request, user do
 	}
 	c, err := h.app.Svc.Categories.Create(r.Context(), user.ID, d.Parent, d.Kind, d.Name, d.Icon.input(image))
 	if kit.IsUserError(err) {
-		return h.renderCategories(w, r, user, newCategoryPage, "New category", http.StatusUnprocessableEntity, d, err)
+		return h.renderCategories(w, r, user, "New category", http.StatusUnprocessableEntity, d, err)
 	}
 	if err != nil {
 		return err
 	}
-	kit.Redirect(w, r, "/categories?kind="+string(c.Kind))
+	h.back(w, r, d.Back, "/categories?kind="+string(c.Kind))
 	return nil
 }
 
@@ -180,11 +189,22 @@ func (h *Handler) renderCategory(
 	}
 	d := categoryData{Category: c, Name: c.Name, Parent: c.ParentID, Icon: iconFormOf(c)}
 	if f != nil {
-		d.Name, d.Parent = f.Name, f.Parent
+		d.Name, d.Parent, d.Back, d.ColorGroup = f.Name, f.Parent, f.Back, f.ColorGroup
 		// the stored image stays when a new one failed
 		d.Icon, d.Icon.Category, d.Icon.Current = f.Icon, c.ID, iconFormOf(c).Current
 	}
 	d.Parents, d.ParentName = domain.ParentChoices(tree, c)
+	parent := cmp.Or(d.Parent, c.ParentID)
+	if i := slices.IndexFunc(d.Parents, func(p domain.Category) bool { return p.ID == parent }); i >= 0 {
+		d.ParentColor = d.Parents[i].Icon.Color
+	}
+	v := kit.Page{User: &user, Nav: "settings", Title: "%s", TitleArgs: []any{c.Name}}
+	if inDialog(r) {
+		if f == nil {
+			d.Back = referer(r)
+		}
+		return kit.Render(h.app, w, r, status, categoryDialog, v, d, kit.Failure{Err: viewErr, Form: "category"})
+	}
 	// the first page of the operations; the operations list serves the next ones
 	ctx := r.Context()
 	filter := domain.Filter{CategoryIDs: []int64{c.ID}}
@@ -207,9 +227,7 @@ func (h *Handler) renderCategory(
 	if !next.IsZero() {
 		d.MoreURL = fmt.Sprintf("/operations?cat=%d&cursor=%s", c.ID, url.QueryEscape(next.String()))
 	}
-	return kit.Render(h.app, w, r, status, categoryPage, kit.Page{
-		User: &user, Nav: "settings", Title: "%s", TitleArgs: []any{c.Name},
-	}, d, kit.Failure{Err: viewErr, Form: "category"})
+	return kit.Render(h.app, w, r, status, categoryPage, v, d, kit.Failure{Err: viewErr, Form: "category"})
 }
 
 func (h *Handler) category(w http.ResponseWriter, r *http.Request, user domain.User) error {
@@ -233,14 +251,14 @@ func (h *Handler) updateCategory(w http.ResponseWriter, r *http.Request, user do
 	if err := categoryNameError(f.Name); err != nil {
 		return h.renderCategory(w, r, user, id, http.StatusUnprocessableEntity, &f, kit.FieldsError{"name": err})
 	}
-	err = h.app.Svc.Categories.Update(r.Context(), user.ID, id, f.Name, f.Parent, f.Icon.input(image))
+	err = h.app.Svc.Categories.Update(r.Context(), user.ID, id, f.Name, f.Parent, f.Icon.input(image), f.ColorGroup)
 	if kit.IsUserError(err) {
 		return h.renderCategory(w, r, user, id, http.StatusUnprocessableEntity, &f, err)
 	}
 	if err != nil {
 		return err
 	}
-	kit.Redirect(w, r, "/categories")
+	h.back(w, r, f.Back, "/categories")
 	return nil
 }
 
@@ -329,7 +347,7 @@ func (h *Handler) archiveCategory(w http.ResponseWriter, r *http.Request, user d
 	if err := h.app.Svc.Categories.Archive(r.Context(), user.ID, id, r.PostFormValue("archived") == "1"); err != nil {
 		return err
 	}
-	kit.Redirect(w, r, "/categories/"+r.PathValue("id"))
+	h.back(w, r, r.PostFormValue("back"), "/categories/"+r.PathValue("id"))
 	return nil
 }
 
@@ -338,9 +356,46 @@ func (h *Handler) deleteCategory(w http.ResponseWriter, r *http.Request, user do
 	if err != nil {
 		return err
 	}
+	if err := r.ParseForm(); err != nil {
+		return domain.NewError(errors.ErrInvalid, "invalid form")
+	}
 	if err := h.app.Svc.Categories.Delete(r.Context(), user.ID, id); err != nil {
 		return err
 	}
-	kit.Redirect(w, r, "/categories")
+	h.back(w, r, r.PostFormValue("back"), "/categories")
 	return nil
+}
+
+// inDialog tells a request for the form of a category in the dialog of the layout,
+// opened from the list, from one for its page.
+func inDialog(r *http.Request) bool {
+	return strings.HasSuffix(r.Header.Get("HX-Target"), "#op-dialog")
+}
+
+// referer is the page a request is sent from, the list a dialog is opened from.
+func referer(r *http.Request) string {
+	if ref, err := url.Parse(r.Referer()); err == nil && ref.Host == r.Host {
+		return ref.RequestURI()
+	}
+	return ""
+}
+
+// back reloads the main of page back, the list a category form in the dialog is on,
+// in place, as operations do: the dialog closes and the list keeps its scroll. A form
+// on its own page, without back, goes to page instead.
+func (h *Handler) back(w http.ResponseWriter, r *http.Request, back, page string) {
+	if back == "" || !kit.IsHTMX(r) || !strings.HasPrefix(back, "/") ||
+		strings.HasPrefix(back, "//") || strings.HasPrefix(back, "/\\") {
+		kit.Redirect(w, r, page)
+		return
+	}
+	loc, err := json.Marshal(map[string]string{
+		"path": back, "target": "#main", "select": "#main", "swap": "outerSync", "push": "false",
+	})
+	if err != nil {
+		kit.Redirect(w, r, page)
+		return
+	}
+	w.Header().Set("HX-Location", string(loc))
+	w.WriteHeader(http.StatusOK)
 }

@@ -18,7 +18,7 @@ import (
 )
 
 // Default is shown for a category without an icon.
-const Default = "category"
+const Default = "question-mark"
 
 // Group is a group of the icons or of the emojis, named by Labels in the languages of
 // the UI, "en" always.

@@ -27,7 +27,7 @@ templ categoriesPage(v kit.Page, d listData) {
 			}
 		}}
 		<div class="hstack justify-between mb-4">
-			<a class="button" href={ fmt.Sprintf("/categories/new?kind=%s", d.Kind) }>+ { kit.T(ctx, "Category") }</a>
+			<a class="button" href={ fmt.Sprintf("/categories/new?kind=%s", d.Kind) } hx-get={ fmt.Sprintf("/categories/new?kind=%s", d.Kind) } hx-target="#op-dialog" hx-swap="innerHTML">+ { kit.T(ctx, "Category") }</a>
 			@kit.Filter("/categories", d.Query, "", count, reset) {
 				@kit.Field("col-6", kit.T(ctx, "Kind"), "", "", nil) {
 					<select name="kind">
@@ -60,13 +60,13 @@ templ categoriesPage(v kit.Page, d listData) {
 										<div class="hstack justify-between">
 											<span class="hstack gap-1">
 												@kit.CategoryIcon(parent, 18)
-												<a href={ fmt.Sprintf("/categories/%d", parent.ID) }>{ parent.Name }</a>
+												<a href={ fmt.Sprintf("/categories/%d", parent.ID) } data-row-link hx-get={ fmt.Sprintf("/categories/%d", parent.ID) } hx-target="#op-dialog" hx-swap="innerHTML">{ parent.Name }</a>
 												if parent.Archived {
 													@kit.ArchivedBadge()
 												}
 											</span>
 											if !parent.Archived {
-												<a class="button ghost small" href={ fmt.Sprintf("/categories/new?parent=%d", parent.ID) } aria-label={ kit.T(ctx, "New subcategory") }>+</a>
+												<a class="button ghost small" href={ fmt.Sprintf("/categories/new?parent=%d", parent.ID) } hx-get={ fmt.Sprintf("/categories/new?parent=%d", parent.ID) } hx-target="#op-dialog" hx-swap="innerHTML" aria-label={ kit.T(ctx, "New subcategory") }>+</a>
 											}
 										</div>
 									</td>
@@ -77,7 +77,7 @@ templ categoriesPage(v kit.Page, d listData) {
 											<span class="hstack gap-1">
 												<span class="text-light">{ parent.Name } ›</span>
 												@kit.CategoryIcon(c, 18)
-												<a href={ fmt.Sprintf("/categories/%d", c.ID) }>{ c.Name }</a>
+												<a href={ fmt.Sprintf("/categories/%d", c.ID) } data-row-link hx-get={ fmt.Sprintf("/categories/%d", c.ID) } hx-target="#op-dialog" hx-swap="innerHTML">{ c.Name }</a>
 												if c.Archived {
 													@kit.ArchivedBadge()
 												}
@@ -119,23 +119,7 @@ templ categoryPage(v kit.Page, d categoryData) {
 			</span>
 		</h1>
 		<form id="form-category" class="form-compact mb-4" method="post" action={ base } enctype="multipart/form-data">
-			@kit.FormError(v.Errors.Form("category"), "")
-			<fieldset class="row mb-4" aria-label={ kit.T(ctx, "Category") }>
-				{{ e := v.Errors.Get("name") }}
-				@kit.Field("col-6", kit.T(ctx, "Name"), e, "name-error", nil) {
-					<input name="name" value={ d.Name } { kit.Invalid(e, "name-error")... }/>
-				}
-				if !c.IsParent() {
-					@kit.Field("col-6", kit.T(ctx, "Parent category"), "", "", nil) {
-						<select name="parent">
-							for _, p := range d.Parents {
-								<option value={ p.ID } selected?={ p.ID == d.Parent }>{ p.Name }</option>
-							}
-						</select>
-					}
-				}
-			</fieldset>
-			@iconPicker(d.Icon)
+			@categoryFields(v, d)
 			// save at the right, under the thumb on phones
 			<div class="hstack justify-between">
 				@kit.ArchiveDelete("category", c.Archived)
@@ -157,6 +141,93 @@ templ categoryPage(v kit.Page, d categoryData) {
 	}
 }
 
+// categoryDialog is the form of a category opened from the list, swapped into the
+// dialog of the layout, and its toasts. Saving, archiving or deleting it reloads the
+// list, d.Back, in place, see Handler.back.
+templ categoryDialog(v kit.Page, d categoryData) {
+	{{
+		c := d.Category
+		base := fmt.Sprintf("/categories/%d", c.ID)
+	}}
+	@kit.DialogHeader("op-dialog", c.Name, "")
+	<form id="form-category" method="post" action={ base } enctype="multipart/form-data" hx-post={ base } hx-target="#op-dialog" hx-swap="innerHTML" hx-disable="findAll button">
+		<div class="form-compact">
+			<input type="hidden" name="back" value={ d.Back }/>
+			@categoryFields(v, d)
+		</div>
+		<footer>
+			<div class="hstack justify-between w-100">
+				<span class="hstack gap-1">
+					// icons, as in plans: the words of kit.ArchiveDelete push Save to a line of its own on phones;
+					// the destructive ones apart from Save
+					{{ archive, archiveIcon := kit.T(ctx, "Archive"), "archive" }}
+					if c.Archived {
+						{{ archive, archiveIcon = kit.T(ctx, "Unarchive"), "archive-off" }}
+					}
+					<button type="submit" form="category-delete" class="outline" data-variant="danger" aria-label={ kit.T(ctx, "Delete") } title={ kit.T(ctx, "Delete") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("trash")</svg></button>
+					<button type="submit" form="category-archive" class="outline" data-variant="secondary" aria-label={ archive } title={ archive }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon(archiveIcon)</svg></button>
+				</span>
+				<span class="hstack">
+					<a class="button outline" href={ fmt.Sprintf("/operations?cat=%d", c.ID) } aria-label={ kit.T(ctx, "Operations") } title={ kit.T(ctx, "Operations") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("filter")</svg></a>
+					<button type="submit">{ kit.T(ctx, "Save") }</button>
+				</span>
+			</div>
+		</footer>
+	</form>
+	@kit.ArchiveDeleteForms("category", base, c.Archived, kit.T(ctx, "Delete category %s?", c.Name)) {
+		<input type="hidden" name="back" value={ d.Back }/>
+	}
+	@kit.Toasts(v, true, nil)
+}
+
+templ categoryFields(v kit.Page, d categoryData) {
+	@kit.FormError(v.Errors.Form("category"), "")
+	<div class="row mb-4">
+		@nameField(v, "col-12", d.Name)
+		if !d.Category.IsParent() {
+			@parentField(d.Parents, d.Parent, false)
+		}
+	</div>
+	@iconPicker(d.Icon, d.ParentColor, d.Parents, colorGroupToggle(d.ColorGroup))
+}
+
+templ nameField(v kit.Page, col, name string) {
+	{{ e := v.Errors.Get("name") }}
+	@kit.Field(col, kit.T(ctx, "Name"), e, "name-error", nil) {
+		<input name="name" value={ name } { kit.Invalid(e, "name-error")... }/>
+	}
+}
+
+// parentField picks the parent of a category among parents, the archived ones left out,
+// with an option of none, a cat1, when none is set.
+templ parentField(parents []domain.Category, selected int64, none bool) {
+	{{
+		var options []kit.SelectOption
+		if none {
+			options = append(options, kit.SelectOption{Value: "0", Label: kit.T(ctx, "None"), Empty: true})
+		}
+		for _, p := range parents {
+			if !p.Archived || p.ID == selected {
+				options = append(options, kit.SelectOption{
+					Value: strconv.FormatInt(p.ID, 10), Label: p.Name, Icon: kit.CategoryIcon(p, 16),
+				})
+			}
+		}
+	}}
+	@kit.Field("col-12", kit.T(ctx, "Parent category"), "", "", templ.Attributes{"id": "category-parent"}) {
+		@kit.Select("parent", options, strconv.FormatInt(selected, 10), nil)
+	}
+}
+
+// colorGroupToggle sets the color to the group of a category too, its cat1 and all the
+// cat2s of it, see service.Categories.Update.
+templ colorGroupToggle(checked bool) {
+	<label>
+		<input type="checkbox" role="switch" name="color_group" value="true" checked?={ checked }/>
+		{ kit.T(ctx, "For the whole group") }
+	</label>
+}
+
 templ newCategoryPage(v kit.Page, d categoriesData) {
 	@kit.Layout(v, false, nil) {
 		// Create is by the title, not under the icon picker, which is a screen high on a phone
@@ -165,43 +236,53 @@ templ newCategoryPage(v kit.Page, d categoriesData) {
 			<button type="submit" form="form-category">{ kit.T(ctx, "Create") }</button>
 		</div>
 		<form id="form-category" class="form-compact" method="post" action="/categories" enctype="multipart/form-data">
-			@kit.FormError(v.Errors.Form("category"), "")
-			<fieldset class="row mb-4" aria-label={ kit.T(ctx, "Category") }>
-				@kit.Field("col-12", kit.T(ctx, "Kind"), "", "", nil) {
-					// the parents are of the picked kind, so the field is got anew with it
-					<select name="kind" hx-get="/categories/new" hx-include="this" hx-select="#category-parent" hx-target="#category-parent" hx-swap="outerHTML">
-						for _, k := range domain.Kinds() {
-							<option value={ string(k) } selected?={ k == d.Kind }>{ kit.KindLabel(ctx, k) }</option>
-						}
-					</select>
-				}
-				@kit.Field("col-12", kit.T(ctx, "Parent category"), "", "", templ.Attributes{"id": "category-parent"}) {
-					<select name="parent">
-						<option value="0">{ kit.T(ctx, "None") }</option>
-						for _, c := range domain.ByKind(d.Categories, d.Kind) {
-							if !c.Archived {
-								<option value={ c.ID } selected?={ c.ID == d.Parent }>{ c.Name }</option>
-							}
-						}
-					</select>
-				}
-				{{ e := v.Errors.Get("name") }}
-				@kit.Field("col-12", kit.T(ctx, "Name"), e, "name-error", nil) {
-					<input name="name" value={ d.Name } { kit.Invalid(e, "name-error")... }/>
-				}
-			</fieldset>
-			@iconPicker(d.Icon)
+			@newCategoryFields(v, d)
 		</form>
 	}
 }
 
-// iconPicker is the icon of a category form, f: a preview of it, a button removing it,
-// and the tabs to pick a built-in icon in a color, an emoji, or to upload an image. The
-// server lists the icons and emojis a page at a time in a box that scrolls, the next
-// page as the end of the box shows, those of a group with its button or those a search
-// finds, see iconOptions; web/js/icon-picker.js keeps the inputs and the preview in
-// step.
-templ iconPicker(f iconForm) {
+// newCategoryDialog is the new category form opened from the list, see categoryDialog.
+templ newCategoryDialog(v kit.Page, d categoriesData) {
+	@kit.DialogHeader("op-dialog", kit.T(ctx, "New category"), "")
+	<form id="form-category" method="post" action="/categories" enctype="multipart/form-data" hx-post="/categories" hx-target="#op-dialog" hx-swap="innerHTML" hx-disable="findAll button">
+		<div class="form-compact">
+			<input type="hidden" name="back" value={ d.Back }/>
+			@newCategoryFields(v, d)
+		</div>
+		<footer>
+			<button type="submit">{ kit.T(ctx, "Create") }</button>
+		</footer>
+	</form>
+	@kit.Toasts(v, true, nil)
+}
+
+templ newCategoryFields(v kit.Page, d categoriesData) {
+	@kit.FormError(v.Errors.Form("category"), "")
+	<div class="field-pair mb-4">
+		@nameField(v, "", d.Name)
+		@kit.Field("", kit.T(ctx, "Kind"), "", "", nil) {
+			// the parents are of the picked kind, so the field is got anew with it
+			<select name="kind" hx-get="/categories/new" hx-include="this" hx-select="#category-parent" hx-target="#category-parent" hx-swap="outerHTML">
+				for _, k := range domain.Kinds() {
+					<option value={ string(k) } selected?={ k == d.Kind }>{ kit.KindLabel(ctx, k) }</option>
+				}
+			</select>
+		}
+	</div>
+	<div class="row mb-4">
+		@parentField(domain.ByKind(d.Categories, d.Kind), d.Parent, true)
+	</div>
+	@iconPicker(d.Icon, d.ParentColor, domain.ByKind(d.Categories, d.Kind), nil)
+}
+
+// iconPicker is the icon of a category form, f: a preview of it left of the tabs, a
+// button removing it on the preview, and the tabs to pick a built-in icon in a color,
+// with group, if any, an emoji, or to upload an image. The server lists the icons and
+// emojis a page at a time in a box that scrolls, the next page as the end of the box
+// shows, those of a group with its button or those a search finds, see iconOptions;
+// web/js/icon-picker.js keeps the inputs and the preview in step, and the color in that
+// of the parent picked, one of parents, while it is parentColor.
+templ iconPicker(f iconForm, parentColor string, parents []domain.Category, group templ.Component) {
 	{{
 		def := domain.DefaultIcon()
 		if f.Kind == "" {
@@ -217,30 +298,36 @@ templ iconPicker(f iconForm) {
 		if customColor {
 			custom = f.Color
 		}
+		colors := make(map[string]string, len(parents))
+		for _, p := range parents {
+			colors[strconv.FormatInt(p.ID, 10)] = p.Icon.Color
+		}
 	}}
-	<fieldset
-		class="icon-picker mb-4"
+	<div
+		class="icon-picker"
 		data-icon-picker
 		data-image={ image }
 		data-default-icon={ def.Value }
+		data-parent-color={ parentColor }
+		data-parent-colors={ templ.JSONString(colors) }
 	>
-		<legend>{ kit.T(ctx, "Icon") }</legend>
 		<input type="hidden" name="icon_kind" value={ string(f.Kind) }/>
 		<input type="hidden" name="icon_value" value={ f.Value }/>
+		// shown in the preview once the icon is removed
+		<template data-default>
+			@kit.BuiltinIcon(def.Value, "", 24)
+		</template>
 		<ot-tabs>
-			// the preview, the tabs and the colors share a line, so the picker takes less height
-			<div class="hstack gap-1">
+			// the preview is the icon of an operation, see kit.OpRows, left of the tabs; the
+			// button removing the icon is on a corner of it
+			<span class="icon-picker-badge">
 				// only the preview takes the color: the icons of the grid would be drawn
 				// anew on every change of it
-				<span class="icon-picker-preview" data-preview style={ "--icon-color:" + cmp.Or(f.Color, "var(--muted-foreground)") }>
-					@kit.CategoryIcon(f.preview(), 32)
+				<span class="op-icon icon-picker-preview" data-preview style={ "--icon-color:" + cmp.Or(f.Color, "var(--muted-foreground)") }>
+					@kit.CategoryIcon(f.preview(), 24)
 				</span>
-				// shown in the preview once the icon is removed
-				<template data-default>
-					@kit.BuiltinIcon(def.Value, "", 32)
-				</template>
-				<button type="button" class="ghost small" data-clear hidden?={ f.Kind == def.Kind && f.Value == def.Value } aria-label={ kit.T(ctx, "Remove icon") } title={ kit.T(ctx, "Remove icon") }><svg width="16" height="16" aria-hidden="true">@kit.TablerIcon("x")</svg></button>
-			</div>
+				<button type="button" class="icon-picker-clear" data-clear hidden?={ f.Kind == def.Kind && f.Value == def.Value } aria-label={ kit.T(ctx, "Remove icon") } title={ kit.T(ctx, "Remove icon") }><svg width="10" height="10" aria-hidden="true">@kit.TablerIcon("x")</svg></button>
+			</span>
 			<div role="tablist" aria-label={ kit.T(ctx, "Icon") }>
 				<button type="button" role="tab" aria-selected={ strconv.FormatBool(tab == domain.IconBuiltin) }>{ kit.T(ctx, "Icons") }</button>
 				<button type="button" role="tab" aria-selected={ strconv.FormatBool(tab == domain.IconEmoji) }>{ kit.T(ctx, "Emoji") }</button>
@@ -257,6 +344,11 @@ templ iconPicker(f iconForm) {
 					<input type="color" value={ custom } data-custom-color aria-label={ kit.T(ctx, "Custom color") }/>
 				</label>
 			</div>
+			if group != nil {
+				<div class="icon-picker-group">
+					@group
+				</div>
+			}
 			<div role="tabpanel" hidden?={ tab != domain.IconBuiltin }>
 				@iconBox(f, "icons", icons.Groups(), tab == domain.IconBuiltin)
 			</div>
@@ -272,7 +364,7 @@ templ iconPicker(f iconForm) {
 				<small class="text-light">{ kit.T(ctx, "PNG, JPEG, WebP, GIF or SVG, cut to a square") }</small>
 			</div>
 		</ot-tabs>
-	</fieldset>
+	</div>
 }
 
 // iconBox is the search, the select of the group and the box of the icons of tab,

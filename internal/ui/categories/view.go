@@ -30,15 +30,10 @@ type iconPage struct {
 }
 
 // url is the URL of page n of the icons of p.
-// load lists the icons of p. The first page is four long, so it fills the box up to a
-// screen 1280 wide: a box not full shows the loader of the next page, which then loads
-// at once.
+// load lists the icons of p. A box not full shows the loader of the next page, which
+// then loads at once.
 func (p *iconPage) load() {
-	const firstPages = 4
-	offset, limit := 0, firstPages*iconPageSize
-	if p.Page > 0 {
-		offset, limit = (p.Page+firstPages-1)*iconPageSize, iconPageSize
-	}
+	offset, limit := p.Page*iconPageSize, iconPageSize
 	if p.Tab == "emojis" {
 		p.Emojis, p.More = icons.Emojis(p.Query, p.Group, offset, limit)
 	} else {
@@ -83,6 +78,10 @@ type categoriesData struct {
 	Parent     int64       `form:"parent"` // 0 is a cat1
 	Name       string      `form:"name"`
 	Icon       iconForm
+	// ParentColor is the icon color of Parent, which the icon follows while it has it.
+	ParentColor string
+	// Back is the list the form is opened from in the dialog, "" on its own page.
+	Back string `form:"back"`
 }
 
 type categoryData struct {
@@ -92,6 +91,10 @@ type categoryData struct {
 	Name       string `form:"name"`
 	Parent     int64  `form:"parent"` // 0 keeps the parent
 	Icon       iconForm
+	// ParentColor is the icon color of Parent, see categoriesData.
+	ParentColor string
+	Back        string `form:"back"`        // see categoriesData
+	ColorGroup  bool   `form:"color_group"` // see service.Categories.Update
 	// Days are the first page of the category's operations, MoreURL the next one.
 	Days    []kit.DayGroup
 	Cats    map[int64]domain.Category

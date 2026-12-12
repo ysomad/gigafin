@@ -130,6 +130,19 @@ func (r *Categories) SetIcon(ctx context.Context, userID, id int64, icon domain.
 	return affected(n, err, "set category icon")
 }
 
+// SetGroupColor sets the icon color of the cat1 id and its cat2s, "" none.
+func (r *Categories) SetGroupColor(ctx context.Context, userID, id int64, color string) error {
+	err := r.q.SetCategoryGroupColor(ctx, sqlc.SetCategoryGroupColorParams{
+		IconColor: sql.NullString{String: color, Valid: color != ""},
+		ID:        id,
+		UserID:    userID,
+	})
+	if err != nil {
+		return fmt.Errorf("set category group color: %w", err)
+	}
+	return nil
+}
+
 // SetIconImage stores the image of the custom icon of category id, which the caller
 // checked is the user's.
 func (r *Categories) SetIconImage(ctx context.Context, id int64, img domain.IconImage) error {

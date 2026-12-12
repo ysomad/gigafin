@@ -1,33 +1,29 @@
 /* Icon picker of a category form, see categories.iconPicker and web/js/icon-picker.js:
-   a preview of the icon, drawn in its --icon-color, beside the tabs of built-in icons, of emojis
-   and of an upload. Icons and emojis are buttons in a grid in a scrolling box, of the
+   a preview of the icon as operations show it, drawn in its --icon-color, left of the
+   tabs of built-in icons, of emojis and of an upload. Icons and emojis are buttons in a grid in a scrolling box, of the
    group picked above it, colors round swatches. */
 .icon-picker {
   min-width: 0;
   margin-inline: 0;
   padding: 0;
   border: 0;
-  > legend {
-    padding: 0;
-    margin-block-end: var(--space-2);
-    font-size: var(--text-7);
-    font-weight: var(--font-medium);
-  }
-  /* the preview, the tabs and the colors on a line, wrapping on a phone, the panels below */
+  /* the preview and the tabs across it on a line, the colors and the panels below */
   > ot-tabs {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto 1fr;
     align-items: center;
     gap: var(--space-2);
-    /* the preview keeps its button removing it by it */
-    > .hstack {
-      flex-wrap: nowrap;
+    > :not(.icon-picker-badge, [role="tablist"]) {
+      grid-column: 1 / -1;
     }
-    > [role="tabpanel"] {
-      flex-basis: 100%;
+    > [role="tablist"] {
+      display: flex;
+      > * {
+        flex: 1;
+      }
     }
     /* the color is of a built-in icon, the first tab */
-    &:has(> [role="tablist"] > :first-child[aria-selected="false"]) > .icon-picker-colors {
+    &:has(> [role="tablist"] > :first-child[aria-selected="false"]) > :is(.icon-picker-colors, .icon-picker-group) {
       display: none;
     }
   }
@@ -43,27 +39,40 @@
   }
 }
 
+/* The preview is the icon of an operation, .op-icon of app.css, in the color picked, and
+   the button removing the icon a small one on its corner. */
+.icon-picker-badge {
+  position: relative;
+  display: grid;
+}
 .icon-picker-preview {
-  display: inline-grid;
-  place-items: center;
-  width: var(--space-14);
-  height: var(--space-14);
-  font-size: 32px;
+  font-size: 24px;
   line-height: 1;
-  /* the round badge of an operation's icon, see .op-icon, larger */
-  border-radius: var(--radius-full);
-  background-color: var(--muted);
-  > * {
-    display: grid;
-  }
+  /* the icon of a button of the grid, copied, is as large as there */
   > svg {
+    width: 24px;
+    height: 24px;
     color: var(--icon-color);
   }
   > img {
-    width: 32px;
-    height: 32px;
+    width: 24px;
+    height: 24px;
     object-fit: cover;
     border-radius: 20%;
+  }
+}
+.icon-picker-clear {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--space-1));
+  inset-inline-end: calc(-1 * var(--space-1));
+  width: var(--space-5);
+  height: var(--space-5);
+  padding: 0;
+  color: var(--muted-foreground);
+  background-color: var(--background);
+  border-radius: var(--radius-full);
+  &[hidden] {
+    display: none;
   }
 }
 

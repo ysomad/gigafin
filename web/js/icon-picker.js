@@ -16,11 +16,9 @@
     const kind = field(picker, 'icon_kind').value;
     let el;
     if ((kind === 'builtin' || kind === 'emoji') && b) {
+      // an icon is sized by icon-picker.css
       el = b.firstElementChild?.cloneNode(true) ?? document.createTextNode(b.textContent);
-      if (el instanceof SVGElement) {
-        el.setAttribute('width', '32');
-        el.setAttribute('height', '32');
-      } else {
+      if (!(el instanceof SVGElement)) {
         const span = document.createElement('span');
         span.append(el);
         el = span;
@@ -68,7 +66,39 @@
     }
   });
 
+  // setColor checks the radio of color c, the custom one for a color not listed.
+  function setColor(picker, c) {
+    const radios = [...picker.querySelectorAll('input[name="icon_color"]')];
+    let radio = radios.find(r => r.value === c && !r.closest('label'));
+    if (!radio) {
+      radio = picker.querySelector('label input[name="icon_color"]');
+      radio.value = c;
+      picker.querySelector('[data-custom-color]').value = c;
+    }
+    radio.checked = true;
+    picker.querySelector('[data-preview]').style.setProperty('--icon-color', c || 'var(--muted-foreground)');
+  }
+
+  // The color becomes that of the parent picked unless one is picked: while it is none
+  // or the color of the parent before. The parent is a [data-select] of select.js, whose
+  // options hold no color, so the picker lists the colors of the parents. A swap of the
+  // parent field, by its kind, is a pick.
+  function followParent(form) {
+    const picker = form?.querySelector('[data-icon-picker]');
+    const parent = form?.querySelector('input[name="parent"]');
+    if (!picker || !parent) return;
+    const c = JSON.parse(picker.dataset.parentColors || '{}')[parent.value] ?? '';
+    if (c === picker.dataset.parentColor) return;
+    const cur = form.querySelector('input[name="icon_color"]:checked')?.value ?? '';
+    if (cur === '' || cur === picker.dataset.parentColor) setColor(picker, c);
+    picker.dataset.parentColor = c;
+  }
+  document.addEventListener('htmx:after:settle', () => {
+    for (const picker of document.querySelectorAll('[data-icon-picker]')) followParent(picker.closest('form'));
+  });
+
   document.addEventListener('change', e => {
+    if (e.target.closest('[data-select]')?.querySelector('input[name="parent"]')) followParent(e.target.form);
     const picker = pickerOf(e.target);
     if (!picker) return;
     if (e.target.name === 'icon_color') {

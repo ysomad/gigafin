@@ -24,6 +24,10 @@ UPDATE categories SET name = ?, parent_id = ? WHERE id = ? AND user_id = ?;
 -- name: SetCategoryIcon :execrows
 UPDATE categories SET icon_kind = ?, icon = ?, icon_color = ? WHERE id = ? AND user_id = ?;
 
+-- name: SetCategoryGroupColor :exec
+UPDATE categories SET icon_color = sqlc.arg(icon_color)
+WHERE (id = sqlc.arg(id) OR parent_id = sqlc.arg(id)) AND user_id = sqlc.arg(user_id);
+
 -- name: SetCategoryIconImage :exec
 INSERT INTO category_icons (category_id, content_type, data) VALUES (?, ?, ?)
 ON CONFLICT (category_id) DO UPDATE SET content_type = excluded.content_type, data = excluded.data;

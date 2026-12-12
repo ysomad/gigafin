@@ -43,7 +43,11 @@ for (const type of ['input', 'change']) {
 // following it, so that save is skipped too, until the new page is swapped in.
 let historyStale = false;
 document.addEventListener('htmx:after:request', e => {
-  if (e.detail.ctx.request.method === 'GET') return;
+  const ctx = e.detail.ctx;
+  if (ctx.request.method === 'GET') return;
+  // the sync of banks the operations page starts on load changes data only when it
+  // reloads the page; else going back from it would load the page before anew
+  if (ctx.sourceElement.id === 'bank-sync' && !ctx.hx?.refresh) return;
   historyStale = true;
   try {
     for (const key of Object.keys(sessionStorage)) {
