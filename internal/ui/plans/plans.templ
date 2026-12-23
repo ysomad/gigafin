@@ -43,7 +43,7 @@ templ plansPage(v kit.Page, d plansData) {
 								@planProgress(tot, inc, money.CurrencySymbol(tot.Currency))
 							</div>
 						} else {
-							@planSummary(tot, d.DaysLeft)
+							@planSummary(tot, sec.Spent[tot.Currency], d.DaysLeft)
 						}
 					}
 					for _, row := range sec.Planned {
@@ -77,7 +77,7 @@ templ plansPage(v kit.Page, d plansData) {
 									</small>
 								</span>
 								<span class="plan-line">
-									@planMeter(row, inc)
+									@planMeter(row)
 									<small><span data-amount>{ kit.Money(ctx, row.Spent, row.Currency) }</span> <span class="text-light">{ kit.T(ctx, "of") } <span data-amount>{ kit.Money(ctx, row.Plan, row.Currency) } { money.CurrencySymbol(row.Currency) }</span></span></small>
 								</span>
 							</span>
@@ -107,34 +107,32 @@ templ fillButton(month timex.Month, labeled bool) {
 	</form>
 }
 
-// planSummary is the expense total of the month in one currency: spent, left or over,
-// and, with daysLeft, the left spread over them.
-templ planSummary(tot domain.PlanRow, daysLeft int) {
+// planSummary is the expense total of the month in one currency: spent on all
+// categories, planned or not, with daysLeft what is left of the plans per day, then
+// spent on plans against them.
+templ planSummary(tot domain.PlanRow, spent money.Amount, daysLeft int) {
 	{{ symbol := money.CurrencySymbol(tot.Currency) }}
-	<div class="card p-4 vstack gap-2 mb-2 plan-summary">
+	<div class="card p-4 vstack gap-4 mb-2 plan-summary">
 		<div class="hstack justify-between">
 			<div class="vstack gap-1">
-				<small class="text-light">{ kit.T(ctx, "Spent") }</small>
-				<strong data-amount>{ kit.Money(ctx, tot.Spent, tot.Currency) } { symbol }</strong>
-			</div>
-			<div class="vstack gap-1">
-				if tot.IsOver() {
-					<small class="text-light">{ kit.T(ctx, "Over") }</small>
-				} else {
-					<small class="text-light">{ kit.T(ctx, "Left") }</small>
-				}
-				<strong data-amount>{ kit.Money(ctx, tot.Left().Abs(), tot.Currency) } { symbol }</strong>
+				<small class="text-light">{ kit.T(ctx, "Spent in total") }</small>
+				<strong data-amount>{ kit.Money(ctx, spent, tot.Currency) } { symbol }</strong>
 			</div>
 			// only the current month has days to spread what is left over
 			if daysLeft > 0 && !tot.IsOver() {
-				<div class="vstack gap-1">
+				<div class="vstack gap-1 align-right">
 					<small class="text-light">{ kit.T(ctx, "Per day") }</small>
 					<strong data-amount>{ kit.Money(ctx, tot.Left().Div(int64(daysLeft)), tot.Currency) } { symbol }</strong>
 				</div>
 			}
 		</div>
-		@planMeter(tot, false)
-		<small class="text-light">{ kit.T(ctx, "%d%% of plan", tot.Percent()) } <span data-amount>{ kit.Money(ctx, tot.Plan, tot.Currency) } { symbol }</span></small>
+		<div class="vstack gap-2">
+			<div class="hstack justify-between">
+				<span>{ kit.T(ctx, "On plans") }</span>
+				<span class="text-light">{ kit.T(ctx, "%d%% of plan", tot.Percent()) }</span>
+			</div>
+			@planProgress(tot, false, symbol)
+		</div>
 	</div>
 }
 
@@ -142,7 +140,7 @@ templ planSummary(tot domain.PlanRow, daysLeft int) {
 // followed by symbol, if any.
 templ planProgress(row domain.PlanRow, inc bool, symbol string) {
 	{{ left := row.Left() }}
-	@planMeter(row, inc)
+	@planMeter(row)
 	<small class="hstack justify-between">
 		<span><span data-amount>{ kit.Money(ctx, row.Spent, row.Currency) }</span> <span class="text-light">{ kit.T(ctx, "of") } <span data-amount>{ kit.Money(ctx, row.Plan, row.Currency) } { symbol }</span></span></span>
 		<span>
@@ -163,25 +161,17 @@ templ planProgress(row domain.PlanRow, inc bool, symbol string) {
 	</small>
 }
 
-// planMeter is the meter of row against its plan, colored by how it goes for an
-// expense, or for an income if inc.
-templ planMeter(row domain.PlanRow, inc bool) {
+// planMeter is the meter of row against its plan.
+templ planMeter(row domain.PlanRow) {
 	{{ pct := row.Percent() }}
-	// clamp only the graphic; the label keeps the actual percentage. An expense turns
-	// yellow near its plan and red over it, an income green once it reaches it. Over the
-	// plan, the bar is as long as the amount, and a tick marks where the plan ends.
+	// clamp only the graphic; the label keeps the actual percentage. Over the plan, the
+	// bar is as long as the amount, and a tick marks where the plan ends.
 	if pct > 100 {
 		<span class="over-plan" style={ fmt.Sprintf("--plan: %.2f%%", 10000/float64(pct)) }>
-			if inc {
-				<meter value="1" max="1" low="0.5" high="0.5" optimum="1" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
-			} else {
-				<meter value="1" max="1" low="0.5" high="0.5" optimum="0" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
-			}
+			<meter value="1" max="1" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
 		</span>
-	} else if inc {
-		<meter value={ min(max(pct, 0), 100) } max="100" low="0" high="99" optimum="100" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
 	} else {
-		<meter value={ min(max(pct, 0), 101) } max="101" low="80" high="100" optimum="0" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
+		<meter value={ max(pct, 0) } max="100" aria-label={ kit.T(ctx, "%d%% of plan", pct) }>{ pct }%</meter>
 	}
 }
 

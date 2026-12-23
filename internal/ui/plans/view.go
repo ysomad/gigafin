@@ -4,6 +4,7 @@ import (
 	"strconv"
 
 	"github.com/ysomad/gigafin/internal/domain"
+	"github.com/ysomad/gigafin/internal/money"
 	"github.com/ysomad/gigafin/internal/timex"
 )
 
@@ -40,8 +41,10 @@ type planPost struct {
 
 // planSection is the plans of a Kind of categories, with their Totals per currency.
 type planSection struct {
-	Kind    domain.Kind
-	Totals  []domain.PlanRow
+	Kind   domain.Kind
+	Totals []domain.PlanRow
+	// Spent is the total of all categories of Kind by currency, planned or not.
+	Spent   map[string]money.Amount
 	Planned []domain.PlanRow
 }
 

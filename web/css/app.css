@@ -519,9 +519,9 @@ td:has([data-row-link]) {
   inset: 0;
 }
 
-/* A plan meter on track is the color of a progress, as in analytics, not green. */
+/* A plan meter is uncolored, whether on track, near its plan or over it. */
 meter {
-  --success: var(--primary);
+  --success: var(--foreground);
 }
 
 /* Oat hovers a summary or a ghost button with the color of a progress or meter track,

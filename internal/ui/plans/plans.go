@@ -72,8 +72,12 @@ func (h *Handler) renderPlans(
 	}
 	for _, kind := range []domain.Kind{domain.KindExpense, domain.KindIncome} {
 		rows := reports[kind]
-		sec := planSection{Kind: kind, Totals: domain.PlanTotals(rows)}
+		sec := planSection{Kind: kind, Totals: domain.PlanTotals(rows), Spent: map[string]money.Amount{}}
 		for _, row := range rows {
+			// spent of a cat1 includes its cat2
+			if row.Level == 1 {
+				sec.Spent[row.Currency] = sec.Spent[row.Currency].Add(row.Spent)
+			}
 			if row.HasPlan {
 				sec.Planned = append(sec.Planned, row)
 			}
