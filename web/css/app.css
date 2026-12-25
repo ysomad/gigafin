@@ -280,6 +280,14 @@ dialog[open]:has(#form-split) {
   body:has(dialog[open]:not([popover]))::after {
     inset: 0;
   }
+  /* iOS scrolls the page despite its hidden overflow, to bring a focused field into view
+     or under a swipe the dialog passes on, shifting the dialog off the screen. A fixed
+     body leaves it nothing to scroll; the page is back at its top once the dialog closes.
+     Not on desktop: it would take Oat's sticky nav with it. */
+  html:has(dialog[open]:not([popover])) body {
+    position: fixed;
+    inset: 0;
+  }
   dialog[open]:not([popover]) {
     inset: 0;
     width: 100%;
